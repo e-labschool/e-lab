@@ -94,6 +94,36 @@ const resources = [
     component: () => import("../engines/polarity-playground/PolarityPlayground.jsx"),
   },
   {
+    id: "hydrocarbon-studio",
+    title: "Hydrocarbon Studio",
+    resourceType: "simulation",
+    categories: ["simulate","visualize","explore","teach"],
+    status: "live", // live | in-development | planned
+    description: "Build hydrocarbons with a molecular model kit, see the 3D model with displayed, condensed and skeletal formulae side by side, and learn IUPAC naming step by step with a naming challenge.",
+    conceptIds: ["homologous-series","naming-organic-compounds","structural-isomerism"],
+    component: () => import("../engines/hydrocarbon-studio/HydrocarbonStudio.jsx"),
+  },
+  {
+    id: "isomerism-explorer",
+    title: "Isomerism Explorer",
+    resourceType: "simulation",
+    categories: ["simulate","visualize","explore","teach"],
+    status: "live", // live | in-development | planned
+    description: "Same formula, different structures: build and compare structural isomers, spin molecules about single bonds, see why a double bond cannot twist, and reflect, move and superimpose 3D mirror images.",
+    conceptIds: ["structural-isomerism","stereoisomerism","naming-organic-compounds"],
+    component: () => import("../engines/isomerism-explorer/IsomerismExplorer.jsx"),
+  },
+  {
+    id: "nucleophilic-substitution",
+    title: "Nucleophilic Substitution — Reactions & Mechanisms",
+    resourceType: "simulation",
+    categories: ["simulate","visualize","explore","teach"],
+    status: "live", // live | in-development | planned
+    description: "Drag a nucleophile onto a halogenoalkane and control the reaction yourself: SN2 backside attack and inversion, SN1 ionisation, the planar carbocation and attack on either face, with curly arrows, orbitals, energy profiles and kinetics on demand.",
+    conceptIds: ["nucleophilic-substitution-mechanism","electrophiles-and-nucleophiles","reaction-mechanism-representation"],
+    component: () => import("../engines/nucleophilic-substitution/NucleophilicSubstitution.jsx"),
+  },
+  {
     id: "equilibrium-lab",
     title: "Equilibrium Lab — Dynamic Balance",
     resourceType: "simulation",

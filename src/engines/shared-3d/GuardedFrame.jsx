@@ -8,10 +8,10 @@ import { ContextLostNotice, NoWebGLNotice, StageKeyHint, useStageKeys } from "./
  *   { canvasKey, aa, camRef, webgl }   -> put `key={canvasKey}` on <Canvas> and <CameraKeyApi apiRef={camRef}/> inside it.
  * `noGL` is the content shown when WebGL is unavailable (default: the notice with `fallback` text).
  */
-export default function GuardedFrame({ className = "", testId, ariaLabel, fallback, noGL, onReset, render, children, ...rest }) {
+export default function GuardedFrame({ className = "", testId, ariaLabel, fallback, noGL, onReset, extraKeys, render, children, ...rest }) {
   const ref = useRef(null); const camRef = useRef(null); const hintId = useId();
   const { webgl, aa, lost, canvasKey } = useStageGuard(ref);
-  const onKeyDown = useStageKeys(camRef, onReset);
+  const onKeyDown = useStageKeys(camRef, onReset, extraKeys);
   return (
     <div ref={ref} className={className} data-testid={testId} data-s3d-stage data-webgl={webgl ? "1" : "0"} tabIndex={webgl ? 0 : -1}
       role="application" aria-label={ariaLabel} aria-describedby={webgl ? hintId : undefined} onKeyDown={onKeyDown} {...rest}>
