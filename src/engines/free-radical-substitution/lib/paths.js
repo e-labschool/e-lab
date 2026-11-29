@@ -23,6 +23,7 @@ const isX2 = (g, id) => { const a = atomOf(g, id); if (!isHalogen(a.el) || (a.ra
 const isCrad = (g, id) => { const a = atomOf(g, id); return a.el === "C" && (a.rad ?? 0) === 1 && nbIds(g, id).length === 3; };
 const hostC = (g, id) => { const a = atomOf(g, id); if (a.el !== "H") return null; const n = nbIds(g, id); return n.length === 1 && atomOf(g, n[0]).el === "C" ? n[0] : null; };
 const compOf = (g, id) => components(g).find((c) => c.includes(id)) ?? [id];
+const closedShell = (g, id) => compOf(g, id).every((i) => (atomOf(g, i).rad ?? 0) === 0); // hydrogen is abstracted from a molecule, never from another radical
 /** A supported substrate: acyclic, only C, H, Cl, Br (alkanes and their chloro / bromo derivatives). */
 export function supportedSubstrate(g, id) { const ids = compOf(g, id); const els = ids.map((i) => atomOf(g, i).el); if (!els.every((e) => ["C", "H", "Cl", "Br"].includes(e))) return false; const set = new Set(ids); const nb = g.bonds.filter((b) => set.has(b.a) && set.has(b.b)).length; return nb === ids.length - 1; }
 
@@ -30,13 +31,14 @@ export function supportedSubstrate(g, id) { const ids = compOf(g, id); const els
 export function classify(g, a, b) {
   const A = atomOf(g, a); const B = atomOf(g, b);
   for (const [p, q] of [[a, b], [b, a]]) {
-    if (isXrad(g, p) && hostC(g, q) && supportedSubstrate(g, q)) { const C = hostC(g, q); return { kind: "hat", Y: p, T: q, C, X: atomOf(g, p).el }; }
+    if (isXrad(g, p) && hostC(g, q) && supportedSubstrate(g, q) && closedShell(g, q)) { const C = hostC(g, q); return { kind: "hat", Y: p, T: q, C, X: atomOf(g, p).el }; }
     if (isCrad(g, p) && isX2(g, q) && supportedSubstrate(g, p)) return { kind: "transfer", C: p, T: q, Y: isX2(g, q), X: atomOf(g, q).el };
   }
   const radical = (id) => isXrad(g, id) || (isCrad(g, id) && supportedSubstrate(g, id));
   if (radical(a) && radical(b)) { const xa = isXrad(g, a) ? A.el : null; const xb = isXrad(g, b) ? B.el : null; if (xa && xb && xa !== xb) return { unsupported: true, reason: "A chlorine radical and a bromine radical would form BrCl, an interhalogen molecule; this model keeps to one halogen at a time." }; return { kind: "recombine", A: a, B: b }; }
   const x = [a, b].find((i) => isXrad(g, i)); const o = x === a ? b : a;
   if (x) {
+    if (!closedShell(g, o) && !isXrad(g, o)) return { unsupported: true, reason: `A ${atomOf(g, x).el} radical and an alkyl radical combine at the radical centre (the unpaired electron on carbon); bring the two radical atoms together, not a hydrogen.` };
     const O = atomOf(g, o); const C = O.el === "C" ? o : O.el === "H" ? hostC(g, o) : null;
     if (O.el === "H" && !hostC(g, o)) return { unsupported: true, reason: `A ${atomOf(g, x).el} radical meeting H–${nbIds(g, o).map((n) => atomOf(g, n).el)[0] ?? "X"} would only swap identical atoms; that exchange is not modelled.` };
     const comp = compOf(g, o); const hasH = comp.some((i) => hostC(g, i)); const els = comp.map((i) => atomOf(g, i).el);

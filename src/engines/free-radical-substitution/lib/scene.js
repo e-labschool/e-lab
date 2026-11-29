@@ -13,6 +13,7 @@ import { instantiate, identify, subgraph, radicalTemplate, template } from "./mo
 import { classify, buildComplex, evaluate, productGraph, approachTest } from "./paths.js";
 import { XI_MIN } from "../data/chemdata.js";
 import { centroid, radicalAxis, dist3 } from "./geom.js";
+import { Tween } from "./anim.js";
 
 const QI = [0, 0, 0, 1]; const BOUNDS = [9, 5.2, 5];
 const clampV = (p) => [Math.max(-BOUNDS[0], Math.min(BOUNDS[0], p[0])), Math.max(-BOUNDS[1], Math.min(BOUNDS[1], p[1])), Math.max(-BOUNDS[2], Math.min(BOUNDS[2], p[2]))];
@@ -22,10 +23,10 @@ export const STAGE_OF_KIND = { hat: "propagation-1", transfer: "propagation-2", 
 export const KIND_LABEL = { hat: "Hydrogen abstraction", transfer: "Halogen transfer", recombine: "Radical recombination", fission: "Bond fission" };
 
 export class Scene {
-  constructor() { this.listeners = new Set(); this.version = 0; this.uid = 0; this.reset(); }
+  constructor() { this.tween = new Tween(); this.instant = false; this.uvAuto = true; this.mechFrame = null; this.listeners = new Set(); this.version = 0; this.uid = 0; this.reset(); }
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   notify() { this.version += 1; for (const f of [...this.listeners]) f(); }
-  reset() { this.graph = { atoms: [], bonds: [], nextBond: 100000 }; this.bodies = new Map(); this.cxs = []; this.history = []; this.events = []; this.hint = null; this.selection = []; this.uv = { on: false, lamp: [-7, 0.6, 0], aim: [-3.4, 0.6, 0] }; this.photons = 0; this.stage = null; this._f = null; this._dg = null; this.notify(); }
+  reset() { this.graph = { atoms: [], bonds: [], nextBond: 100000 }; this.bodies = new Map(); this.cxs = []; this.history = []; this.events = []; this.hint = null; this.selection = []; this.uv = { on: false, lamp: [-7, 0.6, 0], aim: [-3.4, 0.6, 0] }; this.photons = 0; this._uvPose = null; this.stage = null; this._f = null; this._dg = null; this.notify(); }
   // ---- building --------------------------------------------------------------------------------------------------------------------------------
   /** Add a species.  key: SMILES / "Cl2" / "Cl•" / template object.  Returns the body id. */
   addSpecies(key, pos = [0, 0, 0], quat = QI, tag = null) {
@@ -180,19 +181,53 @@ export class Scene {
     void stay; return { pair: [a, b], clear: pl.clear, id: mover.id, from: { pos: [...mover.pos], quat: [...mover.quat] }, to: { pos: clampV(posNew), quat: q } };
   }
   applyPlan(plan, t) { const b = this.bodies.get(plan.id); if (!b) return false; b.pos = [0, 1, 2].map((i) => plan.from.pos[i] + (plan.to.pos[i] - plan.from.pos[i]) * t); b.quat = t >= 1 ? [...plan.to.quat] : qSlerp(plan.from.quat, plan.to.quat, t); this._f = null; this._only = plan.pair ?? null; try { this.afterFree(b); } finally { this._only = null; } this.notify(); return true; }
-  // ---- UV (initiation) -------------------------------------------------------------------------------------------------------------------------
-  setUv(on) { this.uv = { ...this.uv, on: !!on }; this.notify(); }
-  dragUv(which, dx, dy, basis) { const p = which === "lamp" ? this.uv.lamp : this.uv.aim; const np = clampV(add(p, add(scale(basis.right, dx * basis.worldPerPixel), scale(basis.up, -dy * basis.worldPerPixel)))); this.uv = { ...this.uv, [which]: np }; this.notify(); }
-  /** Does the beam (ray from the lamp through the aim point) pass within 1.2 A of the midpoint of this body's bond? */
-  uvHits(bodyId) {
-    const b = this.bodies.get(bodyId); if (!b || b.atoms.length !== 2) return false; const W = this.worldNow(); const mid = scale(add(W[b.atoms[0]], W[b.atoms[1]]), 0.5); const o = this.uv.lamp; const d = norm(sub(this.uv.aim, o)); const t = dot(sub(mid, o), d); if (t < 0) return false;
-    return len(sub(sub(mid, o), scale(d, t))) <= 1.2;
+  // ---- drag-and-drop connection: bring two compatible species close and they connect ------------------------------------------------------------------------------
+  /** The nearest SUPPORTED reacting pair between `body` and the other free bodies within `range` angstrom, or the nearest unsupported one (for the friendly message). */
+  findPair(body, range = 6.2) {
+    const W = this.worldNow(); const g = this.graph; let best = null; let bad = null;
+    for (const other of this.bodies.values()) { if (other.id === body.id) continue;
+      for (const a of body.atoms) for (const b of other.atoms) { const A = g.atoms.find((x) => x.id === a); const B = g.atoms.find((x) => x.id === b); if (!((A.rad ?? 0) > 0 || (B.rad ?? 0) > 0)) continue;
+        const d = len(sub(W[a], W[b])); if (d > range) continue; const spec = classify(g, a, b);
+        if (spec.unsupported) { if (!bad || d < bad.d) bad = { a, b, d, reason: spec.reason, other: other.id }; continue; } if (!best || d < best.d) best = { a, b, d, spec, other: other.id }; } }
+    return { best, bad };
   }
-  /** Bodies that are halogen molecules the beam is aimed at. */
-  uvTargets() { const g = this.graph; return [...this.bodies.values()].filter((b) => { if (b.atoms.length !== 2) return false; const [x, y] = b.atoms.map((id) => g.atoms.find((a) => a.id === id)); return x.el === y.el && ["Cl", "Br"].includes(x.el) && this.uvHits(b.id); }); }
+  /** After a free body is dropped (or released): connect it to a compatible partner (engage, then play the reaction through), or say why not and bounce it away. */
+  dropped(bodyId, { play = true } = {}) {
+    const body = this.bodies.get(bodyId); if (!body || this.cxs.length) return { ok: false };
+    const { best, bad } = this.findPair(body); const name = (id) => this.species().find((s) => s.ids.includes(id))?.display ?? "this species";
+    if (best) { const plan = this.planBring(best.a, best.b); if (plan.reason) { this.hint = { kind: "nopath", text: plan.reason }; this.notify(); return { ok: false, reason: plan.reason }; }
+      this.hint = null; return { ok: true, pair: [best.a, best.b], plan, play: play ? this.connect(plan) : null }; }
+    if (bad && bad.d < 4.8) { const text = `${name(bad.a)} and ${name(bad.b)}: no supported pathway here.`; this.hint = { kind: "nopath", text }; this.bounce(body, bad); this.notify(); return { ok: false, reason: text, bounced: true }; }
+    return { ok: false };
+  }
+  /** Move the body away from the partner it cannot react with (animated). */
+  bounce(body, bad) { const W = this.worldNow(); let n = sub(W[bad.a], W[bad.b]); n = len(n) < 1e-6 ? [0, 1, 0] : norm(n); const from = [...body.pos]; const to = clampV(add(from, scale(n, Math.max(0.6, 4.8 - bad.d)))); return this.tween.run(450, (k) => { body.pos = [0, 1, 2].map((i) => from[i] + (to[i] - from[i]) * k); this._f = null; this.notify(); }, { instant: this.instant }); }
+  /** Animate the planned approach, then play the reaction coordinate through to the products and commit them.  Resolves true when committed; a grab (cancel) stops it. */
+  async connect(plan) {
+    const inst = this.instant; const ok = await this.tween.run(650, (k) => this.applyPlan(plan, k), { instant: inst }); if (!ok || !this.cxs.length) return false;
+    const e = this.cxs[0]; const lo = e.xi; const done = await this.tween.run(2400, (k) => this.setXi(0, lo + (1 - lo) * k), { instant: inst }); if (!done) return false; this.endDrag(); return true;
+  }
+  cancelAnim() { this.tween.cancel(); }
+  // ---- UV (initiation) -------------------------------------------------------------------------------------------------------------------------
+  setUv(on) { const was = this.uv.on; this.uv = { ...this.uv, on: !!on }; if (!on && was) { this.tween.cancel(); for (const e of [...this.cxs]) if (e.cx.kind === "fission" && !e.locked && e.xi < 0.999) this.release(e, true); } /* UV off before the bond has gone: the molecule is exactly as it was */ this.notify(); if (on && !was && this.uvAuto !== false) this.uvRun(); }
+  /** UV on: for each halogen molecule the light reaches, a photon is absorbed (conceptual), the molecule is excited, then the bond splits homolytically over a couple of seconds. */
+  async uvRun() {
+    if (this._uvBusy) return; this._uvBusy = true;
+    try { while (this.uv.on && !this.cxs.length && this.uvTargets().length) {
+      if (!this.instant) { const ok = await this.tween.run(900, () => {}, {}); if (!ok || !this.uv.on) break; }
+      const r = this.absorbPhoton(); if (!r.ok) break; const ok2 = await this.tween.run(2300, (k) => this.setXi(0, k), { instant: this.instant }); if (!ok2) { break; } this.endDrag(); }
+    } finally { this._uvBusy = false; }
+  }
+  _dragUvUnused(which, dx, dy, basis) { const p = which === "lamp" ? this.uv.lamp : this.uv.aim; const np = clampV(add(p, add(scale(basis.right, dx * basis.worldPerPixel), scale(basis.up, -dy * basis.worldPerPixel)))); this.uv = { ...this.uv, [which]: np }; this.notify(); }
+  /** Halogen molecules (X2) in the scene: the UV light acts on them (a photon is a conceptual energy input, not a cutter). */
+  uvTargets() { const g = this.graph; return [...this.bodies.values()].filter((b) => { if (b.atoms.length !== 2) return false; const [x, y] = b.atoms.map((id) => g.atoms.find((a) => a.id === id)); return x.el === y.el && ["Cl", "Br"].includes(x.el); }); }
+  /** Lamp ABOVE the first halogen molecule, beam straight down onto it; null when there is no halogen molecule. */
+  uvPose() { const t = this.uvTargets()[0]; const W = this.worldNow(); let m = null; let target = null;
+    if (t) { m = scale(add(W[t.atoms[0]], W[t.atoms[1]]), 0.5); target = t.id; } else { const e = this.cxs.find((c) => c.cx.kind === "fission" && !c.locked); if (e) { const co = this.frame.coords; const [a, b] = e.cx.sites; m = scale(add(co[a], co[b]), 0.5); } }
+    if (m) this._uvPose = { lamp: [m[0], m[1] + 3.1, m[2]], aim: m, target }; return this._uvPose ?? null; } // the lamp stays where it was once the molecule has split
   /** A conceptual photon absorption: allowed only while the UV is on and aimed at a halogen molecule.  The bond is then "excited" and its fission coordinate unlocks. */
   absorbPhoton() {
-    if (!this.uv.on) return { ok: false, reason: "Switch the UV on first." }; const t = this.uvTargets()[0]; if (!t) return { ok: false, reason: "Aim the beam at the bond of a halogen molecule." };
+    if (!this.uv.on) return { ok: false, reason: "Switch the UV on first." }; const t = this.uvTargets()[0]; if (!t) return { ok: false, reason: "There is no halogen molecule for the light to act on." };
     this.photons += 1; const entry = this.engageFission(t.id, { mode: "homolytic", locked: false, needsPhoton: false, excited: true, anchor: "mid" }); return { ok: true, entry };
   }
   // ---- helpers ----------------------------------------------------------------------------------------------------------------------------------

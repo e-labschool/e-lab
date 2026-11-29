@@ -27,7 +27,7 @@ function radicalFromEnv(smiles, X, envKey) { const envs = hydrogenEnvironments(t
 /** Build a stage from scratch.  opts: { smiles, X, envKey, uv }. */
 export function buildStage(scene, stage, { smiles = "C", X = "Cl", envKey = null } = {}) {
   scene.reset(); scene.stage = stage; const env = radicalFromEnv(smiles, X, envKey); const hId = env.hydrogens[0];
-  if (stage === "initiation") { const m = scene.addSpecies(`${X}${X}`, [-3.2, 0.4, 0]); orient(scene, m, [1, 0, 0], [1, 0, 0]); const s = scene.addSpecies(smiles, [3.8, 0, 0]); faceHydrogen(scene, s, smiles, hId, [-1, 0, 0]); scene.uv = { on: false, lamp: [-7.4, 0.4, 0], aim: [-4.7, 0.4, 0] }; }
+  if (stage === "initiation") { const m = scene.addSpecies(`${X}${X}`, [-3.2, -1.1, 0]); orient(scene, m, [1, 0, 0], [1, 0, 0]); const s = scene.addSpecies(smiles, [3.8, -1.1, 0]); faceHydrogen(scene, s, smiles, hId, [-1, 0, 0]); scene.uv = { on: false, lamp: [-7.4, 0.4, 0], aim: [-4.7, 0.4, 0] }; }
   else if (stage === "prop1") { const s = scene.addSpecies(smiles, [-2.2, 0, 0]); faceHydrogen(scene, s, smiles, hId); scene.addSpecies(`${X}•`, [4.6, 0.5, 0]); scene.highlight = null; }
   else if (stage === "prop2") { const r = scene.addRadical(smiles, hId, [-2.4, 0, 0]); radicalFacing(scene, r, [1, 0, 0]); const x2 = scene.addSpecies(`${X}${X}`, [3.4, 0.4, 0]); orient(scene, x2, [1, 0, 0], [1, 0, 0]); scene.addSpecies(`H${X}`, [0.5, -2.2, 0]); }
   else if (stage === "termination") { const r1 = scene.addRadical(smiles, hId, [-4.2, 1.6, 0]); radicalFacing(scene, r1, [1, -0.3, 0]); const r2 = scene.addRadical(smiles, hId, [4.2, 1.6, 0]); radicalFacing(scene, r2, [-1, -0.3, 0]); scene.addSpecies(`${X}•`, [-2.2, -1.9, 0]); scene.addSpecies(`${X}•`, [2.2, -1.9, 0]); }
@@ -72,3 +72,8 @@ export const FISSION_MOLECULES = {
   homolytic: [{ key: "Cl2", label: "Cl–Cl (chlorine)", note: "Cl₂ → 2Cl•" }, { key: "Br2", label: "Br–Br (bromine)", note: "Br₂ → 2Br•" }, { key: "H2", label: "H–H (hydrogen)", note: "H₂ → 2H•" }, { key: "HCl", label: "H–Cl (hydrogen chloride)", note: "HCl → H• + Cl•" }, { key: "CC(C)(C)Br", label: "C–Br in (CH₃)₃CBr", note: "(CH₃)₃CBr → (CH₃)₃C• + Br•" }],
   heterolytic: [{ key: "HCl", label: "H–Cl (hydrogen chloride)", note: "HCl → H⁺ + Cl⁻" }, { key: "HBr", label: "H–Br (hydrogen bromide)", note: "HBr → H⁺ + Br⁻" }, { key: "CC(C)(C)Br", label: "C–Br in (CH₃)₃CBr", note: "(CH₃)₃CBr → (CH₃)₃C⁺ + Br⁻" }],
 };
+
+/** Learn mode, Termination: one more alkyl radical and one more halogen radical, so all three termination kinds can be shown in the same flask. */
+export function addTerminationExtras(scene, { smiles = "C", X = "Cl", envKey = null } = {}) {
+  const env = radicalFromEnv(smiles, X, envKey); const hId = env.hydrogens[0]; scene.addRadical(smiles, hId, freeSpot(scene)); scene.addSpecies(`${X}•`, freeSpot(scene)); scene.notify();
+}

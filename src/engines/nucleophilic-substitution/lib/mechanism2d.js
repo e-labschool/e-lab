@@ -7,6 +7,7 @@
 //    x2 = z (the reaction axis),  y2 = lateral component along e1,  depth = ẑ × e1 component (toward the viewer = wedge),  then a small tilt about y2 separates the wedge and hash groups.
 //  reactant (gamma 109.5)  groups lean AWAY from the leaving group (left);  transition state / carbocation (gamma 90) flat;  SN2 product (gamma 70.5) groups lean right.
 // The whole projection is a proper rotation (no reflection), so a drawing never silently turns one enantiomer into the other.
+import { finalise, shift } from "../../shared-mechanism/frame.js";
 import { neighbours, components } from "../../hydrocarbon-studio/lib/molecularGraph.js";
 import { lonePairCount } from "../../../lib/reactions/chem.js";
 import { stepIndexAt, TETRA, DEG, complexCharge } from "./geometry.js";
@@ -19,7 +20,8 @@ const norm360 = (a) => ((a % 360) + 360) % 360;
 const angDiff = (a, b) => { const d = Math.abs(norm360(a) - norm360(b)); return d > 180 ? 360 - d : d; };
 const polar = (deg, r) => [Math.cos(deg * DEG) * r, Math.sin(deg * DEG) * r];
 /** Half-width of an atom label in bond units (used for lone-pair distance and arrow clearance). */
-export const labelRadius = (el) => (el.length > 1 ? 0.3 : 0.22);
+import { labelRadius } from "../../shared-mechanism/frame.js";
+export { labelRadius };
 const GRID = Array.from({ length: 24 }, (_, i) => i * 15);
 const axisPref = (a) => Math.abs(Math.sin(2 * a * DEG)); // 0 on the horizontal and vertical directions (preferred in a displayed formula)
 
@@ -79,7 +81,6 @@ function subtreeSize(g, id, from, idset) { const seen = new Set([from, id]); con
 // the charge sign sits in the free direction closest to the upper right
 function chargeAngle(taken) { let best = null; for (const a of GRID) { const sep = taken.length ? Math.min(...taken.map((u) => angDiff(a, u))) : 180; const sc = Math.min(sep, 50) - angDiff(a, 50) / 100; if (!best || sc > best.sc) best = { a, sc }; } return best.a; }
 
-const shift = (d, dx, dy) => ({ ...d, atoms: d.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })) });
 const bbox = (d, pad = 0.55) => { const xs = d.atoms.map((a) => a.x); const ys = d.atoms.map((a) => a.y); return { x0: Math.min(...xs) - pad, x1: Math.max(...xs) + pad, y0: Math.min(...ys) - pad, y1: Math.max(...ys) + pad }; };
 
 // ------------------------------------------------------------------ frames
@@ -185,24 +186,6 @@ function protonFrame(sys, path, k, nm, face = 1) {
   const first = (nm.charge === 0);
   return { id: "proton", step: k, kind: "proton", title: `Step ${path.steps.length}: deprotonation`, note: `The product of the attack is still positively charged because ${nm.nucEl} used a lone pair to bond. A second ${nm.name} molecule acts as a base: its lone pair takes the H⁺ and the ${nm.nucEl}–H bonding pair stays on ${nm.nucEl}.`, rows: [[{ type: "species", d: prot, role: "protonated", dyOffset: 0 }, { type: "species", d: baseD, role: "base" }], [{ type: "species", d: prodD, role: "product" }, { type: "plus", w: 0.8 }, { type: "species", d: conj, role: "conjugate acid" }]],
     arrows: [curly("lp-to-H", { type: "lp", atom: B, deg: norm360(hAng + 180) }, { type: "atom", atom: H, side: norm360(hAng) }, +1, "A lone pair on the base takes the hydrogen"), curly("bond-to-donor", { type: "bond", a: D, b: H }, { type: "atom", atom: D, side: norm360(hAng - 95) }, -1, `The ${nm.nucEl}–H bonding pair stays on ${nm.nucEl}`)], arrowRow: 0, first, face, rootless: true };
-}
-
-/** After placement: compute global coordinates of every atom per frame row, anchor points for the arrows, the frame extent. */
-function finalise(frames) {
-  for (const f of frames) {
-    const rowH = []; let y = 0; const rowExt = [];
-    f.rows.forEach((row) => { let x0 = Infinity; let x1 = -Infinity; let y0 = Infinity; let y1 = -Infinity; for (const it of row) { if (!it.bb) continue; x0 = Math.min(x0, it.bb.x0); x1 = Math.max(x1, it.bb.x1); y0 = Math.min(y0, it.bb.y0); y1 = Math.max(y1, it.bb.y1); } rowExt.push({ x0, x1, y0, y1, w: x1 - x0, h: y1 - y0 }); });
-    const W = Math.max(...rowExt.map((r) => r.w)); let cursor = 0;
-    f.rows.forEach((row, ri) => { const e = rowExt[ri]; const dx = (W - e.w) / 2 - e.x0; const dy = cursor - e.y1; // row top at `cursor` (y up: rows go DOWN, so y decreases)
-      for (const it of row) { if (it.d) { it.d = shift(it.d, dx, dy); it.bb = { x0: it.bb.x0 + dx, x1: it.bb.x1 + dx, y0: it.bb.y0 + dy, y1: it.bb.y1 + dy }; } else if (it.type === "plus") { it.x0 += dx; it.x1 += dx; it.y = dy + (e.y1 - e.h / 2); } }
-      f.rows[ri].yMid = dy + (e.y1 - e.h / 2); f.rows[ri].extent = { x0: e.x0 + dx, x1: e.x1 + dx, y0: e.y0 + dy, y1: e.y1 + dy }; rowH.push(e.h); cursor -= e.h + 1.1; y = cursor; });
-    void y; f.width = W + 0.4; f.height = cursor + 1.1 < 0 ? -(cursor + 1.1) : 1; f.top = 0; f.rowGapMid = []; // gap arrows drawn by the renderer between rows
-    // plus signs: align with the root of the species left of them
-    for (const row of f.rows) for (let i = 0; i < row.length; i += 1) if (row[i].type === "plus") { const L = row[i - 1]; const rootY = L?.d ? L.d.atoms.find((a) => a.id === L.d.root).y : row.yMid; row[i].y = rootY; }
-    // the point each arrow end refers to, in frame coordinates
-    const ar = f.arrowRow ?? 0; f.atomIndex = {}; f.bondIndex = {}; for (const it of f.rows[ar]) if (it.d) { for (const a of it.d.atoms) f.atomIndex[a.id] = a; for (const b of it.d.bonds) f.bondIndex[`${b.a}|${b.b}`] = { b, d: it.d }; }
-  }
-  return frames;
 }
 
 /** Which frame of a mechanism matches the current 3D state (xi and the stage windows).  SN2: arrows while still Reactants, then TS / products; SN1: step by elementary step. */

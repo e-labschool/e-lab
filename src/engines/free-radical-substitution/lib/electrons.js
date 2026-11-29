@@ -43,14 +43,17 @@ export function electronMarkers(scene) {
       else if (m.kind === "full") d0 = sitePos(scene, m.to.atom, "lone", e.product, co, 0); else d0 = sitePos(scene, m.to.atom, "unpaired", e.product, co);
       if (m.from.type === "radical") skipUnpaired.add(m.from.atom); if (m.to.type === "atom" && m.kind !== "full") skipUnpaired.add(m.to.atom);
       if (m.from.type === "bond") { skipUnpaired.add(m.from.a); skipUnpaired.add(m.from.b); } if (m.kind === "full") skipUnpaired.add(m.to.atom);
-      const t = Math.min(1, Math.max(0, (gp - 0.0) / 1)); const s = t * t * (3 - 2 * t); const p = add(s0, scale(sub(d0, s0), s)); if (m.kind === "full") { const o = pairOffset(m.from.a, m.from.b, co, scene); out.push({ id: `mv${ci}-${mi}a`, kind: "moving", pos: add(p, scale(o, 0.6)), atom: null, full: true }, { id: `mv${ci}-${mi}b`, kind: "moving", pos: sub(p, scale(o, 0.6)), atom: null, full: true }); } else out.push({ id: `mv${ci}-${mi}`, kind: "moving", pos: p, atom: null, full: false }); }); });
+      const t = Math.min(1, Math.max(0, (gp - 0.0) / 1)); const s = t * t * (3 - 2 * t); const p = add(s0, scale(sub(d0, s0), s)); if (m.kind === "full") { const o = pairOffset(m.from.a, m.from.b, co, scene); out.push({ id: `mv${ci}-${mi}a`, kind: "moving", pos: add(p, scale(o, 0.6)), atom: null, full: true, c: 0 }, { id: `mv${ci}-${mi}b`, kind: "moving", pos: sub(p, scale(o, 0.6)), atom: null, full: true, c: 1 }); } else out.push({ id: `mv${ci}-${mi}`, kind: "moving", pos: p, atom: null, full: false, c: m.from.type === "bond" ? ((m.end ?? m.to.atom) === (m.from.a < m.from.b ? m.from.a : m.from.b) ? 0 : 1) : 0 }); }); });
   const live = new Map(f.bonds.map((b) => [key(b.a, b.b), b]));
-  for (const [k, b] of live) { if (skipBond.has(k) || b.p < 0.999 || b.forming) continue; const [a, c] = k.split("|"); const m = mid(a, c, co); const o = pairOffset(a, c, co, scene); out.push({ id: `bp-${k}-0`, kind: "bond", pos: add(m, o) }, { id: `bp-${k}-1`, kind: "bond", pos: sub(m, o) }); }
+  for (const [k, b] of live) { if (skipBond.has(k) || b.p < 0.999 || b.forming) continue; const [a, c] = k.split("|"); const m = mid(a, c, co); const o = pairOffset(a, c, co, scene); out.push({ id: `bp-${k}-0`, kind: "bond", pos: add(m, o), c: 0 }, { id: `bp-${k}-1`, kind: "bond", pos: sub(m, o), c: 1 }); }
+  // an electron keeps its colour after a fission: the two bonding electrons are orange and blue, so after homolysis each atom holds one colour and after heterolysis one atom holds both
+  const done = scene.cxs.filter((e) => e.cx.kind === "fission" && e.xi >= 0.999); const unpairedC = {}; const heteroTo = new Set();
+  for (const e of done) { if (e.cx.spec.mode === "heterolytic") heteroTo.add(e.cx.spec.to); else e.cx.sites.forEach((id, i) => { unpairedC[id] = i; }); }
   for (const a of g.atoms) {
     const nb = neighbours(g, a.id); const lp = a.el === "H" ? 0 : lonePairsR(g, a.id); const R = radius(a.el) + 0.2;
     if (lp > 0) { const axis = slot0Of(scene, a.id, co, g); const slots = slotDirs(axis, refOf(scene, a.id)); const start = nb.length ? 1 : a.rad ? 1 : 0;
-      for (let i = 0; i < lp; i += 1) { const d = slots[Math.min(3, start + i)]; const c = add(co[a.id], scale(d, R)); const o = scale(perpTo(d, refOf(scene, a.id)), 0.1); out.push({ id: `lp-${a.id}-${i}-0`, kind: "lone", pos: add(c, o), atom: a.id }, { id: `lp-${a.id}-${i}-1`, kind: "lone", pos: sub(c, o), atom: a.id }); } }
-    if ((a.rad ?? 0) > 0 && !skipUnpaired.has(a.id)) out.push({ id: `ue-${a.id}`, kind: "unpaired", pos: sitePos(scene, a.id, "unpaired", g, co), atom: a.id });
+      for (let i = 0; i < lp; i += 1) { const d = slots[Math.min(3, start + i)]; const c = add(co[a.id], scale(d, R)); const o = scale(perpTo(d, refOf(scene, a.id)), 0.1); const fresh = heteroTo.has(a.id) && i === lp - 1; out.push({ id: `lp-${a.id}-${i}-0`, kind: "lone", pos: add(c, o), atom: a.id, ...(fresh ? { c: 0 } : {}) }, { id: `lp-${a.id}-${i}-1`, kind: "lone", pos: sub(c, o), atom: a.id, ...(fresh ? { c: 1 } : {}) }); } }
+    if ((a.rad ?? 0) > 0 && !skipUnpaired.has(a.id)) out.push({ id: `ue-${a.id}`, kind: "unpaired", pos: sitePos(scene, a.id, "unpaired", g, co), atom: a.id, ...(unpairedC[a.id] != null ? { c: unpairedC[a.id] } : {}) });
   }
   return out;
 }
