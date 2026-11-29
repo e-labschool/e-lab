@@ -36,6 +36,7 @@ export const SIMULATION_COMPONENTS = {
   "hydrocarbon-studio": lazy(() => import("../engines/hydrocarbon-studio/HydrocarbonStudio.jsx")),
   "isomerism-explorer": lazy(() => import("../engines/isomerism-explorer/IsomerismExplorer.jsx")),
   "nucleophilic-substitution": lazy(() => import("../engines/nucleophilic-substitution/NucleophilicSubstitution.jsx")),
+  "free-radical-substitution": lazy(() => import("../engines/free-radical-substitution/FreeRadicalSubstitution.jsx")),
   "mole-lab": lazy(() => import("../engines/mole-lab/MoleLab.jsx")),
   "equilibrium-lab": lazy(() => import("../engines/equilibrium-lab/EquilibriumLab.jsx")),
   "spectroscopy-studio": lazy(() => import("../engines/spectroscopy-studio/SpectroscopyStudio.jsx")),

@@ -1,0 +1,69 @@
+import { useCallback, useEffect, useRef } from "react";
+import { Canvas, useThree } from "@react-three/fiber";
+import { OrbitControls } from "@react-three/drei";
+import * as THREE from "three";
+import GuardedFrame from "../../shared-3d/GuardedFrame.jsx";
+import StudioLighting from "../../shared-3d/StudioLighting.jsx";
+import CameraKeyApi from "../../shared-3d/CameraKeyApi.jsx";
+import { NoWebGLNotice } from "../../shared-3d/StageShell.jsx";
+import SceneGroup from "./SceneGroup.jsx";
+import { addTicker, ease } from "../lib/clock.js";
+
+// The 3D stage of one workspace.  THREE separate gestures, decided by what is under the pointer when it goes down (spec 4.2):
+//   * on an ATOM of a free molecule -> MOVE that molecule in the camera plane (Spin mode or Shift = turn it about its centre; Depth switch or the wheel = in depth)
+//   * on an ATOM of an engaged reaction -> drag along the reaction axis = the reaction coordinate xi
+//   * on the UV lamp or its aim ring -> move the lamp / aim it
+//   * on the background -> orbit / zoom / pan the CAMERA (OrbitControls)
+// The camera is not part of the reaction state, so none of the camera gestures can change the reaction coordinate.
+const DEFAULT_DIR = [0.12, 0.2, 1];
+const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
+
+function Rig({ scene, view, apiRef, controls, reduced, onGesture, fit }) {
+  const { camera, gl, size, scene: three, invalidate } = useThree(); const st = useRef({ off: null });
+  const dist = useCallback(() => { const t = Math.tan((camera.fov * Math.PI) / 360); const asp = size.width / Math.max(1, size.height); return Math.max(fit.radius / t, fit.halfW / (t * asp)) * 1.05 + 2.2; }, [camera, size.width, size.height, fit]);
+  const goTo = useCallback((dirv, instant) => {
+    st.current.off?.(); const d = dist(); const to = unit(dirv).map((x) => x * d); const from = camera.position.toArray();
+    const done = () => { camera.position.set(...to); camera.up.set(0, 1, 0); camera.lookAt(0, 0, 0); camera.near = 0.1; camera.far = 200; camera.updateProjectionMatrix(); if (controls.current) { controls.current.target.set(0, 0, 0); controls.current.minDistance = 4; controls.current.maxDistance = d * 3; controls.current.update(); controls.current.enabled = true; } invalidate(); };
+    if (instant || reduced) { done(); return; } let t = 0; if (controls.current) controls.current.enabled = false;
+    st.current.off = addTicker((dt) => { t += dt / 0.6; const k = ease(t); camera.position.set(...from.map((f, i) => f + (to[i] - f) * k)); camera.lookAt(0, 0, 0); invalidate(); if (t >= 1) { st.current.off?.(); st.current.off = null; done(); } });
+  }, [camera, controls, dist, invalidate, reduced]);
+  useEffect(() => { goTo(DEFAULT_DIR, true); }, [goTo, size.width, size.height]);
+  useEffect(() => scene.subscribe(() => invalidate()), [scene, invalidate]);
+  const basisAt = useCallback((wp) => { const f = new THREE.Vector3(); camera.getWorldDirection(f); const up = camera.up.clone().normalize(); const right = f.clone().cross(up).normalize(); const u2 = right.clone().cross(f).normalize();
+    const depth = Math.max(1, new THREE.Vector3(...wp).sub(camera.position).dot(f)); return { forward: f.toArray(), right: right.toArray(), up: u2.toArray(), worldPerPixel: (2 * Math.tan((camera.fov * Math.PI) / 360) * depth) / Math.max(1, size.height) }; }, [camera, size.height]);
+  const pick = useCallback((cx, cy) => { const r = gl.domElement.getBoundingClientRect(); const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
+    const hit = ray.intersectObjects(three.children, true).find((h) => h.object.visible && (h.object.userData?.atom || h.object.userData?.uv)); return hit ? { atom: hit.object.userData.atom ?? null, uv: hit.object.userData.uv ?? null } : null; }, [camera, gl, three]);
+  const screenOf = useCallback((p) => { const v = new THREE.Vector3(...p).project(camera); const r = gl.domElement.getBoundingClientRect(); return { x: ((v.x + 1) / 2) * r.width, y: ((1 - v.y) / 2) * r.height, clientX: r.left + ((v.x + 1) / 2) * r.width, clientY: r.top + ((1 - v.y) / 2) * r.height }; }, [camera, gl]);
+  useEffect(() => { apiRef.current = { basisAt, pick, screenOf, resetView: () => goTo(DEFAULT_DIR, false), saveView: () => ({ pos: camera.position.toArray(), target: controls.current ? controls.current.target.toArray() : [0, 0, 0] }), restoreView: (s) => { camera.position.set(...s.pos); if (controls.current) { controls.current.target.set(...s.target); controls.current.update(); } invalidate(); } }; return () => { apiRef.current = null; }; }, [apiRef, basisAt, pick, screenOf, goTo, camera, controls, invalidate]);
+  useEffect(() => { const el = gl.domElement;
+    const down = (e) => { if (e.button !== 0 && e.pointerType === "mouse") return; const h = pick(e.clientX, e.clientY); if (!h) return; if (controls.current) controls.current.enabled = false; try { el.setPointerCapture?.(e.pointerId); } catch { /* synthetic pointer ids */ }
+      let lx = e.clientX; let ly = e.clientY; let moved = 0; const pid = e.pointerId; onGesture?.({ phase: "start", ...h }); invalidate();
+      const mv = (ev) => { if (ev.pointerId !== pid) return; const dx = ev.clientX - lx; const dy = ev.clientY - ly; lx = ev.clientX; ly = ev.clientY; moved += Math.abs(dx) + Math.abs(dy); const v = view.current;
+        if (h.uv) { const wp = scene.uv[h.uv === "lamp" ? "lamp" : "aim"]; scene.dragUv(h.uv === "lamp" ? "lamp" : "aim", dx, dy, basisAt(wp)); }
+        else { const wp = scene.frame.coords[h.atom] ?? [0, 0, 0]; const spin = (v.mode === "spin") !== !!ev.shiftKey; scene.dragAtom(h.atom, dx, dy, basisAt(wp), { mode: spin ? "spin" : "move", depth: !!v.depth }); } invalidate(); };
+      const up = (ev) => { if (ev && ev.pointerId !== undefined && ev.pointerId !== pid) return; el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); if (controls.current) controls.current.enabled = !st.current.off;
+        if (!h.uv) { scene.endDrag(); if (moved < 4) { scene.toggleSelect(h.atom); } } onGesture?.({ phase: "end", moved, ...h }); invalidate(); };
+      el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); };
+    const wheel = (e) => { const h = pick(e.clientX, e.clientY); if (!h?.atom) return; if (scene.entryOfAtom(h.atom) >= 0) return; e.preventDefault(); e.stopPropagation(); scene.dragAtom(h.atom, 0, e.deltaY > 0 ? 14 : -14, basisAt(scene.frame.coords[h.atom]), { depth: true }); invalidate(); };
+    el.addEventListener("pointerdown", down, true); el.addEventListener("wheel", wheel, { capture: true, passive: false });
+    return () => { el.removeEventListener("pointerdown", down, true); el.removeEventListener("wheel", wheel, true); }; }, [gl, scene, pick, basisAt, controls, invalidate, view, onGesture]);
+  return null;
+}
+
+export default function FrsStage({ scene, view, apiRef, testId = "fr-stage", reduced = false, onGesture, keyExtra, fit = { radius: 3.4, halfW: 7.6 }, children }) {
+  const controls = useRef(null); const own = useRef(null); const api = apiRef ?? own;
+  return (
+    <GuardedFrame className="fr-stage" testId={testId} ariaLabel="3D model of the molecules and radicals. Drag a molecule to move it, drag the background to rotate the view." extraKeys={keyExtra}
+      fallback="Free Radical Substitution needs WebGL to show the molecules in 3D. Please try another browser or device; no flat substitute is shown."
+      noGL={<NoWebGLNotice title="3D view unavailable on this device."><p>This simulation only works with real 3D models, so it cannot run without WebGL. Try another browser or enable hardware acceleration.</p></NoWebGLNotice>}
+      render={({ canvasKey, aa, camRef }) => (
+        <Canvas key={canvasKey} frameloop="demand" dpr={[1, 2]} gl={{ antialias: aa, alpha: true, powerPreference: "default" }} camera={{ fov: 32, position: [2, 3, 16] }} style={{ position: "absolute", inset: 0 }}>
+          <StudioLighting intensity={0.85} />
+          <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.14} rotateSpeed={0.85} zoomSpeed={0.9} screenSpacePanning />
+          <CameraKeyApi apiRef={camRef} />
+          <Rig scene={scene} view={view} apiRef={api} controls={controls} reduced={reduced} onGesture={onGesture} fit={fit} />
+          <SceneGroup scene={scene} view={view} />
+        </Canvas>)}>
+      {children}
+    </GuardedFrame>);
+}

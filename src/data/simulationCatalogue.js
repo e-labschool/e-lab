@@ -123,6 +123,8 @@ const LIVE = [
     description: "Compare structural isomers, spin molecules about single bonds, try to twist a double bond, and reflect, move and superimpose 3D mirror images: same formula, different structures." },
   { id: "nucleophilic-substitution", label: "Nucleophilic Substitution — Reactions & Mechanisms", topic: "Organic chemistry", syllabus: ["R3.4"], resourceId: "nucleophilic-substitution",
     description: "Drag a nucleophile onto a halogenoalkane and control the reaction yourself: SN2 backside attack and inversion, SN1 ionisation, the planar carbocation and attack on either face, with curly arrows, orbitals, energy profiles and kinetics on demand." },
+  { id: "free-radical-substitution", label: "Free Radical Substitution — Reactions & Mechanisms", topic: "Organic chemistry", syllabus: ["R3.3"], resourceId: "free-radical-substitution", featured: false,
+    description: "Break a bond homolytically or heterolytically, then follow free radical substitution of an alkane by chlorine or bromine: UV initiation, hydrogen abstraction, halogen transfer and termination, by dragging radicals together, with electron markers, fishhook arrows and a qualitative energy profile." },
   { id: "mole-lab", label: "Mole Lab", topic: "Stoichiometry", syllabus: [],
     description: "Handle one-mole packets: count atoms from formulae, convert mass to moles, then concentration, gas volume and limiting reagents." },
   { id: "equilibrium-lab", label: "Equilibrium Lab — Dynamic Balance", topic: "Equilibrium", syllabus: ["R2.3"], resourceId: "equilibrium-lab",

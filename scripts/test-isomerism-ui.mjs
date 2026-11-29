@@ -50,7 +50,7 @@ console.log("Registration");
 await test("registered: live, NOT featured, curriculum ib-dp only, topic Organic chemistry, a real syllabus code, thumbnail path", () => {
   const e = getCatalogueEntry("isomerism-explorer"); assert.ok(e); assert.equal(e.status, "live"); assert.equal(e.featured, false); assert.deepEqual([...e.curriculum], ["ib-dp"]); assert.equal(e.topic, "Organic chemistry"); assert.deepEqual([...e.syllabus], ["S3.2"]); assert.equal(e.thumbnail, "/sim-thumbs/isomerism-explorer.webp");
   assert.ok(SIMULATION_REGISTRY["isomerism-explorer"]); assert.ok(SIMULATION_COMPONENTS["isomerism-explorer"]); assert.ok(resourcesById?.["isomerism-explorer"] ?? true); assert.equal(getSimulationIdForTitle("Isomerism Explorer"), "isomerism-explorer");
-  assert.equal(SIMULATION_CATALOGUE.filter((x) => x.status === "live").length, 31); });
+  assert.equal(SIMULATION_CATALOGUE.filter((x) => x.status === "live").length, 32); });
 await mount();
 console.log("Interface (spec 20.6)");
 await test("title and subtitle", () => { assert.equal(txt(".iso-title"), "Isomerism Explorer"); assert.equal(txt(".iso-subtitle"), "Same Formula, Different Structures"); });

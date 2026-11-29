@@ -124,6 +124,16 @@ const resources = [
     component: () => import("../engines/nucleophilic-substitution/NucleophilicSubstitution.jsx"),
   },
   {
+    id: "free-radical-substitution",
+    title: "Free Radical Substitution — Reactions & Mechanisms",
+    resourceType: "simulation",
+    categories: ["simulate","visualize","explore","teach"],
+    status: "live", // live | in-development | planned
+    description: "Break a bond homolytically or heterolytically, then follow free radical substitution of an alkane by chlorine or bromine: UV initiation, hydrogen abstraction, halogen transfer and termination, by dragging radicals together, with electron markers, fishhook arrows and a qualitative energy profile.",
+    conceptIds: ["radical-substitution-mechanism","reaction-mechanism-representation","naming-organic-compounds"],
+    component: () => import("../engines/free-radical-substitution/FreeRadicalSubstitution.jsx"),
+  },
+  {
     id: "equilibrium-lab",
     title: "Equilibrium Lab — Dynamic Balance",
     resourceType: "simulation",
