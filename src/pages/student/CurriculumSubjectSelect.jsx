@@ -46,13 +46,13 @@ export default function CurriculumSubjectSelect() {
   return (
     <div className="mx-auto max-w-3xl px-6 py-10">
       <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-ink-faint)]">Welcome to e-Lab</p>
-      <h1 className="mt-1.5 font-[var(--font-display)] text-[28px] font-bold tracking-tight text-[var(--color-ink)]">Set Up Your Course</h1>
+      <h1 className="mt-1.5 font-display text-[28px] font-bold tracking-tight text-[var(--color-ink)]">Set Up Your Course</h1>
       <p className="mt-2 text-sm text-[var(--color-ink-soft)]">
         Choose your curriculum, subject and level. Your level decides which lessons, assessments and resources are available to you.
       </p>
 
       <section className="mt-8">
-        <h2 className="font-[var(--font-display)] text-xl font-bold tracking-tight text-[var(--color-ink)]">Choose Your Curriculum</h2>
+        <h2 className="font-display text-xl font-bold tracking-tight text-[var(--color-ink)]">Choose Your Curriculum</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           {CURRICULA.map((curriculum) => (
             <CurriculumCard
@@ -67,7 +67,7 @@ export default function CurriculumSubjectSelect() {
 
       {selectedCurriculum && (
         <section className="mt-10 animate-[fadeIn_0.25s_ease-out]">
-          <h2 className="font-[var(--font-display)] text-xl font-bold tracking-tight text-[var(--color-ink)]">Choose Your Subject</h2>
+          <h2 className="font-display text-xl font-bold tracking-tight text-[var(--color-ink)]">Choose Your Subject</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {selectedCurriculum.subjects.filter((s) => s.available).map((subject) => (
               <SubjectCard
@@ -83,7 +83,7 @@ export default function CurriculumSubjectSelect() {
 
       {selectedSubject && (
         <section className="mt-10 animate-[fadeIn_0.25s_ease-out]">
-          <h2 className="font-[var(--font-display)] text-xl font-bold tracking-tight text-[var(--color-ink)]">Choose Your Level</h2>
+          <h2 className="font-display text-xl font-bold tracking-tight text-[var(--color-ink)]">Choose Your Level</h2>
           <p className="mt-1 text-sm text-[var(--color-ink-soft)]">
             HL includes all shared SL content plus the additional Higher Level material.
           </p>

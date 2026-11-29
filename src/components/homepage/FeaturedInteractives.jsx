@@ -24,7 +24,7 @@ export default function FeaturedInteractives() {
     <section className="border-b border-[var(--color-line)] py-20">
       <Container>
         <div className="mb-10 flex items-end justify-between">
-          <h2 className="font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
+          <h2 className="font-display text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
             Featured interactives
           </h2>
           <Link

@@ -92,7 +92,7 @@ function QBuilderWorkspace() {
     <Container className="py-10">
       <div className="mb-8">
         <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-ink-faint)]">Q Builder</p>
-        <h1 className="mt-2 font-[var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--color-ink)]">
+        <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)]">
           Build a {subject.label} question paper
         </h1>
         <p className="mt-1.5 text-xs text-[var(--color-ink-faint)]">

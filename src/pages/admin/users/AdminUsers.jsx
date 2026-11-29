@@ -63,7 +63,7 @@ export default function AdminUsers() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-10">
-      <h1 className="font-[var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--color-ink)]">Users</h1>
+      <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)]">Users</h1>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">View and manage platform users.</p>
 
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">

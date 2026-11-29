@@ -47,7 +47,7 @@ export default function PresentClass() {
         ) : (
           <>
             <p className="text-sm font-semibold uppercase tracking-wide text-[#8C97B8]">{current.block_type}</p>
-            <h1 className="mt-3 max-w-3xl font-[var(--font-display)] text-3xl font-bold sm:text-4xl">{current.title}</h1>
+            <h1 className="mt-3 max-w-3xl font-display text-3xl font-bold sm:text-4xl">{current.title}</h1>
             {current.content?.body && <p className="mt-5 max-w-2xl text-lg leading-relaxed text-white/80">{current.content.body}</p>}
             {current.source_type === "elab_teach" && <p className="mt-5 text-sm text-white/40">Teaching content for this topic will be added soon.</p>}
           </>

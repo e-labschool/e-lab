@@ -51,7 +51,7 @@ function RegularConceptPage({ conceptId }) {
   if (!concept || !ctx) return <Navigate to={basePath} replace />;
 
   return (
-    <div className="mx-auto max-w-2xl px-6 py-10">
+    <div className="elab-content mx-auto max-w-2xl px-6 py-10">
       {/* Breadcrumb */}
       <p className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--color-ink-faint)]">
         <span>{ctx.topicLabel}</span>
@@ -61,7 +61,7 @@ function RegularConceptPage({ conceptId }) {
         <span className="font-medium text-[var(--color-ink-soft)]">{ctx.code} {concept.title}</span>
       </p>
 
-      <h1 className="mt-3 font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
+      <h1 className="mt-3 font-content text-[2rem] leading-tight font-bold tracking-tight text-[var(--color-ink)]">
         {concept.title}
       </h1>
 

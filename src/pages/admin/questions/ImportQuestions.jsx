@@ -123,7 +123,7 @@ export default function ImportQuestions() {
       <button type="button" onClick={() => navigate("/admin/question-bank")} className="mb-4 inline-flex items-center gap-1 text-sm text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]">
         <ChevronLeft size={15} /> Question Bank
       </button>
-      <h1 className="font-[var(--font-display)] text-2xl font-semibold text-[var(--color-ink)]">Import Questions</h1>
+      <h1 className="font-display text-2xl font-semibold text-[var(--color-ink)]">Import Questions</h1>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Paste or upload a JSON array of questions. Nothing is written until you review and confirm.</p>
 
       {importResult ? (

@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Fragment } from "react";
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
 import {
-  ChevronLeft, Plus, Loader2, GripVertical, Copy, Eye, EyeOff, Trash2, Search, X, ArrowUp, ArrowDown, Pencil, Undo2, Redo2, SlidersHorizontal,
+  ChevronLeft, Plus, Loader2, Copy, Eye, Trash2, Search, X, ArrowUp, ArrowDown, Pencil, Undo2, Redo2, SlidersHorizontal, ChevronsUpDown, ChevronsDownUp, Users, UserX,
 } from "lucide-react";
 import { getFlatParentTopics } from "../../../data/learnCmsCurriculum.js";
 import {
@@ -12,35 +12,35 @@ import {
 } from "../../../lib/learnContentService.js";
 import { listQuestions } from "../../../lib/questionBankService.js";
 import { resolveLatestVersionIds } from "../../../lib/canonicalQuestions.js";
-import { BLOCK_TYPES, BLOCK_CATEGORIES, BlockEditor, getLearnBlockDisplayLabel } from "../../../data/learnBlockRegistry.jsx";
+import { BLOCK_TYPES, BlockEditor, getLearnBlockDisplayLabel, SIMULATION_REGISTRY } from "../../../data/learnBlockRegistry.jsx";
 import LearnBlockRenderer from "../../../components/learn/LearnBlockRenderer.jsx";
 import CheckYourUnderstanding from "../../../components/learn/CheckYourUnderstanding.jsx";
 import Button from "../../../components/ui/Button.jsx";
 import LearnMediaInput from "../../../components/admin/LearnMediaInput.jsx";
 import EquationFriendlyField, { pasteEquationFriendly } from "../../../components/admin/EquationFriendlyField.jsx";
-import Badge from "../../../components/ui/Badge.jsx";
 import { splitLearnBlocksIntoPages } from "../../../lib/learnPagination.js";
 import { useAuth } from "../../../context/AuthContext.jsx";
 import { saveLearnDraft, loadLearnDraft, clearLearnDraft } from "../../../lib/learnAdminDraft.js";
 import { useSessionState, sessionKey } from "../../../lib/sessionState.js";
 import { hashString } from "../../../lib/draftStore.js";
 import { loadLearnAuthorDefaults, saveLearnAuthorDefaults } from "../../../lib/learnAuthorDefaults.js";
-import { getSyllabusCodeOptions } from "../../../lib/learn-tree.js";
 import { filterBlocksForStudent } from "../../../lib/learnLevelAccess.js";
 import LearnBlocksLayout from "../../../components/learn/LearnBlocksLayout.jsx";
 import BlockWorkspace from "./editor/BlockWorkspace.jsx";
 import BlockTagsReview from "./BlockTagsReview.jsx";
-import { tilePreview } from "./editor/editorUtils.js";
+import { rowSummary, BLOCK_TONES } from "./editor/editorUtils.js";
+import { CompactList, CompactRow } from "../../../components/admin/CompactRow.jsx";
+import LessonDetails from "./editor/LessonDetails.jsx";
+import AddBlockMenu from "./editor/AddBlockMenu.jsx";
+import BlockInlinePreview from "./editor/BlockInlinePreview.jsx";
 import * as BL from "../../../lib/blockLayout.js";
 import * as BC from "../../../lib/blockCanvas.js";
 import { runLayoutOp, applyDrop, blockLabel, snapshotLayouts, applySnapshot, diffForPersist, makePersisted, keepLayout, stripLayout, layoutKey, describeBlock } from "../../../lib/blockLayoutOps.js";
-import { extractMetaRow, getBlockMeta, setBlockMeta, normalizeMeta, normalizeCodes, markReviewed } from "../../../lib/learnMeta.js";
+import { extractMetaRow, getBlockMeta, setBlockMeta, normalizeMeta } from "../../../lib/learnMeta.js";
 import { makeTemplate, loadLibrary, saveLibrary } from "../../../lib/learnReuse.js";
 import { saveLessonMeta } from "../../../lib/learnReuseService.js";
 
 const inputCls = "w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 text-sm text-[var(--color-ink)] focus:border-[var(--color-indigo)] focus:outline-none";
-// stable ref callback: scrolls the Add block menu into view once, when it opens
-const revealMenu = (el) => { el?.scrollIntoView?.({ block: "center", behavior: "smooth" }); };
 const labelCls = "mb-1 block text-xs font-medium text-[var(--color-ink-soft)]";
 
 export default function LessonEditor() {
@@ -62,7 +62,7 @@ export default function LessonEditor() {
   const [formHydrated, setFormHydrated] = useState(isNew);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
-  const [showPicker, setShowPicker] = useState(false);
+  const [addMenu, setAddMenu] = useState(null); // null | "header" | "end" | { afterId }
   // Panel/preview state persists in sessionStorage per lesson, so a reload (or
   // navigating away and back) reopens the same preview/panels. Live tab
   // switches never reset any of this in the first place (nothing remounts).
@@ -70,7 +70,10 @@ export default function LessonEditor() {
   const [previewing, setPreviewing] = useSessionState(uiKey("previewing"), false);
   const [previewPage, setPreviewPage] = useSessionState(uiKey("previewPage"), 0);
   const [previewLevel, setPreviewLevel] = useSessionState(uiKey("previewLevel"), "SL");
-  const [dragArmedId, setDragArmedId] = useState(null);
+  // compact list: which rows show their inline preview (eye), the snapshot "Expand all" came from (a second click restores it), details strip
+  const [previewIds, setPreviewIds] = useState(() => new Set());
+  const expandSnapshot = useRef(null);
+  const [detailsOpen, setDetailsOpen] = useSessionState(uiKey("details"), isNew);
   const [expandedBlockId, setExpandedBlockId] = useState(null);
   const [currentPageId, setCurrentPageId] = useState(pageId ?? null);
   const [showDesignDefaults, setShowDesignDefaults] = useSessionState(uiKey("designDefaults"), false);
@@ -344,7 +347,7 @@ export default function LessonEditor() {
       return null;
     }
   }
-  const handleAddBlock = (blockType, afterId = null, target = null) => { setShowPicker(false); return createAndPlace([blockType], { afterId, target }); };
+  const handleAddBlock = (blockType, afterId = null, target = null) => { setAddMenu(null); return createAndPlace([blockType], { afterId, target }); };
   const handleAddPreset = (key, afterId = null, target = null) => {
     const preset = BL.LAYOUT_PRESETS[key];
     return preset ? createAndPlace(preset.types, { afterId, target, spans: preset.spans }) : null;
@@ -480,19 +483,22 @@ export default function LessonEditor() {
     else if (payload.kind === "preset") handleAddPreset(payload.key, null, target);
   }
 
-  function handleDragStart(e, index) {
-    e.dataTransfer.setData("text/plain", String(index));
-  }
-  function handleClassicDrop(e, targetIndex) {
-    e.preventDefault();
-    const sourceIndex = Number(e.dataTransfer.getData("text/plain"));
-    if (sourceIndex === targetIndex) return;
-    const beforeIds = blocks.map((b) => b.id);
-    const next = [...blocks];
-    const [moved] = next.splice(sourceIndex, 1);
-    next.splice(targetIndex, 0, moved);
-    pushHistory({ type: "reorder", beforeIds, afterIds: next.map((b) => b.id) });
+  // Drag & drop reorder (CompactList: HTML5 drag for the mouse, pointer events for touch / pen). from / to are indexes; `to` is the final index.
+  function handleReorder(from, to) {
+    const cur = blocksRef.current;
+    if (from === to || from < 0 || to < 0 || from >= cur.length || to >= cur.length) return;
+    const next = [...cur];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    pushHistory({ type: "reorder", beforeIds: cur.map((b) => b.id), afterIds: next.map((b) => b.id) });
     commitBlocks(next);
+    announce(`${blockLabel(moved)} moved to position ${to + 1}.`);
+  }
+  // "Expand all" remembers what was open; clicking it again (now "Collapse all") puts everything back exactly as it was.
+  function toggleAllPreviews() {
+    const cur = blocksRef.current;
+    if (cur.length && cur.every((b) => previewIds.has(b.id))) { setPreviewIds(expandSnapshot.current ?? new Set()); expandSnapshot.current = null; }
+    else { expandSnapshot.current = new Set(previewIds); setPreviewIds(new Set(cur.map((b) => b.id))); }
   }
 
   async function applyHistory(entry, direction) {
@@ -673,7 +679,7 @@ export default function LessonEditor() {
       <div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-amber)]">Preview as Student</p><div className="inline-flex rounded-md border border-[var(--color-line)] p-1">{["SL","HL"].map((level)=><button key={level} type="button" onClick={()=>{setPreviewLevel(level);setPreviewPage(0);}} className={`rounded px-2.5 py-1 text-xs font-semibold ${previewLevel===level?"bg-[var(--color-indigo)] text-white":"text-[var(--color-ink-soft)]"}`}>{level}</button>)}</div></div>
         {withChrome && <><p className="font-mono text-xs text-[var(--color-indigo)]">{form.lessonCode}</p>
-        <h1 className="mt-1 font-[var(--font-display)] text-[26px] font-bold text-[var(--color-lesson-title)]">{form.title}</h1></>}
+        <h1 className="mt-1 font-content text-[2rem] leading-tight font-bold text-[var(--color-lesson-title)]">{form.title}</h1></>}
         {previewPages.length > 1 && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-y border-[var(--color-line)] py-3">
             <div>
@@ -688,6 +694,7 @@ export default function LessonEditor() {
           </div>
         )}
         <LearnBlocksLayout
+          className="mt-6 elab-content"
           blocks={activePreviewPage.blocks}
           renderBlock={(block, { inCell }) =>
             block.block_type === "check_understanding" ? (
@@ -718,114 +725,51 @@ export default function LessonEditor() {
     );
   }
 
+  const detailsNotice = formDraftNotice ? (
+    <div role="status" data-testid="lesson-draft-notice" className="mx-2.5 mb-1.5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--color-amber)]/40 bg-[var(--color-amber)]/10 px-3 py-1 text-xs text-[var(--color-ink)]">
+      <span>{formDraftNotice === "restored" ? "Unsaved settings draft restored." : "Unsaved settings from an earlier session were not applied because this lesson was saved since."}</span>
+      <button type="button" onClick={() => { if (formDraftNotice === "restored" && serverFormRef.current) setForm(serverFormRef.current); if (user?.id) clearLearnDraft(user.id); setFormDraftNotice(null); }} className="font-semibold text-[var(--color-coral)]">{formDraftNotice === "restored" ? "Discard" : "Dismiss"}</button>
+    </div>
+  ) : null;
+  const iconTool = "inline-flex h-8 items-center gap-1 rounded-md border border-[var(--color-line)] px-2 text-xs text-[var(--color-ink-soft)] hover:bg-[var(--color-line)]/30 disabled:opacity-35";
+  const allOpen = blocks.length > 0 && blocks.every((b) => previewIds.has(b.id));
+
   return (
-    <div className="mx-auto max-w-[1400px] px-6 py-10">
-      <button type="button" onClick={() => { if (user?.id) clearLearnDraft(user.id); navigate("/admin/learn-content"); }} className="mb-4 inline-flex items-center gap-1 text-sm text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]">
-        <ChevronLeft size={15} /> Learn Content
-      </button>
+    <div className="mx-auto max-w-[1400px] px-3 py-2 sm:px-6">
+      {/* Lesson details: one compact strip, fields on demand */}
+      <LessonDetails
+        form={form} setForm={setForm} parentTopics={parentTopics} status={status} isNew={isNew} currentPageId={currentPageId}
+        lessonMeta={lessonMeta} updateLessonMeta={updateLessonMeta} open={detailsOpen} onToggle={() => setDetailsOpen((v) => !v)}
+        blockCount={blocks.length} notice={detailsNotice}
+        leading={<button type="button" onClick={() => { if (user?.id) clearLearnDraft(user.id); navigate("/admin/learn-content"); }} title="Back to Learn Content" aria-label="Back to Learn Content" className="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-md pr-1.5 text-xs text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]"><ChevronLeft size={15} /> <span className="hidden sm:inline">Learn Content</span></button>}
+      />
 
-      {/* Settings */}
-      <div className="max-w-3xl rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
-        <div className="flex items-center justify-between">
-          <h1 className="text-lg font-semibold text-[var(--color-ink)]">{isNew && !currentPageId ? "New Lesson" : "Edit Lesson"}</h1>
-          <Badge tone={status === "published" ? "teal" : "neutral"}>{status}</Badge>
-        </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className={labelCls}>Parent Topic</label>
-            <select className={inputCls} value={form.parentTopic} onChange={(e) => setForm({ ...form, parentTopic: e.target.value })}>
-              {parentTopics.map((t) => <option key={t.id} value={t.id}>{t.sectionLabel} → {t.code ? `${t.code} — ` : ""}{t.label}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className={labelCls}>Lesson Code</label>
-            <input className={inputCls} value={form.lessonCode} onChange={(e) => setForm({ ...form, lessonCode: e.target.value })} placeholder="e.g. S1.1 Matter" />
-            <p className="mt-1 text-[11px] text-[var(--color-ink-faint)]">Display identifier for this lesson. Progress mapping is selected separately below.</p>
-          </div>
-          <div className="sm:col-span-2">
-            <label className={labelCls}>Syllabus codes covered (select one or more)</label>
-            <div className="max-h-48 overflow-y-auto rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] p-2">
-              {getSyllabusCodeOptions(form.parentTopic).length ? getSyllabusCodeOptions(form.parentTopic).map((opt) => (
-                <label key={opt.code} className="flex cursor-pointer items-start gap-2 rounded px-2 py-1.5 hover:bg-[var(--color-line)]/20">
-                  <input type="checkbox" className="mt-0.5" checked={(form.syllabusCodes || []).includes(opt.code)} onChange={(e) => setForm((prev) => ({ ...prev, syllabusCodes: e.target.checked ? [...new Set([...(prev.syllabusCodes || []), opt.code])] : (prev.syllabusCodes || []).filter((c) => c !== opt.code) }))} />
-                  <span className="font-mono text-xs font-semibold text-[var(--color-indigo)]">{opt.code}</span>
-                  <span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold ${opt.level === "HL" ? "bg-[var(--color-violet-soft)] text-[var(--color-violet)]" : "bg-[var(--color-teal-soft)] text-[var(--color-teal)]"}`}>{opt.level === "HL" ? "HL" : "SL + HL"}</span>
-                  <span className="text-xs text-[var(--color-ink-soft)]">{opt.title}</span>
-                </label>
-              )) : <p className="px-2 py-1 text-xs text-[var(--color-ink-faint)]">No mapped syllabus codes for this topic.</p>}
-            </div>
-            {(form.syllabusCodes || []).length > 0 && <p className="mt-1 text-[11px] text-[var(--color-ink-faint)]">Progress for this lesson will update: {form.syllabusCodes.join(", ")}</p>}
-            {(form.syllabusCodes || []).some((code) => getSyllabusCodeOptions(form.parentTopic).find((opt) => opt.code === code)?.level === "HL") && form.level !== "HL" && (
-              <p className="mt-1 rounded bg-[var(--color-amber-soft)] px-2 py-1 text-[11px] text-[var(--color-ink)]">This lesson maps at least one HL-only syllabus point. SL progress will automatically ignore those HL-only codes. If the whole lesson is AHL, set Student Access to “HL only”.</p>
-            )}
-          </div>
-          <div className="sm:col-span-2">
-            <label className={labelCls}>Lesson Title</label>
-            <input className={inputCls} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-          </div>
-          <div>
-            <label className={labelCls}>Student Access</label>
-            <select className={inputCls} value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })}>
-              <option value="SL/HL">SL + HL — shared lesson</option>
-              <option value="SL">SL core — also visible to HL</option>
-              <option value="HL">HL only — hidden from SL</option>
-            </select>
-            <p className="mt-1 text-[11px] text-[var(--color-ink-faint)]">HL students always receive the SL course plus HL-only content. Use HL only for AHL lessons.</p>
-          </div>
-          <div>
-            <label className={labelCls}>Lesson Order</label>
-            <div className={`${inputCls} flex items-center text-sm text-[var(--color-ink-faint)]`}>
-              Managed by drag-and-drop on the Learn Content lesson list
-            </div>
-          </div>
-        </div>
-
-        {formDraftNotice && (
-          <div role="status" data-testid="lesson-draft-notice" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--color-amber)]/40 bg-[var(--color-amber)]/10 px-3 py-1.5 text-xs text-[var(--color-ink)]">
-            <span>{formDraftNotice === "restored" ? "Unsaved settings draft restored." : "Unsaved settings from an earlier session were not applied because this lesson was saved since."}</span>
-            <button type="button" onClick={() => { if (formDraftNotice === "restored" && serverFormRef.current) setForm(serverFormRef.current); if (user?.id) clearLearnDraft(user.id); setFormDraftNotice(null); }} className="font-semibold text-[var(--color-coral)]">{formDraftNotice === "restored" ? "Discard" : "Dismiss"}</button>
-          </div>
-        )}
-      </div>
-
-      {/* Lesson tags (review / reuse) */}
+      {/* Block list */}
       {currentPageId && (
-        <details className="mt-4 max-w-3xl rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3" data-testid="lesson-review-box">
-          <summary className="cursor-pointer text-xs font-semibold text-[var(--color-ink)]">Guide version and review {lessonMeta.needsReview ? <span className="ml-1 rounded bg-[var(--color-amber-soft)] px-1.5 py-0.5 text-[10px] text-[var(--color-amber)]">Needs review</span> : null}{lessonMeta.guide ? <span className="ml-1 text-[var(--color-ink-faint)]">guide {lessonMeta.guide}</span> : null}</summary>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <label className={labelCls}>Guide version<input className={inputCls} value={lessonMeta.guide} maxLength={24} placeholder="2025" onChange={(e) => updateLessonMeta({ guide: e.target.value })} /></label>
-            <label className={labelCls}>Extra syllabus codes (comma separated)<input className={inputCls} defaultValue={lessonMeta.codes.join(", ")} placeholder="S1.2.3" onBlur={(e) => updateLessonMeta({ codes: normalizeCodes(e.target.value) })} /></label>
-            <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--color-ink-soft)] sm:col-span-2">
-              <label className="inline-flex min-h-9 items-center gap-1.5"><input type="checkbox" checked={lessonMeta.needsReview} onChange={(e) => updateLessonMeta({ needsReview: e.target.checked })} /> Lesson needs review</label>
-              <button type="button" onClick={() => updateLessonMeta(markReviewed(lessonMeta))} className="min-h-9 rounded-md border border-[var(--color-line)] px-2.5 font-semibold">Mark reviewed</button>
-              <span>{lessonMeta.reviewedAt ? `Last reviewed ${lessonMeta.reviewedAt.slice(0, 10)}` : "Not reviewed yet"}</span>
-              {lessonMeta.derivedFrom && <span>Copied from guide {lessonMeta.derivedFrom.guide || "(untagged)"}</span>}
-            </div>
-          </div>
-        </details>
-      )}
-
-      {/* Block canvas */}
-      {currentPageId && (
-        <div className="mt-6">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-[var(--color-ink)]">Lesson Blocks</h2>
-            {useClassic && <div className="flex flex-wrap items-center gap-1.5">
-              <button type="button" onClick={handleUndo} disabled={!undoStack.current.length} title="Undo (Ctrl/Cmd+Z)" className="flex min-h-9 items-center gap-1 rounded-md border border-[var(--color-line)] px-2.5 text-xs text-[var(--color-ink-soft)] disabled:opacity-35"><Undo2 size={13}/> Undo</button>
-              <button type="button" onClick={handleRedo} disabled={!redoStack.current.length} title="Redo (Ctrl/Cmd+Shift+Z)" className="flex min-h-9 items-center gap-1 rounded-md border border-[var(--color-line)] px-2.5 text-xs text-[var(--color-ink-soft)] disabled:opacity-35"><Redo2 size={13}/> Redo</button>
-              <button type="button" onClick={() => setShowDesignDefaults((v) => !v)} className="flex min-h-9 items-center gap-1 rounded-md border border-[var(--color-line)] px-2.5 text-xs text-[var(--color-ink-soft)]"><SlidersHorizontal size={13}/> Defaults for new blocks</button>
-              <button type="button" onClick={() => { flushLayoutRef.current?.(); if (user?.id) clearLearnDraft(user.id); navigate("/admin/learn-content/overview"); }} className="flex min-h-9 items-center gap-1 rounded-md border border-[var(--color-line)] px-2.5 text-xs text-[var(--color-ink-soft)]">Content overview</button>
+        <div className="mt-3">
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <h2 className="text-sm font-semibold text-[var(--color-ink)]">Lesson Blocks <span className="font-normal text-[var(--color-ink-faint)]" data-testid="block-count">({blocks.length})</span></h2>
+            {useClassic && <div className="flex flex-wrap items-center gap-1">
+              {blocks.length > 0 && <button type="button" onClick={toggleAllPreviews} aria-pressed={allOpen} data-testid="expand-all" title={allOpen ? "Collapse all previews" : "Expand all previews"} className={iconTool}>{allOpen ? <ChevronsDownUp size={13} /> : <ChevronsUpDown size={13} />} {allOpen ? "Collapse all" : "Expand all"}</button>}
+              <button type="button" onClick={handleUndo} disabled={!undoStack.current.length} title="Undo (Ctrl/Cmd+Z)" className={iconTool}><Undo2 size={13}/> Undo</button>
+              <button type="button" onClick={handleRedo} disabled={!redoStack.current.length} title="Redo (Ctrl/Cmd+Shift+Z)" className={iconTool}><Redo2 size={13}/> Redo</button>
+              <button type="button" onClick={() => setShowDesignDefaults((v) => !v)} aria-pressed={showDesignDefaults} className={`${iconTool} ${showDesignDefaults ? "bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]" : ""}`}><SlidersHorizontal size={13}/> Defaults for new blocks</button>
+              <button type="button" onClick={() => { flushLayoutRef.current?.(); if (user?.id) clearLearnDraft(user.id); navigate("/admin/learn-content/overview"); }} className={iconTool}>Content overview</button>
+              <div className="relative">
+                <button type="button" data-testid="add-block" data-add-trigger aria-haspopup="menu" aria-expanded={addMenu === "header"} onClick={() => setAddMenu((m) => (m === "header" ? null : "header"))} className="inline-flex h-8 items-center gap-1 rounded-md bg-[#2647C4] px-2.5 text-xs font-semibold text-white hover:bg-[#3654D6]"><Plus size={13} /> Add block</button>
+                {addMenu === "header" && <AddBlockMenu onPick={(type) => { setAddMenu(null); handleAddBlock(type); }} onClose={() => setAddMenu(null)} />}
+              </div>
             </div>}
           </div>
-          {showDesignDefaults && <div className="mb-3 rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] p-3">
-            <p className="mb-2 text-xs font-semibold text-[var(--color-ink)]">Defaults for new Learn blocks</p>
+          {showDesignDefaults && <div className="mb-2 rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] p-2.5">
+            <p className="mb-1.5 text-xs font-semibold text-[var(--color-ink)]">Defaults for new Learn blocks</p>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               <label className={labelCls}>Image size<select className={inputCls} value={authorDefaults.imageWidth} onChange={(e)=>updateAuthorDefaults({imageWidth:e.target.value})}><option value="small">50%</option><option value="medium">70%</option><option value="large">85%</option><option value="full">100%</option></select></label>
               <label className={labelCls}>Image alignment<select className={inputCls} value={authorDefaults.imageAlignment} onChange={(e)=>updateAuthorDefaults({imageAlignment:e.target.value})}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
               <label className={labelCls}>Video size<select className={inputCls} value={authorDefaults.videoWidth} onChange={(e)=>updateAuthorDefaults({videoWidth:e.target.value})}><option value="small">50%</option><option value="medium">70%</option><option value="large">85%</option><option value="full">100%</option></select></label>
               <label className={labelCls}>Video alignment<select className={inputCls} value={authorDefaults.videoAlignment} onChange={(e)=>updateAuthorDefaults({videoAlignment:e.target.value})}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
             </div>
-            <p className="mt-2 text-[11px] text-[var(--color-ink-faint)]">Saved for this Admin profile. New media blocks use these values; individual blocks can override them.</p>
+            <p className="mt-1.5 text-[11px] text-[var(--color-ink-faint)]">Saved for this Admin profile. New media blocks use these values; individual blocks can override them.</p>
           </div>}
           {!useClassic ? (
             <BlockWorkspace
@@ -848,7 +792,7 @@ export default function LessonEditor() {
               onRedo={handleRedo}
               canUndo={undoStack.current.length > 0}
               canRedo={redoStack.current.length > 0}
-              live={`${live.text}${live.n % 2 ? "\u200B" : ""}`}
+              live={`${live.text}${live.n % 2 ? "​" : ""}`}
               renderPreview={() => renderLessonPreview({ withChrome: false })}
               renderEditor={renderBlockContentEditor}
               checkCount={checkQuestions.length}
@@ -863,82 +807,62 @@ export default function LessonEditor() {
               ]}
             />
           ) : (<>
-          {blocks.some((b) => b.content?.layout) && <p data-testid="layout-kept-note" className="mb-3 rounded-md bg-[var(--color-paper-raised)] px-3 py-2 text-xs text-[var(--color-ink-faint)]">This lesson has a saved column layout. Students still see it exactly as saved. Moving blocks here changes their order only.</p>}
-          {blocks.length === 0 && <p className="rounded-md border border-dashed border-[var(--color-line)] px-4 py-6 text-center text-sm text-[var(--color-ink-faint)]">No blocks yet. Use Add block to start.</p>}
-          <ul className="space-y-3" data-testid="plain-block-list">
+          {blocks.some((b) => b.content?.layout) && <p data-testid="layout-kept-note" className="mb-1.5 truncate rounded-md bg-[var(--color-paper-raised)] px-2.5 py-1 text-[11px] text-[var(--color-ink-faint)]" title="This lesson has a saved column layout. Students still see it exactly as saved. Moving blocks here changes their order only.">This lesson has a saved column layout. Students still see it exactly as saved. Moving blocks here changes their order only.</p>}
+          {blocks.length === 0 && <p className="rounded-md border border-dashed border-[var(--color-line)] px-4 py-4 text-center text-sm text-[var(--color-ink-faint)]">No blocks yet. Use Add block to start.</p>}
+          <CompactList onReorder={handleReorder} ariaLabel="Lesson blocks" testId="plain-block-list">
             {blocks.map((block, i) => {
               const label = getLearnBlockDisplayLabel(block);
               const open = expandedBlockId === block.id;
-              const pv = tilePreview(block, { checkCount: checkQuestions.length });
+              const sum = rowSummary(block, { checkCount: checkQuestions.length, simulationTitle: SIMULATION_REGISTRY[block.content?.simulationId]?.label });
               const meta = getBlockMeta(block);
-              const iconBtn = "flex h-9 w-9 items-center justify-center rounded-md text-[var(--color-ink-soft)] hover:bg-[var(--color-line)]/40 disabled:opacity-30 disabled:hover:bg-transparent";
+              const badges = [
+                !block.visible && { label: "Hidden", tone: "neutral" },
+                block.content?.audience === "hl" && { label: "HL only", tone: "violet" },
+                meta.needsReview && { label: "Needs review", tone: "amber" },
+              ].filter(Boolean);
+              const previewOpen = previewIds.has(block.id);
               return (
-              <li
-                key={block.id}
-                id={`learn-block-${block.id}`}
-                data-plain-block={block.id}
-                draggable={dragArmedId === block.id}
-                onDragEnd={() => setDragArmedId(null)}
-                onDragStart={(e) => handleDragStart(e, i)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => handleClassicDrop(e, i)}
-                className={`rounded-lg border bg-[var(--color-paper-raised)] ${block.visible ? "border-[var(--color-line)]" : "border-dashed border-[var(--color-line)] opacity-70"}`}
-              >
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2.5">
-                  <span onMouseDown={() => setDragArmedId(block.id)} onMouseUp={() => setDragArmedId(null)} title="Drag to reorder" className="hidden cursor-grab sm:block"><GripVertical size={14} className="text-[var(--color-ink-faint)]" /></span>
-                  <span className="rounded bg-[var(--color-indigo-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--color-indigo)]">{label.typeLabel}</span>
-                  {!block.visible && <span className="rounded bg-[var(--color-line)]/40 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-ink-soft)]">Hidden from students</span>}
-                  {block.content?.audience === "hl" && <span className="rounded bg-[var(--color-violet-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-violet)]">HL only</span>}
-                  {meta.needsReview && <span className="rounded bg-[var(--color-amber-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-amber)]">Needs review</span>}
-                  <div className="flex w-full items-center gap-0.5 sm:ml-auto sm:w-auto">
-                    <button type="button" onClick={() => setExpandedBlockId(open ? null : block.id)} aria-expanded={open} className="mr-auto min-h-9 sm:mr-1 rounded-md border border-[var(--color-line)] px-3 text-xs font-semibold text-[var(--color-indigo)] hover:bg-[var(--color-indigo-soft)]">{open ? "Close" : "Edit"}</button>
-                    <button type="button" title="Move up" aria-label="Move up" disabled={i === 0} onClick={() => handleMove(block.id, -1)} className={iconBtn}><ArrowUp size={15} /></button>
-                    <button type="button" title="Move down" aria-label="Move down" disabled={i === blocks.length - 1} onClick={() => handleMove(block.id, 1)} className={iconBtn}><ArrowDown size={15} /></button>
-                    <button type="button" title="Duplicate" aria-label="Duplicate" onClick={() => handleDuplicate(block)} className={iconBtn}><Copy size={15} /></button>
-                    <button type="button" title={block.visible ? "Hide from students" : "Show to students"} aria-label={block.visible ? "Hide from students" : "Show to students"} onClick={() => handleToggleVisible(block)} className={iconBtn}>{block.visible ? <Eye size={15} /> : <EyeOff size={15} />}</button>
-                    <button type="button" title="Delete" aria-label="Delete" onClick={() => handleDelete(block.id)} className={`${iconBtn} !text-[var(--color-coral)] hover:!bg-[var(--color-coral-soft)]`}><Trash2 size={15} /></button>
-                  </div>
-                </div>
-                {!open && (pv.title || pv.text || pv.label || pv.thumb) && (
-                  <div className="flex items-start gap-3 border-t border-[var(--color-line)] px-3 py-2.5" data-testid="block-preview">
-                    {pv.thumb && <img src={pv.thumb} alt="" className="h-14 w-20 shrink-0 rounded border border-[var(--color-line)] object-cover" />}
-                    <div className="min-w-0 flex-1 text-xs text-[var(--color-ink-soft)]">
-                      {pv.title && pv.kind !== "text" && <p className="truncate font-semibold text-[var(--color-ink)]">{pv.title}</p>}
-                      {pv.kind === "text" && pv.text && <p className="line-clamp-3 whitespace-pre-line">{pv.text}</p>}
-                      {pv.kind !== "text" && pv.text && <p className="line-clamp-2">{pv.text}</p>}
-                      {pv.label && <p className="capitalize text-[var(--color-ink-faint)]">{pv.label}</p>}
-                    </div>
-                  </div>
-                )}
-                {open && (
-                  <div className="border-t border-[var(--color-line)] p-3 sm:p-4">
-                    {renderBlockContentEditor(block)}
-                    <BlockTagsReview block={block} onMeta={handleBlockMeta} />
-                  </div>
-                )}
-              </li>
+                <Fragment key={block.id}>
+                  <CompactRow
+                    id={block.id}
+                    index={i}
+                    rowProps={{ id: `learn-block-${block.id}`, "data-plain-block": block.id }}
+                    chip={{ label: label.typeLabel, tone: BLOCK_TONES[block.block_type] ?? "indigo", icon: BLOCK_TYPES[block.block_type]?.icon }}
+                    thumb={sum.thumb}
+                    title={sum.title}
+                    summary={sum.summary}
+                    badges={badges}
+                    muted={!block.visible}
+                    editing={open}
+                    editor={<>{renderBlockContentEditor(block)}<BlockTagsReview block={block} onMeta={handleBlockMeta} /></>}
+                    preview={<BlockInlinePreview block={block} checkQuestions={checkQuestions} />}
+                    previewOpen={previewOpen}
+                    onTogglePreview={() => setPreviewIds((prev) => { const n = new Set(prev); if (n.has(block.id)) n.delete(block.id); else n.add(block.id); return n; })}
+                    actions={[
+                      { key: "edit", label: open ? "Close" : "Edit", icon: open ? X : Pencil, onClick: () => setExpandedBlockId(open ? null : block.id), tone: "primary", expanded: open },
+                      { key: "up", label: "Move up", icon: ArrowUp, disabled: i === 0, onClick: () => handleMove(block.id, -1) },
+                      { key: "down", label: "Move down", icon: ArrowDown, disabled: i === blocks.length - 1, onClick: () => handleMove(block.id, 1) },
+                      { key: "dup", label: "Duplicate", icon: Copy, onClick: () => handleDuplicate(block) },
+                      { key: "vis", label: block.visible ? "Hide from students" : "Show to students", icon: block.visible ? Users : UserX, onClick: () => handleToggleVisible(block) },
+                      { key: "__preview" },
+                      { key: "del", label: "Delete", icon: Trash2, tone: "danger", onClick: () => handleDelete(block.id) },
+                    ]}
+                  />
+                  {i < blocks.length - 1 && (
+                    <li className="group relative z-10 h-0 list-none" data-insert-slot={block.id}>
+                      <div className="absolute inset-x-8 -top-[5px] h-[10px]" />
+                      <button type="button" data-add-trigger aria-label={`Insert block after ${label.typeLabel}`} title="Insert a block here" onClick={() => setAddMenu((m) => (m?.afterId === block.id ? null : { afterId: block.id }))} className="absolute left-1/2 top-0 z-20 flex h-4 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--color-indigo)] text-white opacity-0 shadow transition-opacity focus:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-0"><Plus size={10} /></button>
+                      {addMenu?.afterId === block.id && <div className="absolute left-1/2 top-2 -translate-x-1/2"><div className="relative"><AddBlockMenu align="left" label="Insert block here" onPick={(type) => { setAddMenu(null); handleAddBlock(type, block.id); }} onClose={() => setAddMenu(null)} /></div></div>}
+                    </li>
+                  )}
+                </Fragment>
               );
             })}
-          </ul>
+          </CompactList>
 
-          <div className="relative mt-4">
-            <Button variant="secondary" data-testid="add-block" aria-haspopup="menu" aria-expanded={showPicker} onClick={() => setShowPicker((v) => !v)}><Plus size={14} /> Add block</Button>
-            {showPicker && (
-              <div role="menu" ref={revealMenu} className="absolute left-0 z-40 mt-1 max-h-[60vh] w-[min(20rem,calc(100vw-3rem))] overflow-y-auto rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3 shadow-lg">
-                {BLOCK_CATEGORIES.map((cat) => (
-                  <div key={cat.id} className="mb-2 last:mb-0">
-                    <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-ink-faint)]">{cat.label}</p>
-                    <div className="grid grid-cols-2 gap-1">
-                      {Object.entries(BLOCK_TYPES).filter(([, t]) => t.category === cat.id).map(([type, t]) => (
-                        <button key={type} type="button" role="menuitem" onClick={() => handleAddBlock(type)} className="flex min-h-9 items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs text-[var(--color-ink-soft)] hover:bg-[var(--color-indigo-soft)] hover:text-[var(--color-indigo)]">
-                          <t.icon size={13} /> {t.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+          <div className="relative mt-1.5">
+            <button type="button" data-testid="add-block-end" data-add-trigger aria-haspopup="menu" aria-expanded={addMenu === "end"} onClick={() => setAddMenu((m) => (m === "end" ? null : "end"))} className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-[var(--color-line)] text-xs font-semibold text-[var(--color-ink-soft)] hover:border-[var(--color-indigo)] hover:text-[var(--color-indigo)]"><Plus size={13} /> Add block at the end</button>
+            {addMenu === "end" && <AddBlockMenu align="left" label="Add block at the end" onPick={(type) => { setAddMenu(null); handleAddBlock(type); }} onClose={() => setAddMenu(null)} />}
           </div>
           </>)}
 
@@ -946,7 +870,7 @@ export default function LessonEditor() {
       )}
 
       {/* Sticky action bar */}
-      <div data-testid="action-bar" className="sticky bottom-0 z-30 -mx-6 mt-8 border-t border-[var(--color-line)] bg-[var(--color-paper)]/95 px-6 py-3 backdrop-blur">
+      <div data-testid="action-bar" className="sticky bottom-0 z-30 -mx-3 mt-2 border-t border-[var(--color-line)] bg-[var(--color-paper)]/95 px-3 py-1.5 backdrop-blur sm:-mx-6 sm:px-6">
         {error && <p role="alert" className="mb-2 text-xs text-[var(--color-coral)]">{error}</p>}
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="secondary" onClick={handleSaveDraft} disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save Draft"}</Button>
@@ -1001,22 +925,24 @@ function CheckQuestionPicker({ selected, pageId, onAdd, onAddManual, onUpdateMan
   return (
     <div className="mt-3">
       {selected.length > 0 && (
-        <div className="mb-3 space-y-1.5">
+        <CompactList ariaLabel="Check Your Understanding questions" className="mb-3" testId="check-question-list">
           {selected.map((q, index) => (
-            <div key={`${q.source_type}-${q.id}`} className="light-surface flex items-center gap-2 rounded-md bg-white px-3 py-2 text-xs text-[#12161C]">
-              <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${q.source_type === "manual" ? "bg-[#F0EAF8] text-[#6D3FA3]" : "bg-[#EAEDFB] text-[#3654D6]"}`}>{q.source_type === "manual" ? "Manual" : "Question Bank"}</span>
-              <span className="min-w-0 flex-1 truncate">
-                {q.source_type === "manual" ? q.question_text : <span className="font-mono">{q.question_id}</span>}
-              </span>
-              <div className="flex shrink-0 items-center gap-1">
-                <button type="button" disabled={index === 0} onClick={() => onMove(index, -1)} title="Move up" className="rounded p-1 text-[#4A5160] hover:bg-[#EEF1FB] disabled:opacity-25"><ArrowUp size={12} /></button>
-                <button type="button" disabled={index === selected.length - 1} onClick={() => onMove(index, 1)} title="Move down" className="rounded p-1 text-[#4A5160] hover:bg-[#EEF1FB] disabled:opacity-25"><ArrowDown size={12} /></button>
-                {q.source_type === "manual" && <button type="button" onClick={() => editManual(q)} title="Edit manual question" className="rounded p-1 text-[#3654D6] hover:bg-[#EAEDFB]"><Pencil size={12} /></button>}
-                <button type="button" onClick={() => onRemove(q)} title="Remove" className="rounded p-1 text-[#B85C4A] hover:bg-[#F8ECE9]"><X size={13} /></button>
-              </div>
-            </div>
+            <CompactRow
+              key={`${q.source_type}-${q.id}`}
+              id={`${q.source_type}-${q.id}`}
+              index={index}
+              noGrip
+              chip={{ label: q.source_type === "manual" ? "Manual" : "Question Bank", tone: q.source_type === "manual" ? "violet" : "indigo" }}
+              summary={q.source_type === "manual" ? q.question_text : q.question_id}
+              actions={[
+                { key: "up", label: "Move up", icon: ArrowUp, disabled: index === 0, onClick: () => onMove(index, -1) },
+                { key: "down", label: "Move down", icon: ArrowDown, disabled: index === selected.length - 1, onClick: () => onMove(index, 1) },
+                { key: "edit", label: "Edit manual question", icon: Pencil, tone: "primary", hidden: q.source_type !== "manual", onClick: () => editManual(q) },
+                { key: "rm", label: "Remove", icon: X, tone: "danger", onClick: () => onRemove(q) },
+              ]}
+            />
           ))}
-        </div>
+        </CompactList>
       )}
 
       <div className="mb-3 flex gap-2">

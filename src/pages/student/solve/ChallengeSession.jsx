@@ -290,7 +290,7 @@ export default function ChallengeSession() {
   if (!readyScreenDismissed) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[var(--color-paper)] px-6 text-center">
-        <p className="font-[var(--font-display)] text-2xl font-semibold text-[var(--color-ink)]">Ready to begin?</p>
+        <p className="font-display text-2xl font-semibold text-[var(--color-ink)]">Ready to begin?</p>
         <p className="max-w-sm text-sm text-[var(--color-ink-soft)]">
           Once started, e-Lab will enter focused assessment mode. Leaving the assessment screen may be recorded.
         </p>
@@ -465,7 +465,7 @@ export default function ChallengeSession() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-paper)] p-6" role="alertdialog" aria-modal="true">
           <div className="max-w-sm text-center">
             <AlertTriangle size={22} className="mx-auto text-[var(--color-amber)]" />
-            <p className="mt-3 font-[var(--font-display)] text-lg font-semibold text-[var(--color-ink)]">Assessment interrupted</p>
+            <p className="mt-3 font-display text-lg font-semibold text-[var(--color-ink)]">Assessment interrupted</p>
             <p className="mt-2 text-sm text-[var(--color-ink-soft)]">
               You left the active challenge screen. For a focused assessment, remain on this screen until the challenge is completed.
             </p>

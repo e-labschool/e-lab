@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronLeft, Loader2, Download, Upload, CopyPlus, CheckCheck, ChevronDown, ChevronRight, ListChecks } from "lucide-react";
+import { CompactList, CompactRow } from "../../../components/admin/CompactRow.jsx";
+import { ChevronLeft, Loader2, Download, Upload, CopyPlus, CheckCheck, ChevronDown, ChevronRight, ListChecks, ExternalLink } from "lucide-react";
 import { getLearnCmsCurriculumTree } from "../../../data/learnCmsCurriculum.js";
 import { BLOCK_TYPES } from "../../../data/learnBlockRegistry.jsx";
 import { listAllPages, listAllBlocks, listCheckCounts, duplicateLessonAsVersion, importLessons, saveLessonMeta } from "../../../lib/learnReuseService.js";
@@ -71,7 +72,7 @@ export default function ContentOverview() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6" data-testid="content-overview">
       <button type="button" onClick={() => navigate("/admin/learn-content")} className="mb-3 inline-flex items-center gap-1 text-sm text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]"><ChevronLeft size={15} /> Learn Content</button>
-      <h1 className="font-[var(--font-display)] text-2xl font-semibold text-[var(--color-ink)]">Content overview</h1>
+      <h1 className="font-display text-2xl font-semibold text-[var(--color-ink)]">Content overview</h1>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Every lesson and its blocks in one list. Search text, filter by topic, guide version or review state, then review, copy or export.</p>
 
       <div className="mt-4 flex flex-wrap items-end gap-2" role="search" aria-label="Filter lessons">
@@ -117,40 +118,48 @@ export default function ContentOverview() {
       )}
 
       {data === null ? <div className="mt-8 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-[var(--color-ink-faint)]" /></div> : (
-        <ul className="mt-4 space-y-2" data-testid="overview-list">
+        <CompactList ariaLabel="Lessons" testId="overview-list" className="mt-4">
           {shown.length === 0 && <li className="rounded-md border border-dashed border-[var(--color-line)] p-6 text-center text-sm text-[var(--color-ink-faint)]">No lessons match these filters.</li>}
-          {shown.map((s) => (
-            <li key={s.id} data-lesson={s.id} className="rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)]">
-              <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
-                <input type="checkbox" aria-label={`Select ${s.title}`} checked={sel.has(s.id)} onChange={() => toggle(setSel, s.id)} />
-                <button type="button" aria-expanded={open.has(s.id)} aria-label={`${open.has(s.id) ? "Hide" : "Show"} blocks of ${s.title}`} onClick={() => toggle(setOpen, s.id)} className="rounded p-1 text-[var(--color-ink-faint)] hover:bg-[var(--color-line)]/40">{open.has(s.id) ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button>
-                <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-[var(--color-ink)]"><span className="mr-2 font-mono text-xs text-[var(--color-ink-faint)]">{s.code}</span>{s.title}</p>
-                  <p className="truncate text-[11px] text-[var(--color-ink-faint)]">{topics[s.topic] ?? s.topic} - {s.blocks.length} blocks, {s.words} words, {s.images} images, {s.simulations.length} simulations, {s.questions} questions{s.codes.length ? ` - ${s.codes.slice(0, 5).join(", ")}${s.codes.length > 5 ? "..." : ""}` : ""}</p></div>
-                <span className={`${chip} ${s.status === "published" ? "bg-[var(--color-teal-soft)] text-[var(--color-teal)]" : "bg-[var(--color-line)]/50 text-[var(--color-ink-soft)]"}`}>{s.status}</span>
-                {s.guide && <span className={`${chip} bg-[var(--color-line)]/50 text-[var(--color-ink-soft)]`}>guide {s.guide}</span>}
-                {s.needsReview && <span className={`${chip} bg-[var(--color-amber-soft)] text-[var(--color-amber)]`}>Needs review</span>}
-                {!s.needsReview && s.reviewedAt && <span className={`${chip} bg-[var(--color-teal-soft)] text-[var(--color-teal)]`}>Reviewed {s.reviewedAt.slice(0, 10)}</span>}
-                <Link className={btn} to={`/admin/learn-content/${s.id}`}>Open</Link>
-                <button type="button" className={btn} onClick={() => setDup({ id: s.id, version: "" })}><CopyPlus size={13} /> New guide version</button>
-                <button type="button" className={btn} disabled={busy === "review"} onClick={() => setReviewMeta(s, markReviewed(normalizeMeta({ ...(extractMetaRow(rowsOf(s.id)).meta) })))}><CheckCheck size={13} /> Reviewed</button>
-              </div>
-              {dup?.id === s.id && (
-                <div className="flex flex-wrap items-center gap-2 border-t border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 text-xs" data-testid="dup-form">
+          {shown.map((s, index) => (
+            <CompactRow
+              key={s.id}
+              id={s.id}
+              index={index}
+              rowProps={{ "data-lesson": s.id }}
+              lead={<input type="checkbox" className="mx-1" aria-label={`Select ${s.title}`} checked={sel.has(s.id)} onChange={() => toggle(setSel, s.id)} />}
+              chip={{ label: s.code || "lesson", tone: s.status === "published" ? "teal" : "neutral" }}
+              title={s.title}
+              summary={`${topics[s.topic] ?? s.topic} - ${s.blocks.length} blocks, ${s.words} words, ${s.images} images, ${s.simulations.length} simulations, ${s.questions} questions`}
+              badges={[
+                { label: s.status, tone: s.status === "published" ? "teal" : "neutral" },
+                s.guide && { label: `guide ${s.guide}`, tone: "neutral" },
+                s.needsReview && { label: "Needs review", tone: "amber" },
+                !s.needsReview && s.reviewedAt && { label: `Reviewed ${s.reviewedAt.slice(0, 10)}`, tone: "teal" },
+              ].filter(Boolean)}
+              previewLabel={`Show blocks of ${s.title}`}
+              hidePreviewLabel={`Hide blocks of ${s.title}`}
+              previewOpen={open.has(s.id)}
+              onTogglePreview={() => toggle(setOpen, s.id)}
+              preview={<table className="w-full text-left text-[12px]"><thead className="text-[var(--color-ink-faint)]"><tr><th className="px-3 py-1">Type</th><th className="px-2">First line</th><th className="px-2">Words</th><th className="px-2">Img</th><th className="px-2">Linked</th><th className="px-2">Tags</th></tr></thead>
+                  <tbody>{s.blocks.map((b) => (
+                    <tr key={b.id} className="border-t border-[var(--color-line)]/60"><td className="px-3 py-1 font-semibold text-[var(--color-ink)]">{typeLabel(b.type)}{!b.visible && " (hidden)"}</td><td className="max-w-md truncate px-2 text-[var(--color-ink-soft)]">{b.first}</td><td className="px-2">{b.words}</td><td className="px-2">{b.images}</td>
+                      <td className="px-2">{b.simulation ? `sim: ${b.simulation}` : b.questions ? `${b.questions} questions` : ""}</td><td className="px-2">{[...b.codes, b.guide && `v${b.guide}`, b.needsReview && "review"].filter(Boolean).join(" ")}</td></tr>))}</tbody></table>}
+              editing={dup?.id === s.id}
+              editor={dup?.id === s.id ? <div className="flex flex-wrap items-center gap-2 border-t border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 text-xs" data-testid="dup-form">
                   <label className="text-[var(--color-ink-soft)]">New guide version <input className={`${field} ml-1 w-28`} value={dup.version} placeholder="2025" onChange={(e) => setDup({ ...dup, version: e.target.value })} autoFocus /></label>
                   <button type="button" className={btn} disabled={!dup.version.trim() || busy === "duplicate"} onClick={doDuplicate}>Create draft copy</button>
                   <button type="button" className={btn} onClick={() => setDup(null)}>Cancel</button>
                   <span className="text-[var(--color-ink-faint)]">Copies all blocks into a new draft flagged "needs review". The original is not changed.</span>
-                </div>
-              )}
-              {open.has(s.id) && (
-                <table className="w-full border-t border-[var(--color-line)] text-left text-[11px]"><thead className="text-[var(--color-ink-faint)]"><tr><th className="px-3 py-1">Type</th><th className="px-2">First line</th><th className="px-2">Words</th><th className="px-2">Img</th><th className="px-2">Linked</th><th className="px-2">Tags</th></tr></thead>
-                  <tbody>{s.blocks.map((b) => (
-                    <tr key={b.id} className="border-t border-[var(--color-line)]/60"><td className="px-3 py-1 font-semibold text-[var(--color-ink)]">{typeLabel(b.type)}{!b.visible && " (hidden)"}</td><td className="max-w-md truncate px-2 text-[var(--color-ink-soft)]">{b.first}</td><td className="px-2">{b.words}</td><td className="px-2">{b.images}</td>
-                      <td className="px-2">{b.simulation ? `sim: ${b.simulation}` : b.questions ? `${b.questions} questions` : ""}</td><td className="px-2">{[...b.codes, b.guide && `v${b.guide}`, b.needsReview && "review"].filter(Boolean).join(" ")}</td></tr>))}</tbody></table>
-              )}
-            </li>
+                </div> : null}
+              actions={[
+                { key: "open", label: "Open", icon: ExternalLink, tone: "primary", onClick: () => navigate(`/admin/learn-content/${s.id}`) },
+                { key: "ver", label: "New guide version", icon: CopyPlus, onClick: () => setDup(dup?.id === s.id ? null : { id: s.id, version: "" }), pressed: dup?.id === s.id },
+                { key: "rev", label: "Mark reviewed", icon: CheckCheck, disabled: busy === "review", onClick: () => setReviewMeta(s, markReviewed(normalizeMeta({ ...(extractMetaRow(rowsOf(s.id)).meta) }))) },
+                { key: "__preview" },
+              ]}
+            />
           ))}
-        </ul>
+        </CompactList>
       )}
     </div>
   );

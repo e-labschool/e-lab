@@ -26,7 +26,7 @@ export default function Interactives() {
   return (
     <Container className="py-16">
       <div className="max-w-2xl">
-        <h1 className="font-[var(--font-display)] text-4xl font-semibold tracking-tight text-[var(--color-ink)]">
+        <h1 className="font-display text-4xl font-semibold tracking-tight text-[var(--color-ink)]">
           Interactives
         </h1>
         <p className="mt-3 text-base text-[var(--color-ink-soft)]">
@@ -72,7 +72,7 @@ export default function Interactives() {
                   <h3 className="text-base font-medium text-[var(--color-ink)]">{resource.title}</h3>
                   <Badge tone={STATUS_TONE[resource.status]}>{STATUS_LABEL[resource.status]}</Badge>
                 </div>
-                <p className="text-sm leading-relaxed text-[var(--color-ink-soft)]">{resource.description}</p>
+                <p className="elab-content elab-content-xs text-[var(--color-ink-soft)]">{resource.description}</p>
               </div>
               <div className="mt-5 flex flex-wrap gap-1.5">
                 {resource.categories.map((c) => (

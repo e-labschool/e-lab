@@ -20,9 +20,9 @@ import { getStimulusPlacement } from "../../../lib/questionLayout.js";
 // (question.id) is never rendered here.
 export default function QuestionRenderer({ question, questionNumber, answer, onAnswer, onFocusInput }) {
   return (
-    <div>
+    <div className="elab-content">
       <div className="mb-3 flex items-baseline justify-between">
-        <p className="font-[var(--font-display)] text-lg font-semibold text-[var(--color-ink)]">Question {questionNumber}</p>
+        <p className="font-content text-xl font-bold text-[var(--color-ink)]">Question {questionNumber}</p>
         {question.marks != null && <span className="text-xs text-[var(--color-ink-faint)]">[{question.marks} mark{question.marks === 1 ? "" : "s"}]</span>}
       </div>
 
@@ -32,7 +32,7 @@ export default function QuestionRenderer({ question, questionNumber, answer, onA
             <StimulusRenderer stimulus={question.stimulus} questionId={question.id} />
           </StimulusErrorBoundary>
         );
-        const stem = <p className="text-[15px] leading-relaxed text-[var(--color-ink)]"><ScientificText text={question.questionText} /></p>;
+        const stem = <p className="text-[var(--color-ink)]"><ScientificText text={question.questionText} /></p>;
         const placement = question.stimulus ? getStimulusPlacement(question.stimulus) : null;
         // No placement saved (every existing question): exactly the original markup.
         if (!placement) return (<>{question.stimulus && <div className="mb-5">{media}</div>}{stem}</>);

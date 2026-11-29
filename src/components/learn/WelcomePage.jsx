@@ -25,9 +25,9 @@ export default function WelcomePage() {
   const latestMilestone = achievedMilestones[achievedMilestones.length - 1];
 
   return (
-    <div className="mx-auto max-w-2xl px-6 py-14">
+    <div className="elab-content mx-auto max-w-2xl px-6 py-14">
       <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-ink-faint)]">Learn</p>
-      <h1 className="mt-2 font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
+      <h1 className="mt-2 font-content text-[2rem] leading-tight font-bold tracking-tight text-[var(--color-ink)]">
         Welcome to e-Lab
       </h1>
       <p className="mt-1 text-base text-[var(--color-ink-soft)]">Your chemistry journey starts here.</p>
@@ -46,7 +46,7 @@ export default function WelcomePage() {
         </p>
       </div>
 
-      <p className="mt-6 font-[var(--font-display)] text-sm font-medium tracking-wide text-[var(--color-ink)]">
+      <p className="mt-6 font-content text-base font-semibold tracking-wide text-[var(--color-ink)]">
         Learn. Interact. Check yourself. Keep progressing.
       </p>
 

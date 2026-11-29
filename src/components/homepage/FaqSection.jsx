@@ -18,7 +18,7 @@ export default function FaqSection() {
   return (
     <section id="faq" aria-labelledby="faq-title" className="scroll-mt-20 border-b border-[var(--color-line)] py-14 md:py-16">
       <Container>
-        <h2 id="faq-title" className="font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--color-ink)]">Questions</h2>
+        <h2 id="faq-title" className="font-display text-3xl font-semibold tracking-tight text-[var(--color-ink)]">Questions</h2>
         <div className="mt-6 grid gap-3 md:grid-cols-2 md:items-start">
           {FAQ_ITEMS.map((item, i) => {
             const isOpen = open === i;

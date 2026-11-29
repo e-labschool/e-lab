@@ -48,12 +48,12 @@ export default function SimulationCard({ entry, to, actionLabel = "Open", favour
         )}
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-4">
-        <h2 className="font-[var(--font-display)] text-[1.0625rem] font-semibold leading-snug text-[var(--color-ink)]">
+        <h2 className="font-display text-[1.0625rem] font-semibold leading-snug text-[var(--color-ink)]">
           {live ? (
             <Link to={to} className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[#2647C4] focus-visible:after:rounded-xl">{entry.label}</Link>
           ) : entry.label}
         </h2>
-        <p className="line-clamp-2 text-sm leading-relaxed text-[var(--color-ink-soft)]">{entry.description}</p>
+        <p className="elab-content elab-content-xs line-clamp-2 text-[var(--color-ink-soft)]">{entry.description}</p>
         <div className="mt-auto flex items-center justify-between gap-2 pt-2 text-xs text-[var(--color-ink-faint)]">
           <span className="min-w-0 truncate" title={meta}>{meta}</span>
           {live ? (

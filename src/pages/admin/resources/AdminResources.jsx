@@ -5,7 +5,7 @@ import { listAllResourcesForAdmin, updateResource, deleteResource } from "../../
 import ResourceActions from "../../../components/resources/ResourceActions.jsx";
 import { resourceFromRow } from "../../../lib/resourceActions.js";
 import Button from "../../../components/ui/Button.jsx";
-import Badge from "../../../components/ui/Badge.jsx";
+import { CompactList, CompactRow } from "../../../components/admin/CompactRow.jsx";
 import ResourceForm from "./ResourceForm.jsx";
 import { useResourceFolders } from "../../../lib/useResourceFolders.js";
 import { resolveResourceFolderId, folderOptionsForAudience, getDescendantIds, getAncestry } from "../../../lib/resourceFolders.js";
@@ -105,7 +105,7 @@ export default function AdminResources() {
     <div className="mx-auto max-w-6xl px-6 py-10">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-[var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--color-ink)]">Resources</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)]">Resources</h1>
           <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Upload, organize and manage learning resources across e-Lab.</p>
         </div>
         <Button onClick={() => setEditing({})}><Plus size={15} /> Add Resource</Button>
@@ -139,41 +139,31 @@ export default function AdminResources() {
           {resources.length === 0 ? "No resources yet — add your first one." : "No resources match these filters."}
         </p>
       ) : (
-        <div className="mt-6 flex flex-col gap-2">
-          {filtered.map((r) => (
-            <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--color-line)] p-3.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--color-line)] text-[var(--color-ink-soft)]">
-                <FileText size={16} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-1.5 truncate text-sm font-medium text-[var(--color-ink)]">
-                  {r.title} {r.is_locked && <Lock size={12} className="text-[var(--color-amber)]" />}
-                </p>
-                <div className="mt-1 flex flex-wrap gap-1.5">
-                  <Badge tone={STATUS_TONE[r.status]}>{r.status}</Badge>
-                  <Badge tone="neutral">{r.audience}</Badge>
-                  <Badge tone="neutral">{folderIdOf(r) ? getAncestry(tree, folderIdOf(r)).map((n) => n.name).join(" / ") : r.category}</Badge>
-                  {r.topic && <Badge tone="indigo">{r.subtopic || r.topic}</Badge>}
-                  {r.level && <Badge tone="neutral">{r.level}</Badge>}
-                  {r.access_tier === "premium" && <Badge tone="amber">Premium</Badge>}
-                </div>
-              </div>
+        <CompactList ariaLabel="Resources" className="mt-6" testId="admin-resource-list">
+          {filtered.map((r, index) => (
+            <CompactRow
+              key={r.id}
+              id={r.id}
+              index={index}
+              noGrip
+              chip={{ label: folderIdOf(r) ? getAncestry(tree, folderIdOf(r)).map((n) => n.name).join(" / ") : r.category, tone: "indigo", icon: FileText }}
+              title={r.title}
+              summary={[r.topic && (r.subtopic || r.topic), r.level, r.access_tier === "premium" && "Premium"].filter(Boolean).join(" \u00B7 ")}
+              badges={[{ label: r.status, tone: STATUS_TONE[r.status] === "teal" ? "teal" : STATUS_TONE[r.status] === "amber" ? "amber" : "neutral" }, { label: r.audience, tone: "neutral" }]}
+              muted={r.status === "hidden"}
+              actions={[
+                { key: "edit", label: "Edit", icon: Pencil, tone: "primary", onClick: () => setEditing(r) },
+                { key: "pub", label: r.status === "published" ? "Unpublish" : "Publish", icon: Globe, pressed: r.status === "published", disabled: busyId === r.id, onClick: () => toggleStatus(r) },
+                { key: "lock", label: r.is_locked ? "Unlock" : "Lock", icon: Lock, pressed: Boolean(r.is_locked), disabled: busyId === r.id, onClick: () => toggleLock(r) },
+                { key: "del", label: "Delete", icon: Trash2, tone: "danger", onClick: () => setPendingDelete(r) },
+              ]}
+            >
+              {r.is_locked && <Lock size={12} className="shrink-0 text-[var(--color-amber)]" aria-label="Locked" />}
               {/* View (eye) + Download: same component as the student/teacher pages, so the admin can check an upload.  Never locked/blocked for the admin. */}
               <ResourceActions resource={resourceFromRow(r)} compact />
-              <div className="flex shrink-0 items-center gap-1">
-                <IconAction label="Edit" icon={Pencil} onClick={() => setEditing(r)} />
-                <IconAction
-                  label={r.status === "published" ? "Unpublish" : "Publish"}
-                  icon={Globe} active={r.status === "published"}
-                  onClick={() => toggleStatus(r)}
-                  busy={busyId === r.id}
-                />
-                <IconAction label={r.is_locked ? "Unlock" : "Lock"} icon={Lock} active={r.is_locked} onClick={() => toggleLock(r)} busy={busyId === r.id} />
-                <IconAction label="Delete" icon={Trash2} danger onClick={() => setPendingDelete(r)} />
-              </div>
-            </div>
+            </CompactRow>
           ))}
-        </div>
+        </CompactList>
       )}
 
       {editing && (

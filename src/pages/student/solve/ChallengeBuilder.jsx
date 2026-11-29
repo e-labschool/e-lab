@@ -93,7 +93,7 @@ export default function ChallengeBuilder() {
       <button type="button" onClick={() => navigate("/student/solve")} className="mb-4 inline-flex items-center gap-1 text-sm text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]">
         <ChevronLeft size={15} /> Back to Solve
       </button>
-      <h1 className="font-[var(--font-display)] text-[28px] font-bold tracking-tight text-[var(--color-ink)]">Build Your Challenge</h1>
+      <h1 className="font-display text-[28px] font-bold tracking-tight text-[var(--color-ink)]">Build Your Challenge</h1>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-4">
         {/* Topics */}

@@ -7,13 +7,14 @@ import { DEFAULT_ACCESS_CONFIG, TIERS } from "../../../lib/access/accessPolicy.j
 import { SIMULATION_CATALOGUE, applyAccessOverrides, getLiveSimulations } from "../../../data/simulationCatalogue.js";
 import Button from "../../../components/ui/Button.jsx";
 import LockToggle from "../../../components/admin/LockToggle.jsx";
+import { CompactList, CompactRow } from "../../../components/admin/CompactRow.jsx";
 
 function Switch({ checked, onChange, disabled, label, description, id }) {
   return (
     <div className="flex items-start justify-between gap-4 py-3">
       <div className="min-w-0">
         <p id={`${id}-label`} className="text-sm font-medium text-[var(--color-ink)]">{label}</p>
-        <p id={`${id}-desc`} className="mt-0.5 text-xs text-[var(--color-ink-soft)]">{description}</p>
+        <p id={`${id}-desc`} className="elab-content elab-content-xs mt-0.5 text-[var(--color-ink-soft)]">{description}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <span aria-hidden="true" className="text-xs font-semibold uppercase text-[var(--color-ink-faint)]">{checked ? "On" : "Off"}</span>
@@ -92,7 +93,7 @@ export default function AdminSimulations() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
-      <h1 className="font-[var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--color-ink)]">Simulation access</h1>
+      <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)]">Simulation access</h1>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Lock a simulation for Premium and choose which ones the home page features. {liveCount} live simulations.</p>
 
       {!premiumOn ? (
@@ -139,51 +140,38 @@ export default function AdminSimulations() {
         <Lock size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
         <span>Use the padlock to lock a simulation for Premium (or unlock it to keep it free). Locks only take effect when Premium is switched on with the master switch above; right now everything is free for everyone.</span>
       </p>
-      <div className="mt-2 overflow-x-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)]">
-        <table className="w-full min-w-[20rem] text-left text-sm" data-sim-table>
-          <caption className="sr-only">Premium lock and home page feature flag for each live simulation</caption>
-          <thead className="bg-[var(--color-paper)] text-xs uppercase tracking-wide text-[var(--color-ink-faint)]">
-            <tr>
-              <th scope="col" className="px-4 py-3 font-semibold">Simulation</th>
-              <th scope="col" className="hidden px-3 py-3 font-semibold md:table-cell">Topic</th>
-              <th scope="col" className="hidden px-3 py-3 font-semibold lg:table-cell">Syllabus</th>
-              <th scope="col" className="hidden px-3 py-3 font-semibold sm:table-cell">Status</th>
-              <th scope="col" className="px-3 py-3 font-semibold">Premium lock</th>
-              <th scope="col" className="px-3 py-3 text-center font-semibold">Home page</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--color-line)]">
-            {rows.map((row) => {
-              const disabled = controlsOff || !overridesAvailable || saving === row.id;
-              return (
-                <tr key={row.id} data-sim-row={row.id}>
-                  <th scope="row" className="px-4 py-2.5 font-medium text-[var(--color-ink)]">{row.label}</th>
-                  <td className="hidden px-3 py-2.5 text-[var(--color-ink-soft)] md:table-cell">{row.topic}</td>
-                  <td className="hidden px-3 py-2.5 text-[var(--color-ink-soft)] lg:table-cell">{row.syllabus.join(", ") || "—"}</td>
-                  <td className="hidden px-3 py-2.5 sm:table-cell"><span className="rounded-full bg-[var(--color-teal-soft)] px-2 py-0.5 text-[11px] font-bold uppercase text-[var(--color-teal)]">Live</span></td>
-                  <td className="px-3 py-2.5">
-                    <div className="flex items-center gap-2">
-                      <LockToggle id={`lock-${row.id}`} name={row.label} locked={row.tier === TIERS.PREMIUM} disabled={disabled}
-                        onChange={(on) => saveRow(row, { tier: on ? TIERS.PREMIUM : TIERS.FREE })} />
-                      <span className="text-xs text-[var(--color-ink-soft)]">{row.tier === TIERS.PREMIUM ? "Locked" : row.tier === TIERS.DEMO ? "Free demo" : "Free"}</span>
-                    </div>
-                    {row.tier === TIERS.PREMIUM && !premiumOn && <p className="mt-1 text-[11px] text-[var(--color-ink-faint)]">Saved; open to everyone while Premium is off.</p>}
-                    {rowError[row.id] && <p role="alert" className="mt-1 text-[11px] text-[var(--color-coral)]">{rowError[row.id]}</p>}
-                  </td>
-                  <td className="px-3 py-2.5 text-center">
-                    <button type="button" aria-pressed={row.featured} disabled={disabled} onClick={() => saveRow(row, { featured: !row.featured })}
-                      aria-label={`${row.featured ? "Remove" : "Feature"} ${row.label} ${row.featured ? "from" : "on"} the home page`}
-                      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-[var(--color-ink)] hover:bg-[var(--color-line)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-indigo)] disabled:cursor-not-allowed disabled:opacity-50">
-                      <Star size={16} aria-hidden="true" className={row.featured ? "fill-[#C96A21] text-[#C96A21]" : ""} />
-                      <span className="hidden sm:inline">{row.featured ? "Featured" : ""}</span>
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <CompactList ariaLabel="Live simulations: Premium lock and home page feature flag" className="mt-2" listProps={{ "data-sim-table": true }}>
+        {rows.map((row, index) => {
+          const disabled = controlsOff || !overridesAvailable || saving === row.id;
+          const lockText = row.tier === TIERS.PREMIUM ? "Locked" : row.tier === TIERS.DEMO ? "Free demo" : "Free";
+          return (
+            <CompactRow
+              key={row.id}
+              id={row.id}
+              index={index}
+              rowProps={{ "data-sim-row": row.id }}
+              chip={{ label: row.syllabus.join(", ") || "Live", tone: "teal" }}
+              title={row.label}
+              summary={row.topic}
+              noGrip
+            >
+              <LockToggle id={`lock-${row.id}`} name={row.label} locked={row.tier === TIERS.PREMIUM} disabled={disabled}
+                onChange={(on) => saveRow(row, { tier: on ? TIERS.PREMIUM : TIERS.FREE })} />
+              <span className="w-16 shrink-0 text-xs text-[var(--color-ink-soft)]">{lockText}</span>
+              <span className="hidden max-w-[14rem] min-w-0 shrink items-center gap-2 text-[11px] text-[var(--color-ink-faint)] md:flex">
+                {row.tier === TIERS.PREMIUM && !premiumOn && <span className="truncate">Saved; open to everyone while Premium is off.</span>}
+                {rowError[row.id] && <span role="alert" className="truncate text-[var(--color-coral)]">{rowError[row.id]}</span>}
+              </span>
+              <button type="button" aria-pressed={row.featured} disabled={disabled} onClick={() => saveRow(row, { featured: !row.featured })}
+                aria-label={`${row.featured ? "Remove" : "Feature"} ${row.label} ${row.featured ? "from" : "on"} the home page`}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm text-[var(--color-ink)] hover:bg-[var(--color-line)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-indigo)] disabled:cursor-not-allowed disabled:opacity-50">
+                <Star size={16} aria-hidden="true" className={row.featured ? "fill-[#C96A21] text-[#C96A21]" : ""} />
+                <span className="hidden w-14 text-left text-xs sm:inline">{row.featured ? "Featured" : ""}</span>
+              </button>
+            </CompactRow>
+          );
+        })}
+      </CompactList>
       <p className="mt-3 text-xs text-[var(--color-ink-faint)]">{featuredCount} featured. The home page shows the featured simulations in catalogue order (first four in the showcase; the live demo uses the first four featured that can run in a browser).</p>
 
       {confirmPremium && (

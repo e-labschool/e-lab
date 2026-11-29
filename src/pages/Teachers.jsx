@@ -17,7 +17,7 @@ export default function Teachers() {
     <Container className="py-16">
       <div className="max-w-2xl">
         <Presentation size={22} strokeWidth={1.75} className="text-[var(--color-amber)]" />
-        <h1 className="mt-4 font-[var(--font-display)] text-4xl font-semibold tracking-tight text-[var(--color-ink)]">
+        <h1 className="mt-4 font-display text-4xl font-semibold tracking-tight text-[var(--color-ink)]">
           For Teachers
         </h1>
         <p className="mt-4 text-base leading-relaxed text-[var(--color-ink-soft)]">

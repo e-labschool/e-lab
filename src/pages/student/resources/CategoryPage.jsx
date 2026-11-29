@@ -12,7 +12,7 @@ export default function CategoryPage() {
     <Container className="py-10 md:py-14">
       <div className="max-w-2xl">
         <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-ink-faint)]">Resources</p>
-        <h1 className="mt-2 font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--color-ink)]">Resources</h1>
+        <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-[var(--color-ink)]">Resources</h1>
       </div>
       <div className="mt-8">
         <ResourceBrowser role="student" resources={resources} resourcesLoading={loading} resourcesError={error} initialFolderRef={categoryId} redirectIfUnknown="/student/resources" />

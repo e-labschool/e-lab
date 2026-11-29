@@ -27,7 +27,7 @@ export default function TeachersSection() {
       <Container className="grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
         <div className="min-w-0">
           <p className="inline-flex rounded-full border border-[var(--color-amber)]/40 px-3 py-1 text-xs font-semibold text-[var(--color-amber)]">For teachers</p>
-          <h2 id="teachers-title" className="mt-3 font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--color-ink)]">Plan, present and assess &mdash; faster</h2>
+          <h2 id="teachers-title" className="mt-3 font-display text-3xl font-semibold tracking-tight text-[var(--color-ink)]">Plan, present and assess &mdash; faster</h2>
           <ul className="mt-5 space-y-2.5">
             {POINTS.map((p) => (
               <li key={p} className="flex items-start gap-2.5 text-[15px] text-[var(--color-ink)]"><Check size={17} aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--color-amber)]" />{p}</li>

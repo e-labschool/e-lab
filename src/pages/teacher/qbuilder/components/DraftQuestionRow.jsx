@@ -40,13 +40,13 @@ export default function DraftQuestionRow({ question, index, onRemove, onClick, o
         onClick={onClick}
         className="flex min-w-0 flex-1 items-center gap-2 text-left"
       >
-        <span className="shrink-0 rounded bg-[var(--color-indigo-soft)] px-1.5 py-0.5 font-[var(--font-mono)] text-[11px] font-medium text-[var(--color-indigo)]">
+        <span className="shrink-0 rounded bg-[var(--color-indigo-soft)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--color-indigo)]">
           {getCurriculumCode(question)}
         </span>
         <span className="min-w-0 flex-1 truncate text-xs text-[var(--color-ink-soft)]">{firstLine}</span>
       </button>
 
-      <span className="shrink-0 font-[var(--font-mono)] text-xs font-medium text-[var(--color-ink)]">{question.marks}</span>
+      <span className="shrink-0 font-mono text-xs font-medium text-[var(--color-ink)]">{question.marks}</span>
 
       {onEdit && (
         <button

@@ -19,7 +19,7 @@ export default function QuestionPreviewModal({ question, onClose }) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-start justify-between gap-3">
-          <span className="font-[var(--font-mono)] text-xs text-[var(--color-ink-faint)]">{question.id}</span>
+          <span className="font-mono text-xs text-[var(--color-ink-faint)]">{question.id}</span>
           <button type="button" onClick={onClose} aria-label="Close" className="text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]">
             <X size={16} />
           </button>
@@ -35,7 +35,7 @@ export default function QuestionPreviewModal({ question, onClose }) {
         </div>
 
         {(() => {
-          const stem = <p className="text-sm leading-relaxed text-[var(--color-ink)]"><ScientificText text={question.questionText} /></p>;
+          const stem = <p className="elab-content text-[var(--color-ink)]"><ScientificText text={question.questionText} /></p>;
           const placement = question.stimulus ? getStimulusPlacement(question.stimulus) : null;
           if (placement) return <QuestionStemLayout placement={placement} media={<StimulusRenderer stimulus={question.stimulus} />} stem={stem} />;
           return (
@@ -51,7 +51,7 @@ export default function QuestionPreviewModal({ question, onClose }) {
         })()}
 
         {question.questionType === "MCQ" && Array.isArray(question.options) && (
-          <ul className="mt-3 flex flex-col gap-1 text-sm text-[var(--color-ink-soft)]">
+          <ul className="elab-content elab-content-sm mt-3 flex flex-col gap-1 text-[var(--color-ink-soft)]">
             {question.options.map((opt) => (
               <li key={opt.id}>{opt.id}. <ScientificText text={opt.text} /></li>
             ))}

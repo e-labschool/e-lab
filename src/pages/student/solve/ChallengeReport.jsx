@@ -109,7 +109,7 @@ export default function ChallengeReport() {
     <div className="mx-auto max-w-2xl px-6 py-10">
       <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-ink-faint)]">Challenge Complete</p>
       <div className="mt-3 flex items-end gap-3">
-        <p className="font-[var(--font-display)] text-4xl font-semibold text-[var(--color-ink)]">{challenge.score ?? 0} / {challenge.max_score ?? 0}</p>
+        <p className="font-display text-4xl font-semibold text-[var(--color-ink)]">{challenge.score ?? 0} / {challenge.max_score ?? 0}</p>
         {pct != null && <p className="pb-1 text-lg text-[var(--color-ink-faint)]">{pct}%</p>}
       </div>
 
@@ -160,7 +160,7 @@ function ReviewAnswers({ rows, questionsMap, onBack }) {
   return (
     <div className="mx-auto max-w-2xl px-6 py-10">
       <button type="button" onClick={onBack} className="text-sm text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]">&larr; Back to report</button>
-      <h1 className="mt-3 font-[var(--font-display)] text-2xl font-semibold text-[var(--color-ink)]">Review Answers</h1>
+      <h1 className="mt-3 font-display text-2xl font-semibold text-[var(--color-ink)]">Review Answers</h1>
 
       <div className="mt-6 flex flex-col gap-5">
         {rows.map((row) => {

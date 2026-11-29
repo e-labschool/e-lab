@@ -19,7 +19,7 @@ export default function ClassPlanner() {
     <Container className="py-8 md:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-[var(--font-display)] text-[32px] font-bold tracking-tight text-[var(--color-ink)]">My Class Plans</h1>
+          <h1 className="font-display text-[32px] font-bold tracking-tight text-[var(--color-ink)]">My Class Plans</h1>
           <p className="mt-1.5 text-[15px] text-[var(--color-ink-soft)]">Plan and organise your next class using curriculum-linked teaching tools.</p>
         </div>
         <Button onClick={() => setShowNew(true)}><Plus size={15} /> New Class Plan</Button>

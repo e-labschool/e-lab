@@ -25,7 +25,7 @@ export default function ExploreCurriculum() {
         <Link to="/explore" className="text-sm text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]">
           &larr; Explore
         </Link>
-        <h1 className="mt-3 font-[var(--font-display)] text-4xl font-semibold tracking-tight text-[var(--color-ink)]">
+        <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-[var(--color-ink)]">
           {roadmap.label}
         </h1>
         <p className="mt-3 text-sm text-[var(--color-ink-soft)]">

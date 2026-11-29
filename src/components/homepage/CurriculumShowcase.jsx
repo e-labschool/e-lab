@@ -15,7 +15,7 @@ export default function CurriculumShowcase() {
     <section className="py-20">
       <Container>
         <div className="mb-10">
-          <h2 className="font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
+          <h2 className="font-display text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
             Explore DP Chemistry
           </h2>
           <p className="mt-2 text-sm text-[var(--color-ink-soft)]">{curriculum.label}</p>

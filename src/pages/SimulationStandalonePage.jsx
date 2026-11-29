@@ -75,7 +75,7 @@ export default function SimulationStandalonePage() {
   return (
     <div className="flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-hidden bg-[var(--color-paper)]">
       <header className="flex shrink-0 items-center border-b border-[var(--color-line)] px-4 py-1.5 sm:px-6">
-        <Link to="/" className="font-[var(--font-display)] text-sm font-semibold tracking-tight text-[var(--color-ink)]">
+        <Link to="/" className="font-display text-sm font-semibold tracking-tight text-[var(--color-ink)]">
           e-Lab
         </Link>
         <span className="ml-2 text-xs text-[var(--color-ink-faint)]">Standalone simulation view</span>

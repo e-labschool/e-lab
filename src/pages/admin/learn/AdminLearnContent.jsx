@@ -1,11 +1,11 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronDown, ChevronRight, Plus, Loader2, FileText, GripVertical } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus, Loader2, FileText, Pencil } from "lucide-react";
 import { getLearnCmsCurriculumTree } from "../../../data/learnCmsCurriculum.js";
 import { listLessonsForTopic, reorderLessons } from "../../../lib/learnContentService.js";
 import { useAuth } from "../../../context/AuthContext.jsx";
 import { loadLearnDraft } from "../../../lib/learnAdminDraft.js";
-import Badge from "../../../components/ui/Badge.jsx";
+import { CompactList, CompactRow } from "../../../components/admin/CompactRow.jsx";
 import Button from "../../../components/ui/Button.jsx";
 
 export default function AdminLearnContent() {
@@ -14,7 +14,6 @@ export default function AdminLearnContent() {
   const [openTopics, setOpenTopics] = useState(new Set());
   const [selectedTopic, setSelectedTopic] = useState(null);
   const [welcomeLesson, setWelcomeLesson] = useState(undefined);
-  const [draggedLessonId, setDraggedLessonId] = useState(null);
   const [reordering, setReordering] = useState(false);
   const [flowLevel, setFlowLevel] = useState("SL");
 
@@ -52,17 +51,14 @@ export default function AdminLearnContent() {
     });
   }
 
-  async function moveLessonTo(targetId) {
-    if (!draggedLessonId || draggedLessonId === targetId || !lessons) return;
-    const from = lessons.findIndex((lesson) => lesson.id === draggedLessonId);
-    const to = lessons.findIndex((lesson) => lesson.id === targetId);
-    if (from < 0 || to < 0) return;
+  // Drag & drop reorder (CompactList reports from / to indexes; `to` is the final index).
+  async function moveLessonTo(from, to) {
+    if (!lessons || from === to || from < 0 || to < 0 || from >= lessons.length || to >= lessons.length) return;
     const previous = lessons;
     const next = [...lessons];
     const [moved] = next.splice(from, 1);
     next.splice(to, 0, moved);
     setLessons(next);
-    setDraggedLessonId(null);
     setReordering(true);
     try {
       await reorderLessons(next.map((lesson) => lesson.id), flowLevel);
@@ -80,7 +76,7 @@ export default function AdminLearnContent() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-10">
-      <h1 className="font-[var(--font-display)] text-2xl font-semibold text-[var(--color-ink)]">Learn Content</h1>
+      <h1 className="font-display text-2xl font-semibold text-[var(--color-ink)]">Learn Content</h1>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Create and publish Student Learn lessons — changes go live immediately, no deployment needed.</p>
       <button type="button" onClick={() => navigate("/admin/learn-content/overview")} className="mt-3 inline-flex min-h-9 items-center rounded-md border border-[var(--color-line)] px-3 text-xs font-semibold text-[var(--color-indigo)] hover:bg-[var(--color-indigo-soft)]">Content overview, search and review</button>
 
@@ -154,29 +150,21 @@ export default function AdminLearnContent() {
                   <div className="border-b border-[var(--color-line)] bg-[var(--color-line)]/10 px-4 py-2 text-xs text-[var(--color-ink-faint)]">
                     Drag lessons to change the {flowLevel} Student Learn order. New lessons are added at the bottom of both flows.{reordering ? " Saving order…" : ""}
                   </div>
-                  <div className="divide-y divide-[var(--color-line)]">
-                    {lessons.map((lesson, index) => (
-                      <div
-                        key={lesson.id}
-                        draggable
-                        onDragStart={() => setDraggedLessonId(lesson.id)}
-                        onDragEnd={() => setDraggedLessonId(null)}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={() => moveLessonTo(lesson.id)}
-                        className={`flex items-center gap-3 px-3 py-3 transition-colors hover:bg-[var(--color-line)]/15 ${draggedLessonId === lesson.id ? "opacity-50" : ""}`}
-                      >
-                        <button type="button" aria-label={`Drag ${lesson.title}`} title="Drag to reorder" className="cursor-grab text-[var(--color-ink-faint)] active:cursor-grabbing">
-                          <GripVertical size={18} />
-                        </button>
-                        <span className="w-6 shrink-0 text-center text-xs font-semibold text-[var(--color-ink-faint)]">{index + 1}</span>
-                        <button type="button" onClick={() => navigate(`/admin/learn-content/${lesson.id}`)} className="min-w-0 flex-1 text-left">
-                          <span className="font-mono text-xs font-semibold text-[var(--color-ink-faint)]">{(lesson.syllabus_codes && lesson.syllabus_codes[0]) || lesson.lesson_code}</span>
-                          <p className="truncate text-sm font-medium text-[var(--color-ink)]">{lesson.title}</p>
-                        </button>
-                        <Badge tone={lesson.level === "HL" ? "violet" : "neutral"}>{lesson.level === "HL" ? "HL only" : "SL + HL"}</Badge>
-                        <Badge tone={lesson.status === "published" ? "teal" : "neutral"}>{lesson.status}</Badge>
-                      </div>
-                    ))}
+                  <div className="p-1.5">
+                    <CompactList onReorder={moveLessonTo} ariaLabel={`${flowLevel} lessons`} testId="lesson-list">
+                      {lessons.map((lesson, index) => (
+                        <CompactRow
+                          key={lesson.id}
+                          id={lesson.id}
+                          index={index}
+                          chip={{ label: (lesson.syllabus_codes && lesson.syllabus_codes[0]) || lesson.lesson_code || `#${index + 1}`, tone: lesson.level === "HL" ? "violet" : "indigo" }}
+                          title={lesson.title}
+                          onActivate={() => navigate(`/admin/learn-content/${lesson.id}`)}
+                          badges={[{ label: lesson.level === "HL" ? "HL only" : "SL + HL", tone: lesson.level === "HL" ? "violet" : "neutral" }, { label: lesson.status, tone: lesson.status === "published" ? "teal" : "neutral" }]}
+                          actions={[{ key: "edit", label: `Edit ${lesson.title}`, icon: Pencil, tone: "primary", onClick: () => navigate(`/admin/learn-content/${lesson.id}`) }]}
+                        />
+                      ))}
+                    </CompactList>
                   </div>
                 </div>
               )}

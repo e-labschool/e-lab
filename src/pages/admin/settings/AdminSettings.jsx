@@ -93,7 +93,7 @@ export default function AdminSettings() {
 
   return (
     <div className="mx-auto max-w-4xl px-6 py-10">
-      <h1 className="font-[var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--color-ink)]">Settings</h1>
+      <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)]">Settings</h1>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Manage e-Lab platform configuration.</p>
 
       <div className="mt-8 flex flex-col gap-8 md:flex-row">

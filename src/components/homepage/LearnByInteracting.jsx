@@ -8,7 +8,7 @@ export default function LearnByInteracting() {
       <Container>
         <div className="grid gap-10 md:grid-cols-2 md:gap-16">
           <div>
-            <h2 className="font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
+            <h2 className="font-display text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
               Learn by interacting
             </h2>
             <p className="mt-4 max-w-md text-base leading-relaxed text-[var(--color-ink-soft)]">

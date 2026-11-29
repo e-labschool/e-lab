@@ -35,7 +35,7 @@ export default function Topics() {
   return (
     <Container className="py-16">
       <div className="max-w-2xl">
-        <h1 className="font-[var(--font-display)] text-4xl font-semibold tracking-tight text-[var(--color-ink)]">
+        <h1 className="font-display text-4xl font-semibold tracking-tight text-[var(--color-ink)]">
           Topics
         </h1>
         <p className="mt-3 text-base text-[var(--color-ink-soft)]">

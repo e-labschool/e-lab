@@ -43,7 +43,7 @@ export default function ResetPassword() {
 
   return (
     <Container className="max-w-sm py-24">
-      <h1 className="font-[var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--color-ink)]">
+      <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)]">
         Set a new password
       </h1>
       {done ? (

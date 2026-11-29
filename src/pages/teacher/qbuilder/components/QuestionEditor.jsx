@@ -74,7 +74,7 @@ export default function QuestionEditor({ sourceQuestion, onBack, onSave, onSaveA
         <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-ink-faint)]">
           {sourceQuestion ? "Edit copy" : "Create question"}
         </p>
-        <h1 className="mt-2 font-[var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--color-ink)]">
+        <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)]">
           Question Editor
         </h1>
 

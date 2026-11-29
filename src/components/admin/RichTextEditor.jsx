@@ -44,6 +44,8 @@ const PARAGRAPH_STYLES = [
 ];
 const FONT_SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48];
 const FONT_FAMILIES = [
+  { label: "Literata (e-Lab text)", value: "Literata, Georgia, serif" },
+  { label: "IBM Plex Sans", value: "'IBM Plex Sans', Arial, sans-serif" },
   { label: "Arial", value: "Arial, Helvetica, sans-serif" },
   { label: "Georgia", value: "Georgia, 'Times New Roman', serif" },
   { label: "Times New Roman", value: "'Times New Roman', Times, serif" },
@@ -523,7 +525,7 @@ export function RichTextEditor({ value, onChange, draftScope }) {
         onFocus={handleFocus}
         onBlur={handleBlur}
         onPaste={richTextPaste}
-        className={`min-h-[100px] rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 text-sm text-[var(--color-ink)] focus:border-[var(--color-indigo)] focus:outline-none ${RICH_TEXT_TYPOGRAPHY}`}
+        className={`min-h-[100px] rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 elab-content text-[var(--color-ink)] focus:border-[var(--color-indigo)] focus:outline-none ${RICH_TEXT_TYPOGRAPHY}`}
       />
     </div>
   );

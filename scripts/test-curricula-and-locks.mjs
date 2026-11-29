@@ -193,7 +193,7 @@ await test("the Access-level dropdowns are gone; one lock toggle per live simula
   assert.ok(locks.every((b) => b.getAttribute("aria-pressed") === "false" && !b.disabled));
   assert.match(norm($('[data-testid="lock-help"]').textContent), /Locks only take effect when Premium is switched on .* right now everything is free for everyone/);
   assert.match(norm($("[data-banner='all-free']").textContent), /Everything is currently free for everyone/);
-  assert.ok(/Premium lock/.test(norm($("thead").textContent)));
+  assert.ok(/Premium lock/.test($("[data-sim-table]").getAttribute("aria-label")), "CHANGED: compact list (was a table with a thead)");
 });
 await test("locking writes the unchanged payload {sim_id, tier:'premium', featured}; unlocking writes tier 'free'", async () => {
   const fake = fakeSupabase(); await mountAdmin(fake);

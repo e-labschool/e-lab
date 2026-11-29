@@ -66,7 +66,7 @@ export default function SolveHome() {
     <Container className="py-8 md:py-10">
       <div className="max-w-3xl">
         <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-ink-faint)]">Solve</p>
-        <h1 className="mt-1.5 font-[var(--font-display)] text-[32px] font-bold tracking-tight text-[var(--color-ink)]">Solve</h1>
+        <h1 className="mt-1.5 font-display text-[32px] font-bold tracking-tight text-[var(--color-ink)]">Solve</h1>
         <p className="mt-2 text-[15px] text-[var(--color-ink-soft)]">Challenge yourself. Build a practice session from any part of IB DP Chemistry.</p>
       </div>
 

@@ -44,7 +44,7 @@ export default function SimulationViewer({ role, userId, simulationId, entries, 
     return (
       <Container className="py-10">
         {back}
-        <h1 className="mt-4 font-[var(--font-display)] text-2xl font-semibold text-[var(--color-ink)]">Simulation not available</h1>
+        <h1 className="mt-4 font-display text-2xl font-semibold text-[var(--color-ink)]">Simulation not available</h1>
         <p className="mt-2 text-sm text-[var(--color-ink-soft)]">
           {entry && !isLive(entry) ? `${entry.label} is not ready yet.` : `We don’t have a simulation called “${simulationId}”.`}
         </p>
@@ -59,7 +59,7 @@ export default function SimulationViewer({ role, userId, simulationId, entries, 
     <Container className="py-5 md:py-6">
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
         {back}
-        <h1 className="font-[var(--font-display)] text-xl font-semibold tracking-tight text-[var(--color-ink)] md:text-2xl">{entry.label}</h1>
+        <h1 className="font-display text-xl font-semibold tracking-tight text-[var(--color-ink)] md:text-2xl">{entry.label}</h1>
         {meta && <span className="text-sm text-[var(--color-ink-faint)]">{meta}</span>}
         {badge && <span data-tier-badge={badge} className="rounded-full border border-[var(--color-line)] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[var(--color-ink-soft)]">{tierLabel(badge)}</span>}
       </div>

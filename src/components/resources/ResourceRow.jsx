@@ -32,7 +32,7 @@ export default function ResourceRow({ resource, folderPath, tierChip = null, blo
           <span className="min-w-0 break-words">{resource.title}</span>
           {isLocked && <Lock size={13} className="shrink-0 text-[var(--color-amber)]" aria-label="Locked" />}
         </p>
-        {resource.description && <p className="mt-0.5 line-clamp-2 text-sm text-[var(--color-ink-soft)]">{resource.description}</p>}
+        {resource.description && <p className="elab-content elab-content-xs mt-0.5 line-clamp-2 text-[var(--color-ink-soft)]">{resource.description}</p>}
         <p className="mt-1 text-xs text-[var(--color-ink-faint)]">
           {[resource.fileType, resource.resourceType, added && `Added ${added}`, resource.fileSizeLabel].filter(Boolean).join(" · ")}
         </p>

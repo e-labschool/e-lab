@@ -6,7 +6,7 @@ export default function AudienceSplit() {
   return (
     <section className="border-b border-[var(--color-line)] py-20">
       <Container>
-        <h2 className="mb-10 font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
+        <h2 className="mb-10 font-display text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
           Built for both sides of the classroom
         </h2>
 

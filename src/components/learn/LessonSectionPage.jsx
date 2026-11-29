@@ -50,7 +50,7 @@ export default function LessonSectionPage({ section }) {
   const InteractiveComponent = section.interactive && INTERACTIVE_COMPONENTS[section.interactive.type];
 
   return (
-    <div className="mx-auto max-w-2xl px-6 py-10">
+    <div className="elab-content mx-auto max-w-2xl px-6 py-10">
       <p className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--color-ink-faint)]">
         <span>{ctx?.topicLabel}</span>
         <ChevronRight size={11} />
@@ -59,7 +59,7 @@ export default function LessonSectionPage({ section }) {
         <span className="font-medium text-[var(--color-ink-soft)]">{ctx?.code} {section.title}</span>
       </p>
 
-      <h1 className="mt-3 font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
+      <h1 className="mt-3 font-content text-[2rem] leading-tight font-bold tracking-tight text-[var(--color-ink)]">
         {section.title}
       </h1>
 
@@ -181,7 +181,7 @@ export default function LessonSectionPage({ section }) {
 
       {completion && (
         <div className="mt-10 rounded-lg border border-[var(--color-teal)]/30 bg-[var(--color-teal-soft)] p-6 text-center">
-          <p className="font-[var(--font-display)] text-lg font-semibold text-[var(--color-teal)]">{completion.heading}</p>
+          <p className="font-content text-xl font-bold text-[var(--color-teal)]">{completion.heading}</p>
           <p className="mt-2 text-sm text-[var(--color-ink)]">{completion.intro}</p>
           <ul className="mx-auto mt-2 max-w-sm space-y-1 text-left text-sm text-[var(--color-ink-soft)]">
             {completion.outcomes.map((o) => <li key={o}>{"\u2713"} {o}</li>)}

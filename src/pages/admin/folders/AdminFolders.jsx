@@ -67,7 +67,7 @@ export default function AdminFolders({ accessConfig = DEFAULT_ACCESS_CONFIG }) {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
-      <h1 className="font-[var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--color-ink)]">Resource folders</h1>
+      <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)]">Resource folders</h1>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Create folders here. They appear in the Folder dropdown when you add a resource.</p>
 
       {!loading && !canWrite && (

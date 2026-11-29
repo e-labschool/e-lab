@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Font tokens, @font-face and the reading styles live in ONE file (docs/TYPOGRAPHY.md). */
+@import "./typography.css";
 
 /* The app toggles dark mode via a `.dark` class on <html> (see
    ThemeContext.jsx), not OS preference — so Tailwind's `dark:` utility
@@ -8,10 +10,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  /* ---- Typography ---- */
-  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  /* Typography tokens (--font-*) are defined in typography.css */
 
   /* ---- Light-mode base palette ----
      Page background is a deliberately perceptible pale blue-lavender
@@ -227,9 +226,9 @@ body {
 .elab-display-surface.elab-text-large { --elab-reading-scale: 1.10; }
 .elab-display-surface.elab-text-xl { --elab-reading-scale: 1.20; }
 .elab-display-surface :where(p, li, td, th, blockquote, .elab-reading-text) { font-size: calc(1em * var(--elab-reading-scale, 1)); }
-.elab-display-surface.elab-lines-compact :where(p, li, blockquote) { line-height: 1.4; }
-.elab-display-surface.elab-lines-normal :where(p, li, blockquote) { line-height: 1.6; }
-.elab-display-surface.elab-lines-relaxed :where(p, li, blockquote) { line-height: 1.85; }
+.elab-display-surface.elab-lines-compact :where(p, li, blockquote) { line-height: 1.5; }
+.elab-display-surface.elab-lines-normal :where(p, li, blockquote) { line-height: 1.7; }
+.elab-display-surface.elab-lines-relaxed :where(p, li, blockquote) { line-height: 1.9; }
 .elab-display-surface.elab-contrast-high { --color-ink-soft: var(--color-ink); --color-ink-faint: var(--color-ink-soft); }
 .elab-display-surface.elab-contrast-high :where(input, textarea, select, button) { outline-color: currentColor; }
 
@@ -245,7 +244,7 @@ body {
   overflow-y: hidden;
   text-align: center;
   text-align-last: center;
-  font-family: var(--font-serif, ui-serif, Georgia, serif);
+  font-family: var(--font-content);
   font-size: 1.05em;
   line-height: 1.6;
   -webkit-overflow-scrolling: touch;
@@ -315,3 +314,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .lb-edit *, .lb-edit *::before, .lb-edit *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* Compact lists (src/components/admin/CompactRow.jsx): while a row is being dragged, the "insert here" hover zones must not steal the drop. */
+[data-compact-list]:has([data-dragging]) [data-insert-slot] * { pointer-events: none !important; }

@@ -74,7 +74,7 @@ export default function ClassPlanWorkspace() {
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-[var(--font-display)] text-2xl font-bold text-[var(--color-ink)]">{plan.title}</h1>
+          <h1 className="font-display text-2xl font-bold text-[var(--color-ink)]">{plan.title}</h1>
           <p className="mt-1 text-sm text-[var(--color-ink-faint)]">{[plan.class_group, plan.topic_code, plan.level].filter(Boolean).join(" \u00b7 ")}</p>
         </div>
         <div className="flex gap-2">

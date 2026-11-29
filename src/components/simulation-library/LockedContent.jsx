@@ -18,7 +18,7 @@ export default function LockedContent({ entry, reason, backTo, loginTo = "/auth"
       </div>
       <div className="mx-auto my-10 flex max-w-xl flex-col items-center rounded-xl bg-[var(--color-paper-raised)] px-6 py-8 text-center shadow-lg">
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FBF0E4] text-[#8F4A12]"><Lock size={22} aria-hidden="true" /></span>
-        <h2 id="locked-title" className="mt-3 font-[var(--font-display)] text-xl font-semibold text-[var(--color-ink)]">{copy.title}</h2>
+        <h2 id="locked-title" className="mt-3 font-display text-xl font-semibold text-[var(--color-ink)]">{copy.title}</h2>
         <p className="mt-2 text-sm text-[var(--color-ink-soft)]">{copy.body}</p>
         {previews.length > 0 && (
           <ul className="mt-4 grid w-full grid-cols-3 gap-2">

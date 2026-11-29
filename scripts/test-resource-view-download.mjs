@@ -330,7 +330,7 @@ const adminRows = () => [
 console.log("admin resources");
 await test("ADMIN list: View + Download on every file (incl. locked and draft), View only for links; publish toggle no longer looks like the eye", async () => {
   await mount(h(AdminResources), { fake: createFakeSupabase({ resources: adminRows() }), auth: { isConfigured: true, profile: { role: "admin" }, user: { id: "a" } } });
-  const card = (t) => $$(".rounded-lg.border").find((c) => norm($("p", c)?.textContent ?? "").startsWith(t));
+  const card = (t) => $$("[data-compact-row]").find((c) => norm($('[data-testid="row-summary"]', c)?.textContent ?? "").startsWith(t)); // CHANGED: compact rows
   for (const t of ["Slides", "Paper"]) { assert.ok($(`button[aria-label="View ${t} in a new tab"], button[aria-label^="View ${t} —"]`, card(t)), `${t}: view`); assert.ok($(`button[aria-label="Download ${t}"]`, card(t)), `${t}: download`); }
   assert.ok($('a[aria-label="View Web page in a new tab"]', card("Web page"))); assert.equal($('button[aria-label^="Download"]', card("Web page")), null);
   assert.ok($('button[aria-label="Unpublish"]', card("Slides")) && $('button[aria-label="Publish"]', card("Paper")), "publish toggle labels unchanged");

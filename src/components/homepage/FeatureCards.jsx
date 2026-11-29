@@ -24,14 +24,14 @@ export default function FeatureCards() {
   return (
     <section id="learn" aria-labelledby="features-title" className="scroll-mt-20 border-b border-[var(--color-line)] py-14 md:py-16">
       <Container>
-        <h2 id="features-title" className="font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--color-ink)]">Everything for IB Chemistry, in one place</h2>
+        <h2 id="features-title" className="font-display text-3xl font-semibold tracking-tight text-[var(--color-ink)]">Everything for IB Chemistry, in one place</h2>
         <p className="mt-2 text-[15px] text-[var(--color-ink-soft)]">Learn a concept, play with it, test yourself and watch your progress grow.</p>
         <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {CARDS.map((c) => (
             <li key={c.id} className="min-w-0 overflow-hidden rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)]">
               <div className="border-b border-[var(--color-line)]"><Shot card={c} /></div>
               <div className="p-4">
-                <h3 className="font-[var(--font-display)] text-lg font-semibold text-[var(--color-ink)]">{c.title}</h3>
+                <h3 className="font-display text-lg font-semibold text-[var(--color-ink)]">{c.title}</h3>
                 <p className="mt-1 text-sm leading-relaxed text-[var(--color-ink-soft)]">{c.text}</p>
               </div>
             </li>

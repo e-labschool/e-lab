@@ -17,7 +17,7 @@ export default function RoadmapView({ roadmap }) {
     <div className="flex flex-col gap-16">
       {roadmap.sections.map((section) => (
         <div key={section.id} id={section.id}>
-          <h2 className="font-[var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--color-ink)]">
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)]">
             {section.label}
           </h2>
           {section.description && (

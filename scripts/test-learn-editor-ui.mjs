@@ -76,7 +76,7 @@ async function mount(entry = WS, data = {}) {
   await wait(40);
 }
 const unmount = async () => { root?.unmount(); root = null; await wait(20); };
-async function t(name, fn) { try { await fn(); n += 1; console.log(`  ok   ${name}`); } catch (e) { console.log(`  FAIL ${name}\n       ${e.stack?.split("\n").slice(0, 12).join("\n       ")}`); process.exitCode = 1; } finally { await unmount(); } }
+async function t(name, fn) { try { await fn(); n += 1; console.log(`  ok   ${name}`); } catch (e) { console.log(`  FAIL ${name}\n       ${e.stack?.split("\n").slice(0, 12).join("\n       ")}`); process.exitCode = 1; if (errors.length) console.log("       console errors:", errors.slice(0, 2).join(" | ").slice(0, 600)); } finally { await unmount(); } }
 const dbBlocks = () => fake.db.learn_blocks.filter((b) => b.page_id === "p1").sort((a, b) => a.position - b.position);
 const dbLayout = (id) => fake.db.learn_blocks.find((b) => b.id === id)?.content?.layout;
 
@@ -330,6 +330,7 @@ await t("tags and review: block tags in the drawer persist inside content.meta a
   assert.equal(meta.guide, "2025"); assert.equal(meta.needsReview, true); assert.deepEqual(meta.codes, ["S1.2.3", "S1.2.4"]);
   assert.equal(fake.db.learn_blocks.find((b) => b.id === "b1").content.html, "<p>Hello</p>", "content intact");
   // lesson level
+  await click($('[data-testid="edit-details"]')); // CHANGED: the lesson details (incl. Guide version and review) live behind the compact strip's "Edit details" toggle
   const box = $('[data-testid="lesson-review-box"]'); box.open = true;
   setVal($('input[placeholder="2025"]', box), "2016"); await wait(700);
   const metaRow = fake.db.learn_blocks.find((b) => b.block_type === "lesson_meta");
@@ -396,7 +397,7 @@ await t("NEW default editor is the plain list: no Classic/Canvas toggle, no tile
   assert.ok(!$('[data-testid="block-workspace"]') && !$("[data-block-card]") && !$('[aria-label="Arrangement view"]') && !$('[data-testid="content-panel"]'));
   assert.ok($('[data-testid="add-block"]') && btn("Save Draft") && btn("Publish") && btn("Preview as Student"));
   for (const id of ["b1", "b3"]) for (const l of ["Edit", "Move up", "Move down", "Duplicate", "Delete"]) assert.ok(inCard(id, l), `${id} has ${l}`);
-  assert.ok($("[data-block-preview]", plainCard("b1")) || $('[data-testid="block-preview"]', plainCard("b1")), "collapsed card shows a preview");
+  assert.ok($('[data-testid="row-summary"]', plainCard("b1")).textContent.includes("Intro"), "CHANGED: the slim row shows a one-line summary instead of a preview card");
   await wait(FLUSH);
   assert.equal(fake.log.filter((l) => l.table === "learn_blocks").length, 0, "no learn_blocks writes on load");
   assert.deepEqual(errors, []);
@@ -407,7 +408,7 @@ await t("NEW plain list: Edit expands the existing block editor in place (Close 
   await click(inCard("b1", "Edit")); await wait(40);
   assert.ok($$("input,textarea,[contenteditable]", plainCard("b1")).length > 2, "real Rich Text editor inside the card");
   assert.ok($('[data-testid="block-tags-review"]', plainCard("b1")));
-  assert.ok(!$('[data-testid="block-preview"]', plainCard("b1")), "preview replaced by the editor while open");
+  assert.ok(!$('[data-testid="row-preview"]', plainCard("b1")), "no inline preview while the editor is open");
   await click(inCard("b1", "Close")); assert.ok(!$('[data-testid="block-tags-review"]'));
 });
 
@@ -522,7 +523,7 @@ await t("overview: Duplicate lesson as new guide version creates a NEW draft (ne
   const data = lessonData(); await mount("/admin/learn-content/overview", data);
   await until(() => $$("[data-lesson]").length === 2);
   const before = JSON.stringify(fake.db.learn_blocks.filter((b) => b.page_id === "p1"));
-  await click($$("button", $("[data-lesson=p1]")).find((b) => /New guide version/.test(b.textContent)));
+  await click($$("button", $("[data-lesson=p1]")).find((b) => b.getAttribute("aria-label") === "New guide version")); // CHANGED: icon action in the compact row
   const input = $('[data-testid="dup-form"] input'); setVal(input, "2025"); await wait(20);
   await click(btn("Create draft copy")); await until(() => fake.db.learn_pages.length === 3, 3000); await wait(80);
   const copy = fake.db.learn_pages.find((p) => p.id.startsWith("new-"));

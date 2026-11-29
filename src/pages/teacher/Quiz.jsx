@@ -10,7 +10,7 @@ export default function Quiz() {
     <Container className="py-14">
       <div className="max-w-2xl">
         <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-ink-faint)]">Quiz</p>
-        <h1 className="mt-2 font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
+        <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
           Question your {subject.label} class
         </h1>
         <p className="mt-3 text-sm text-[var(--color-ink-soft)]">

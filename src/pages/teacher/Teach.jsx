@@ -84,7 +84,7 @@ export default function Teach() {
     <Container className="py-8 md:py-10">
       <div className="max-w-2xl">
         <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-ink-faint)]">Teach</p>
-        <h1 className="mt-1.5 font-[var(--font-display)] text-[32px] font-bold tracking-tight text-[var(--color-ink)]">
+        <h1 className="mt-1.5 font-display text-[32px] font-bold tracking-tight text-[var(--color-ink)]">
           Teach {subject.label} visually
         </h1>
         <p className="mt-2 text-[15px] text-[var(--color-ink-soft)]">

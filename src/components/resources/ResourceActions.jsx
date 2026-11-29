@@ -28,7 +28,7 @@ function LockedDownloadDialog({ reason, onClose }) {
         onClick={(e) => e.stopPropagation()}
         className="flex w-full max-w-sm flex-col items-center rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] px-6 py-7 text-center shadow-lg">
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FBF0E4] text-[#8F4A12]"><Lock size={22} aria-hidden="true" /></span>
-        <h2 id="dl-locked-title" className="mt-3 font-[var(--font-display)] text-lg font-semibold text-[var(--color-ink)]">{copy.title}</h2>
+        <h2 id="dl-locked-title" className="mt-3 font-display text-lg font-semibold text-[var(--color-ink)]">{copy.title}</h2>
         <p className="mt-2 text-sm text-[var(--color-ink-soft)]">{copy.body}</p>
         <div className="mt-5 flex flex-wrap justify-center gap-2.5">
           {copy.cta && <Link to="/auth" className="inline-flex min-h-11 items-center rounded-md bg-[#2647C4] px-4 text-sm font-semibold text-white hover:bg-[#3654D6]">{copy.cta}</Link>}

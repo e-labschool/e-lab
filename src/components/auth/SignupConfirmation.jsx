@@ -54,7 +54,7 @@ export default function SignupConfirmation({ email, sentAt, onBackToLogin, onWro
       <h1
         ref={headingRef}
         tabIndex={-1}
-        className="mt-4 font-[var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--color-ink)] outline-none"
+        className="mt-4 font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)] outline-none"
       >
         Check your email
       </h1>

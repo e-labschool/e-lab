@@ -428,7 +428,7 @@ await t("admin resources list: Folder filter (incl. sub-folders) replaces Catego
   const opts = [...sel.options].map((o) => o.textContent);
   assert.equal(opts[0], "Folder: All"); assert.ok(opts.includes("Study Materials / Chemistry / Structure (Students)"));
   assert.ok(opts.includes("other-thing (no folder)"), "legacy category with no folder stays filterable");
-  const titles = () => $$("p.truncate").map((e) => norm(e.textContent));
+  const titles = () => $$("[data-compact-row] [data-testid=row-summary] span.font-semibold").map((e) => norm(e.textContent)); // CHANGED: compact rows
   await setValue(sel, "chem"); assert.deepEqual(titles(), ["Molecular shapes"], "folder filter includes sub-folders");
   await setValue(sel, "other-thing"); assert.deepEqual(titles(), ["Weird category"]);
   await unmount();

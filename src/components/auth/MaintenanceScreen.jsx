@@ -8,7 +8,7 @@ export default function MaintenanceScreen({ message }) {
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 px-6 text-center">
       <Wordmark />
-      <p className="mt-2 font-[var(--font-display)] text-xl font-semibold text-[var(--color-ink)]">
+      <p className="mt-2 font-display text-xl font-semibold text-[var(--color-ink)]">
         We'll be back shortly.
       </p>
       <p className="max-w-sm text-sm text-[var(--color-ink-soft)]">{message}</p>

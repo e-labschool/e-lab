@@ -62,7 +62,7 @@ export default function SimulationLibrary({ role = "student", userId, entries, c
     <Container className="py-8 md:py-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--color-ink)] md:text-4xl">Simulations</h1>
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-[var(--color-ink)] md:text-4xl">Simulations</h1>
           <p className="mt-1.5 text-[15px] text-[var(--color-ink-soft)]">
             {role === "teacher" ? "Pick a simulation to present to your class." : "Explore every e-Lab simulation. Pick one to practise a concept."}
           </p>

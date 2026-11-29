@@ -37,7 +37,7 @@ export default function LearnBlockRenderer({ block, inCell = false }) {
         <section className="after:block after:clear-both after:content-['']">
           {c.title && <h2 className="mb-2 text-xl font-semibold tracking-tight" style={{ color: c.titleColor || "#f08484" }}>{c.title}</h2>}
           {c.imageUrl && wrap !== "none" && <WrappedContentImage content={c} />}
-          <ZoomableHtml className={`prose-sm max-w-none text-justify text-[var(--color-ink-soft)] ${RICH_TEXT_TYPOGRAPHY} ${RICH_TEXT_STUDENT_HEADINGS}`} html={sanitizeHtml(renderMathMarkersInHtml(resolveMathAnnotationsInHtml(c.html)))} />
+          <ZoomableHtml className={`elab-prose text-left text-[var(--color-ink)] ${RICH_TEXT_TYPOGRAPHY} ${RICH_TEXT_STUDENT_HEADINGS}`} html={sanitizeHtml(renderMathMarkersInHtml(resolveMathAnnotationsInHtml(c.html)))} />
           {c.imageUrl && wrap === "none" && <WrappedContentImage content={c} />}
         </section>
       );
@@ -150,7 +150,7 @@ export default function LearnBlockRenderer({ block, inCell = false }) {
           <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#5ee0ad]"><Globe2 size={13} /> Real-Life Connection</p>
           {c.title && <p className="mt-1.5 font-semibold text-[var(--color-ink)]">{c.title}</p>}
           {c.imageUrl && wrap !== "none" && <WrappedContentImage content={c} />}
-          <p className="mt-0.5 text-justify text-sm leading-relaxed text-[var(--color-ink-soft)]"><CompactMathText text={c.content} /></p>
+          <p className="mt-0.5 text-left text-sm leading-relaxed text-[var(--color-ink-soft)]"><CompactMathText text={c.content} /></p>
           {c.table && <div className="mt-3"><TableView table={c.table} /></div>}
           {c.imageUrl && wrap === "none" && <WrappedContentImage content={c} />}
         </div>

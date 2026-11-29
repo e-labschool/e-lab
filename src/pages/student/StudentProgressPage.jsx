@@ -41,7 +41,7 @@ export default function StudentProgressPage() {
 
   return (
     <Container className="py-8 md:py-10">
-      <h1 className="font-[var(--font-display)] text-[32px] font-bold tracking-tight text-[var(--color-ink)]">Your Progress</h1>
+      <h1 className="font-display text-[32px] font-bold tracking-tight text-[var(--color-ink)]">Your Progress</h1>
       <p className="mt-1.5 text-[15px] text-[var(--color-ink-soft)]">See what you've learned, how you're performing, and what to focus on next.</p>
 
       {/* Estimated IB Grade — the visual headline of this page */}
@@ -315,7 +315,7 @@ function GradePlacard({ prediction, predictionTrend }) {
     return (
       <div className="flex flex-col items-center justify-center rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-6 text-center shadow-[0_1px_2px_rgba(20,30,80,0.05),0_4px_12px_-4px_rgba(20,30,80,0.08)]">
         <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-faint)]">Estimated IB Grade</p>
-        <p className="mt-2 font-[var(--font-display)] text-6xl font-bold text-[var(--color-ink-faint)]">&mdash;</p>
+        <p className="mt-2 font-display text-6xl font-bold text-[var(--color-ink-faint)]">&mdash;</p>
         <p className="mt-2 text-sm font-semibold text-[var(--color-ink-soft)]">Building Estimate</p>
         <p className="mt-1 text-xs text-[var(--color-ink-faint)]">
           {remainingChallenges > 0 ? `Complete ${remainingChallenges} more Challenge${remainingChallenges === 1 ? "" : "s"}` : "Complete Challenges across more syllabus areas"}
@@ -333,7 +333,7 @@ function GradePlacard({ prediction, predictionTrend }) {
   return (
     <div className="relative flex flex-col items-center justify-center rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-6 text-center shadow-[0_1px_2px_rgba(20,30,80,0.05),0_4px_12px_-4px_rgba(20,30,80,0.08)]">
       <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-faint)]">Estimated IB Grade</p>
-      <p className="mt-1 font-[var(--font-display)] font-bold leading-none text-[var(--color-ink)]" style={{ fontSize: "5rem" }}>{gradeDisplay}</p>
+      <p className="mt-1 font-display font-bold leading-none text-[var(--color-ink)]" style={{ fontSize: "5rem" }}>{gradeDisplay}</p>
 
       {TrendIcon && (
         <p className="mt-3 flex items-center gap-1 text-xs font-semibold text-[var(--color-ink-soft)]">

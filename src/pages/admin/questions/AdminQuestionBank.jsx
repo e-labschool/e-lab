@@ -1,16 +1,16 @@
 import { useState, useEffect, lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, Loader2, ChevronLeft, ChevronRight, Plus, HelpCircle, Upload, ImageIcon, AlertTriangle, Eye, Copy } from "lucide-react";
+import { Search, Loader2, ChevronLeft, ChevronRight, Plus, HelpCircle, Upload, Copy, Pencil, MonitorPlay } from "lucide-react";
 import { getStimulusPlacement } from "../../../lib/questionLayout.js";
 import { listQuestions, listQuestionsForVisualStats } from "../../../lib/questionBankService.js";
 import { getVisualStatus, matchesVisualFilter, VISUAL_FILTER_OPTIONS } from "./visualStatus.js";
-import Badge from "../../../components/ui/Badge.jsx";
+import { CompactList, CompactRow } from "../../../components/admin/CompactRow.jsx";
+import { ScientificText } from "../../../lib/scientificContent.jsx";
 import Button from "../../../components/ui/Button.jsx";
 
 const StudentQuestionPreviewModal = lazy(() => import("./StudentQuestionPreviewModal.jsx"));
 
 const PAGE_SIZE = 25;
-const STATUS_TONE = { draft: "neutral", reviewed: "amber", published: "teal", archived: "coral" };
 const LEVELS = ["SL", "HL", "SL/HL"];
 const PAPERS = ["Paper 1A", "Paper 1B", "Paper 2"];
 const QUESTION_TYPES = ["MCQ", "Calculation", "Short Response", "Extended Response", "Data-based"];
@@ -37,6 +37,7 @@ export default function AdminQuestionBank() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [previewQuestion, setPreviewQuestion] = useState(null);
+  const [openRows, setOpenRows] = useState(() => new Set()); // rows whose inline preview (eye) is open
   // Real counts, computed from actual data — never hard-coded — via one
   // lightweight fetch of visual-relevant fields for every question.
   const [visualCounts, setVisualCounts] = useState(null);
@@ -79,7 +80,7 @@ export default function AdminQuestionBank() {
     <div className="mx-auto max-w-6xl px-6 py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-[var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--color-ink)]">Question Bank</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)]">Question Bank</h1>
           <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Canonical e-Lab questions, shared across Assess, Question Builder, and Quick Assess.</p>
         </div>
         <div className="flex gap-2">
@@ -163,74 +164,45 @@ export default function AdminQuestionBank() {
         </div>
       ) : (
         <>
-          <div className="mt-6 overflow-x-auto rounded-lg border border-[var(--color-line)]">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-[var(--color-line)] text-xs text-[var(--color-ink-faint)]">
-                  <th className="px-4 py-2.5 font-medium">ID</th>
-                  <th className="px-4 py-2.5 font-medium">Question</th>
-                  <th className="px-4 py-2.5 font-medium">Topic</th>
-                  <th className="px-4 py-2.5 font-medium">Concept</th>
-                  <th className="px-4 py-2.5 font-medium">Level</th>
-                  <th className="px-4 py-2.5 font-medium">Paper</th>
-                  <th className="px-4 py-2.5 font-medium">Type</th>
-                  <th className="px-4 py-2.5 font-medium">Difficulty</th>
-                  <th className="px-4 py-2.5 font-medium">Marks</th>
-                  <th className="px-4 py-2.5 font-medium">Status</th>
-                  <th className="px-4 py-2.5 font-medium">Visual</th>
-                  <th className="px-4 py-2.5 font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {displayedRows.map((q) => {
-                  const visualStatusId = getVisualStatus(q);
-                  return (
-                    <tr
-                      key={q.id}
-                      onClick={() => navigate(`/admin/question-bank/${q.id}`)}
-                      className="cursor-pointer border-b border-[var(--color-line)] last:border-0 hover:bg-[var(--color-line)]/15"
-                    >
-                      <td className="px-4 py-2.5 font-mono text-xs text-[var(--color-ink)]">{q.id}</td>
-                      <td className="max-w-[18rem] px-4 py-2.5 text-xs text-[var(--color-ink-soft)]"><span className="line-clamp-2" title={q.question_content}>{String(q.question_content ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()}</span></td>
-                      <td className="px-4 py-2.5 text-[var(--color-ink-soft)]">{q.topic_code}</td>
-                      <td className="px-4 py-2.5 text-xs text-[var(--color-ink-faint)]">{q.concept}</td>
-                      <td className="px-4 py-2.5 text-[var(--color-ink-soft)]">{q.level}</td>
-                      <td className="px-4 py-2.5 text-[var(--color-ink-soft)]">{q.paper}</td>
-                      <td className="px-4 py-2.5 text-[var(--color-ink-soft)]">{q.question_type}</td>
-                      <td className="px-4 py-2.5 text-[var(--color-ink-soft)]">{q.difficulty}</td>
-                      <td className="px-4 py-2.5 text-[var(--color-ink-soft)]">{q.marks}</td>
-                      <td className="px-4 py-2.5"><Badge tone={STATUS_TONE[q.status]}>{q.status}</Badge></td>
-                      <td className="px-4 py-2.5">
-                        {visualStatusId === "no-visual" ? (
-                          <span className="text-xs text-[var(--color-ink-faint)]">—</span>
-                        ) : (
-                          <Badge tone={VISUAL_BADGE_TONE[visualStatusId]}>
-                            {visualStatusId === "elab-visual"
-                              ? <span className="flex items-center gap-1">Visual · {q.visual_data.type}{getStimulusPlacement(q.visual_data) ? ` \u00b7 ${getStimulusPlacement(q.visual_data).side}` : ""}</span>
-                              : visualStatusId === "visual-issue"
-                                ? <span className="flex items-center gap-1"><AlertTriangle size={11} /> {VISUAL_BADGE_LABEL[visualStatusId]}</span>
-                                : visualStatusId === "uploaded-image"
-                                  ? <span className="flex items-center gap-1"><ImageIcon size={11} /> {VISUAL_BADGE_LABEL[visualStatusId]}</span>
-                                  : VISUAL_BADGE_LABEL[visualStatusId]}
-                          </Badge>
-                        )}
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <div className="flex gap-1.5">
-                          <button type="button" onClick={(e) => { e.stopPropagation(); setPreviewQuestion(q); }} className="inline-flex items-center gap-1 rounded-md border border-[var(--color-line)] px-2 py-1 text-xs text-[var(--color-ink-soft)] hover:border-[var(--color-indigo)] hover:text-[var(--color-indigo)]">
-                            <Eye size={12} /> Preview
-                          </button>
-                          <button type="button" aria-label={`Duplicate ${q.id}`} onClick={(e) => { e.stopPropagation(); navigate(`/admin/question-bank/new?from=${encodeURIComponent(q.id)}`); }} className="inline-flex items-center gap-1 rounded-md border border-[var(--color-line)] px-2 py-1 text-xs text-[var(--color-ink-soft)] hover:border-[var(--color-indigo)] hover:text-[var(--color-indigo)]">
-                            <Copy size={12} /> Duplicate
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <CompactList ariaLabel="Questions" className="mt-6" testId="question-list">
+            {displayedRows.map((q, index) => {
+              const visualStatusId = getVisualStatus(q);
+              const visualLabel = visualStatusId === "no-visual" ? null
+                : visualStatusId === "elab-visual" ? `Visual \u00B7 ${q.visual_data.type}${getStimulusPlacement(q.visual_data) ? ` \u00B7 ${getStimulusPlacement(q.visual_data).side}` : ""}`
+                : VISUAL_BADGE_LABEL[visualStatusId];
+              const text = String(q.question_content ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+              return (
+                <CompactRow
+                  key={q.id}
+                  id={q.id}
+                  index={index}
+                  rowProps={{ "data-question-row": q.id }}
+                  noGrip
+                  chip={{ label: q.id, tone: q.status === "published" ? "teal" : q.status === "draft" ? "neutral" : "amber" }}
+                  summary={text}
+                  onActivate={() => navigate(`/admin/question-bank/${q.id}`)}
+                  badges={[q.topic_code && { label: q.topic_code, tone: "indigo" }, q.level && { label: q.level, tone: "neutral" }, q.paper && { label: q.paper, tone: "neutral" }, q.question_type && { label: q.question_type, tone: "neutral" }, q.difficulty && { label: q.difficulty, tone: "violet" }, q.marks != null && { label: `${q.marks} mk`, tone: "neutral" }, visualLabel && { label: visualLabel, tone: VISUAL_BADGE_TONE[visualStatusId] === "coral" ? "coral" : VISUAL_BADGE_TONE[visualStatusId] === "amber" ? "amber" : "teal" }].filter(Boolean)}
+                  preview={
+                    <div>
+                      <p className="text-[var(--color-ink)]"><ScientificText text={q.question_content} /></p>
+                      {Array.isArray(q.options) && q.options.length > 0 && <ul className="mt-2 list-none space-y-0.5 text-[var(--color-ink-soft)]">{q.options.map((o) => <li key={o.id}>{o.id}. <ScientificText text={o.text} /></li>)}</ul>}
+                      <p className="mt-2 text-xs text-[var(--color-ink-faint)]">{[q.topic_title || q.topic_code, q.concept, q.status].filter(Boolean).join(" \u00B7 ")}</p>
+                    </div>
+                  }
+                  previewLabel={`Show ${q.id}`}
+                  hidePreviewLabel={`Hide ${q.id}`}
+                  previewOpen={openRows.has(q.id)}
+                  onTogglePreview={() => setOpenRows((prev) => { const n = new Set(prev); if (n.has(q.id)) n.delete(q.id); else n.add(q.id); return n; })}
+                  actions={[
+                    { key: "edit", label: `Edit ${q.id}`, icon: Pencil, tone: "primary", onClick: () => navigate(`/admin/question-bank/${q.id}`) },
+                    { key: "__preview" },
+                    { key: "student", label: `Preview ${q.id} as a student`, icon: MonitorPlay, onClick: () => setPreviewQuestion(q) },
+                    { key: "dup", label: `Duplicate ${q.id}`, icon: Copy, onClick: () => navigate(`/admin/question-bank/new?from=${encodeURIComponent(q.id)}`) },
+                  ]}
+                />
+              );
+            })}
+          </CompactList>
 
           <div className="mt-5 flex items-center justify-between text-xs text-[var(--color-ink-faint)]">
             <span>Page {page} of {totalPages}</span>

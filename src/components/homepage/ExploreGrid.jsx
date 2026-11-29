@@ -42,7 +42,7 @@ export default function ExploreGrid() {
   return (
     <section className="border-t border-[var(--color-line)] bg-[var(--color-paper-raised)]/40 py-14 md:py-16">
       <Container>
-        <h2 className="text-center font-[var(--font-display)] text-xl font-semibold tracking-tight text-[var(--color-ink)] md:text-2xl">
+        <h2 className="text-center font-display text-xl font-semibold tracking-tight text-[var(--color-ink)] md:text-2xl">
           Explore science visually
         </h2>
 

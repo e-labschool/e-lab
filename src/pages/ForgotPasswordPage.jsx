@@ -32,7 +32,7 @@ export default function ForgotPasswordPage() {
       <div className="w-full max-w-sm rounded-lg border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-8 shadow-sm">
         <div className="flex flex-col items-center text-center">
           <Wordmark />
-          <h1 className="mt-5 font-[var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--color-ink)]">
+          <h1 className="mt-5 font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)]">
             Reset your password
           </h1>
           <p className="mt-1 text-sm text-[var(--color-ink-soft)]">We'll email you a link to reset it.</p>

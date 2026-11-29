@@ -13,7 +13,7 @@ const CARDS = [
 export default function AdminDashboard() {
   return (
     <div className="mx-auto max-w-5xl px-6 py-10">
-      <h1 className="font-[var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--color-ink)]">e-Lab Admin</h1>
+      <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)]">e-Lab Admin</h1>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Manage the content and operation of e-Lab.</p>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

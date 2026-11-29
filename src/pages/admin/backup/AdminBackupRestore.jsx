@@ -220,7 +220,7 @@ function BackupSection() {
 
   return (
     <div className={cardClasses}>
-      <h2 className="font-[var(--font-display)] text-lg font-semibold text-[var(--color-ink)]">Backup &amp; Export</h2>
+      <h2 className="font-display text-lg font-semibold text-[var(--color-ink)]">Backup &amp; Export</h2>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">
         Export a portable JSON backup of authored Learn content — pages, blocks, questions and media references. Student progress and
         accounts are never included.
@@ -378,7 +378,7 @@ function RestoreSection() {
 
   return (
     <div className={cardClasses}>
-      <h2 className="font-[var(--font-display)] text-lg font-semibold text-[var(--color-ink)]">Restore &amp; Import</h2>
+      <h2 className="font-display text-lg font-semibold text-[var(--color-ink)]">Restore &amp; Import</h2>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">
         Selecting a file never writes to the database. Every restore goes through: select → parse → validate → preview → your
         confirmation → restore.
@@ -549,7 +549,7 @@ function DisasterBackupSection() {
 
   return (
     <div className={cardClasses}>
-      <h2 className="flex items-center gap-2 font-[var(--font-display)] text-lg font-semibold text-[var(--color-ink)]">
+      <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-[var(--color-ink)]">
         <FileArchive size={18} /> Complete Disaster Recovery
       </h2>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">
@@ -867,7 +867,7 @@ function DisasterRestoreSection() {
 
   return (
     <div className={cardClasses}>
-      <h2 className="flex items-center gap-2 font-[var(--font-display)] text-lg font-semibold text-[var(--color-ink)]">
+      <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-[var(--color-ink)]">
         <FileArchive size={18} /> Restore Disaster Backup
       </h2>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">
@@ -1031,7 +1031,7 @@ export default function AdminBackupRestore() {
 
   return (
     <div className="mx-auto max-w-4xl px-6 py-10">
-      <h1 className="font-[var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--color-ink)]">{scopeLabel}</h1>
+      <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)]">{scopeLabel}</h1>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">
         Protect your e-Lab educational content with portable backups, and extend to a complete disaster-recovery package when you need
         more than content alone.

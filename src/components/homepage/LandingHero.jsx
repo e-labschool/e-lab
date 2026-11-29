@@ -11,7 +11,7 @@ export default function LandingHero({ demoRequested, onTryDemo }) {
       <Container className="grid items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
         <div className="min-w-0">
           <p className="inline-flex rounded-full bg-[var(--color-indigo-soft)] px-3 py-1 text-xs font-semibold text-[var(--color-indigo)]">IB Diploma Chemistry &middot; SL &amp; HL</p>
-          <h1 id="hero-title" className="mt-4 font-[var(--font-display)] text-[2.5rem] font-bold leading-[1.05] tracking-tight text-[var(--color-ink)] sm:text-5xl lg:text-[3.4rem]">
+          <h1 id="hero-title" className="mt-4 font-display text-[2.5rem] font-bold leading-[1.05] tracking-tight text-[var(--color-ink)] sm:text-5xl lg:text-[3.4rem]">
             IB Chemistry you can <span className="text-[var(--color-indigo)]">see, move</span> and test.
           </h1>
           <p className="mt-4 text-xl text-[var(--color-ink-soft)]">Making Science Interactive.</p>

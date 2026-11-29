@@ -18,7 +18,7 @@ export default function OrbitalBoxDiagram({ subshells }) {
     <div className="flex flex-col gap-2">
       {subshells.map((s, i) => (
         <div key={i} className="flex items-center gap-2.5">
-          {s.label && <span className="w-8 shrink-0 font-[var(--font-mono)] text-sm text-[var(--color-ink-soft)]">{s.label}</span>}
+          {s.label && <span className="w-8 shrink-0 font-mono text-sm text-[var(--color-ink-soft)]">{s.label}</span>}
           <div className="flex gap-1">
             {s.boxes.map((b, j) => (
               <Box key={j} spins={b.spins} />

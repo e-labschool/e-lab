@@ -18,7 +18,7 @@ export default function SimulationThumb({ id, src, label, className = "", eager 
       {showImage ? (
         <img src={src} alt="" width={640} height={400} loading={eager ? "eager" : "lazy"} decoding="async" onError={() => setFailed(true)} className={`h-full w-full ${fit === "contain" ? "object-contain" : "object-cover object-top"}`} />
       ) : (
-        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center font-[var(--font-display)] text-2xl font-semibold tracking-wide text-white/70">
+        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center font-display text-2xl font-semibold tracking-wide text-white/70">
           {String(label || id).split(/[\s\-(]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("")}
         </span>
       )}

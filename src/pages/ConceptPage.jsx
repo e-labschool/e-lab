@@ -43,7 +43,7 @@ export default function ConceptPage() {
         <Link to="/topics" className="text-sm text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]">
           &larr; Topics
         </Link>
-        <h1 className="mt-3 font-[var(--font-display)] text-4xl font-semibold tracking-tight text-[var(--color-ink)]">
+        <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-[var(--color-ink)]">
           {concept.title}
         </h1>
         <p className="mt-4 text-base leading-relaxed text-[var(--color-ink-soft)]">

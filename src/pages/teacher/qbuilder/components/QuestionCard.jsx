@@ -22,7 +22,7 @@ export default function QuestionCard({
   return (
     <Card className={`flex flex-col gap-3 p-5 transition-colors ${inDraft ? "border-[var(--color-teal)]/50" : ""}`}>
       <div className="flex items-start justify-between gap-3">
-        <span className="inline-flex items-center rounded-md bg-[var(--color-indigo-soft)] px-2 py-0.5 font-[var(--font-mono)] text-xs font-medium text-[var(--color-indigo)]">
+        <span className="inline-flex items-center rounded-md bg-[var(--color-indigo-soft)] px-2 py-0.5 font-mono text-xs font-medium text-[var(--color-indigo)]">
           {getCurriculumCode(question)}
         </span>
         <div className="flex gap-1.5">

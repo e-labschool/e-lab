@@ -220,7 +220,7 @@ export default function QuestionEditor() {
         <ChevronLeft size={15} /> Question Bank
       </button>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-[var(--font-display)] text-2xl font-semibold text-[var(--color-ink)]">{isNew ? (copyFrom ? "New Question (copy)" : "New Question") : `Edit ${form.id}`}</h1>
+        <h1 className="font-display text-2xl font-semibold text-[var(--color-ink)]">{isNew ? (copyFrom ? "New Question (copy)" : "New Question") : `Edit ${form.id}`}</h1>
         {!isNew && <Button type="button" variant="secondary" size="sm" onClick={() => navigate(`/admin/question-bank/new?from=${encodeURIComponent(form.id)}`)}><Copy size={14} /> Duplicate question</Button>}
       </div>
       {copyFrom && <p role="status" className="mt-2 rounded-md bg-[var(--color-amber-soft)] px-3 py-2 text-xs text-[var(--color-ink)]">Copy of <span className="font-mono">{copyFrom}</span>. Nothing is saved yet: choose a new Question ID, review the content and answer key, then press Save. The copy starts as a draft.</p>}
