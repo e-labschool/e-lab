@@ -42,13 +42,28 @@ export const SNAPS = {
   ethane: [{ deg: 0, name: "Eclipsed" }, { deg: 60, name: "Staggered" }, { deg: 120, name: "Eclipsed" }, { deg: 180, name: "Staggered" }, { deg: 240, name: "Eclipsed" }, { deg: 300, name: "Staggered" }],
   butane: [{ deg: 0, name: "Fully eclipsed" }, { deg: 60, name: "Gauche" }, { deg: 120, name: "Eclipsed" }, { deg: 180, name: "Anti" }, { deg: 240, name: "Eclipsed" }, { deg: 300, name: "Gauche" }],
 };
-const TOL = 3;
-/** Name of the conformation at `theta`: a characteristic name within 3 degrees of a snap angle, otherwise a qualified intermediate description. */
+export const TOL = 3; export const EXACT_TOL = 0.5;
+export const SKEW = "Skew (between eclipsed and staggered)";
+/** Plain-language definitions shown in the legend (one line per molecule): gauche is a STAGGERED conformation; angles in between are SKEW. */
+export const LEGEND = {
+  ethane: "Staggered = 60°, 180°, 300° (lowest energy) · Eclipsed = 0°, 120°, 240° · Skew = in between (partly eclipsed).",
+  butane: "Gauche = staggered, the two CH₃ groups 60° apart · Anti = 180° · Skew = in between (partly eclipsed).",
+};
+/** Name of the conformation at `theta`.  Exactly on a characteristic angle (within 0.5 degrees) the plain name; within 3 degrees "Near <name>"; anywhere else the
+ *  angle lies between an eclipsed and a staggered conformation and is called SKEW.  (Gauche is NOT "anything between": it is the staggered butane conformation
+ *  at 60 / 300 degrees.)  `base` is the characteristic name, `short` a one-word form for the narrow table cell. */
 export function conformationName(kind, theta) {
   const t = wrap360(theta); const list = SNAPS[kind];
-  for (const s of list) if (Math.abs(angDiff(t, s.deg)) <= TOL) return { name: s.name, exact: true, deg: s.deg };
+  let best = list[0]; let bd = 1e9; for (const s of list) { const d = Math.abs(angDiff(t, s.deg)); if (d < bd) { bd = d; best = s; } }
+  if (bd <= EXACT_TOL) return { name: best.name, short: best.name, base: best.name, exact: true, near: false, deg: best.deg };
+  if (bd <= TOL) return { name: `Near ${best.name.toLowerCase()}`, short: `Near ${best.name.toLowerCase()}`, base: best.name, exact: false, near: true, deg: best.deg };
   const lo = [...list].reverse().find((s) => s.deg <= t) ?? list[list.length - 1]; const hi = list.find((s) => s.deg > t) ?? { ...list[0], deg: 360 };
-  return { name: "Intermediate conformation", exact: false, between: [lo, hi] };
+  return { name: SKEW, short: "Skew", base: "Skew", exact: false, near: false, between: [lo, hi] };
+}
+/** Next characteristic conformation called `base` ("Gauche", "Anti", "Staggered", "Eclipsed"...) strictly beyond the current angle (wraps round): used by the snap buttons. */
+export function nextNamed(kind, theta, base, dir = 1) {
+  const t = wrap360(theta); const c = SNAPS[kind].filter((s) => s.name === base || (base === "Eclipsed" && /eclipsed/i.test(s.name))); if (!c.length) return null;
+  const sorted = dir > 0 ? c : [...c].reverse(); const hit = dir > 0 ? sorted.find((s) => s.deg > t + 0.5) : sorted.find((s) => s.deg < t - 0.5); return (hit ?? sorted[0]).deg;
 }
 export const snapIndex = (kind, theta) => { let best = 0; let bd = 1e9; SNAPS[kind].forEach((s, i) => { const d = Math.abs(angDiff(theta, s.deg)); if (d < bd) { bd = d; best = i; } }); return best; };
 /** Next / previous characteristic conformation strictly beyond the current angle (wraps round). */

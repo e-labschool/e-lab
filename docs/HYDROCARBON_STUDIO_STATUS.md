@@ -18,12 +18,12 @@ Playwright mouse / synthetic touch in Chromium", not a human test.
 | 11-14 | Displayed, condensed, skeletal, molecular, empirical formulae | IT | generated from the graph (no text art); 2D layout collision test; condensed tokens; counts and empirical formula |
 | 15 | Synchronised highlighting | IT/IV | jsdom: diagram highlights the selected atom; Chromium: a 3D click highlights the diagram |
 | 16 | Molecular information panel | IT | name, class, general formula, M, σ / π counts, selected atom hybridisation and mean angle |
-| 18-22 | Explore & Build, Smart and Manual modes, click-to-build | IT/IV | jsdom builds propane, 2,2-dimethylpropane, hexane→cyclohexane; Chromium clicks a real 3D bonding position |
-| 23 | Drag from toolkit | IV | Chromium synthetic HTML5 drag onto a bonding position. Mouse / pen only: touch uses click-to-build or the Attach button (by design) |
+| 18-22 | Explore & Build, Smart and Manual modes, drag-and-drop model kit, tap-to-add | IT/IV | jsdom: pointer-event drags from the palette (first carbon, single / double / triple, Manual hydrogens, refusals), tap and keyboard alternatives; Chromium: real mouse drags and CDP touch drags onto a 3D carbon (`verify:hydrocarbon-builder`) |
+| 23 | Drag from the model kit | IT/IV | pointer events (finger / pen / mouse), valid spots highlighted, ghost preview, snap, friendly refusal; replaces the old HTML5 drag. Touch verified only with CDP-synthesised touch events, **not on a real touch screen** |
 | 24-26 | Bond editing, branching, ring closure (Connect Atoms) | IT | single / double / triple, undo, rejected edits explained; one ring per molecule (limit) |
 | 27-28 | Graph architecture, valency validation | IT | 216 model assertions; invalid bond rejected with a message, molecule unchanged |
 | 29-30 | Automatic geometry, Optimize Geometry | IT | sp / sp2 / sp3 angles, chair cyclohexane (torsion ≈ 55°), planar benzene, trans alkenes, connectivity unchanged by Optimize; **idealised educational model** (label shown in the UI) |
-| 31-32 | Selection, undo / redo / reset | IT | 120-step history; reset asks for confirmation; Delete key and Ctrl+Z / Ctrl+Y |
+| 31-32 | Selection, delete, undo / redo / reset | IT/IV | tap an atom or bond: floating trash (>= 44 px) deletes in one tap, bond chip changes order; Delete key and Ctrl+Z / Ctrl+Y still work; 120-step history; Reset asks for confirmation |
 | 33-34 | Live calculations, automatic identification | IT | canonical identity independent of atom order / drawing; verified-name table; unsupported → "Valid construction — automatic naming is not available for this structure yet." |
 | 35-43 | Naming guide, workflow, overlays, worked examples | IT | 107 naming assertions incl. every spec example (2-methylbutane, 3-methylpentane, 2,2-dimethylbutane, alkenes, alkynes, rings, benzenes); parent blue / substituents orange / multiple bond purple / numbering badges |
 | 44-49 | Naming Challenge: both directions, 4 levels, hints, feedback | IT | independent and guided Structure→Name, Name→Structure by canonical identity; 4 hint levels (hint 4 may highlight, never states the answer); specific feedback (missing locant, punctuation, common name, wrong parent, …); the answer is only revealed by an explicit no-credit button after three misses |
@@ -34,10 +34,20 @@ Playwright mouse / synthetic touch in Chromium", not a human test.
 | 56 | Performance, size limit, 2D fallback | IT/IV | 20-carbon limit communicated in the UI; test: slowest edit < 400 ms (typically ~10 ms), analysis ~15 ms; demand frameloop; WebGL-unavailable 2D fallback built and the builder used in it (Chromium + jsdom) |
 | 57 | Responsive (desktop, laptop, tablet) | IV | screenshots and overflow checks at 1366×768, 1024×768, 768×1024, 390×844, light and dark; library collapses on tablet widths; no horizontal overflow |
 | 58-62 | Mandatory molecular / representation / construction / naming / interface tests | IT | `npm run test:hydrocarbon` (model, builder, naming, UI) |
+| — | **Hydrogen bug** ("adding a hydrogen goes to error") | IT/IV | root cause: the new hydrogen became the selection, so the bonding markers vanished and the next add said "Select a carbon atom first"; fixed in `builderOps.attachAtom` (the carbon stays selected), friendly refusals for a full carbon / H-on-H; tests H1-H5, Manual drag tests, Chromium |
+| — | Builder error boundary | IT | a render fault shows "Something went wrong" + Undo / Start over; jsdom test injects a corrupt workspace and recovers with Undo |
+| — | Smartboard sizing | IV | every builder control >= 44 px (checked in Chromium at 1920×1080), larger labels; orbit on empty space never builds (mouse and CDP touch) |
+| — | Toggle rule (whole sim) | IT/IV | Show all <-> previous ticks, Presentation Mode (one button, camera pose restored, Chromium), Display options, naming steps Show / Hide, Show / Hide answer, Join, More, Edit in Builder <-> Back to Learn |
 | — | Keyboard / accessibility | IT/IV | tablist pattern with arrow keys, roles / labels on controls, visible focus, keyboard orbit and the Attach button as alternatives to pointer building. **Not tested with a screen reader** |
 | — | Context loss | IV | `WEBGL_lose_context`: the shared guard shows its notice and the rest keeps working |
 
 ## Known limits (see HYDROCARBON_STUDIO.md "Limits")
 
 Hydrocarbons only; one ring per molecule; 20 carbons; no stereochemical (E/Z, R/S) naming; dienes, cycloalkenes and unsaturated side chains are
-valid constructions without an automatic name; drag-and-drop is mouse / pen only; geometry is idealised.
+valid constructions without an automatic name; geometry is idealised.
+
+Builder-specific limits after the smartboard rework: tiles cannot be dragged onto *bonds* (only onto atoms / bonding positions); existing atoms cannot be
+dragged to move or rotate them (dragging always orbits); Join (ring closure) and Optimize geometry / benzene / library loading moved into the floating
+chip and the *More* panel; *Open in Learn* has no automatic return button (only *Edit in Builder* has *Back to Learn*); touch was exercised only with
+CDP-synthesised events at 1024×768, never on a real smartboard; the old `verify:hydrocarbon` script was updated for the new toolbar but not re-audited
+line by line beyond its pass / fail run.

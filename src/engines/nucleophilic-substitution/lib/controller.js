@@ -36,10 +36,17 @@ export class Controller {
   }
   // ---------------------------------------------------------------- state
   reset(animate = false) {
-    this.cancelTween(); this.xi = 0; this.engaged = false; this.eng = null; this.sub = { pos: SUB_HOME.pos.slice(), quat: SUB_HOME.quat.slice() }; this.face = -1; this.contact = null; this.msg = "start"; this.hint = null;
-    const pose = { pos: FREE_HOME.slice(), quat: homeFreePose(this.sys).quat }; this.free = pose; this.touched = false; this.recompute(); this.emit();
+    this.cancelTween(); this.xi = 0; this.engaged = false; this.eng = null; this.sub = { pos: SUB_HOME.pos.slice(), quat: SUB_HOME.quat.slice() }; this.face = this.defaultFace; this.contact = null; this.msg = "start"; this.hint = null; this.cueDone = { nu: false, lg: false, base: false };
+    const pose = { pos: this.freeHome(this.face, 3.9), quat: homeFreePose(this.sys).quat }; this.free = pose; this.touched = false; this.recompute(); this.emit();
     void animate;
   }
+  /** SN2: the nucleophile can only attack from the backside (-1).  SN1: the default is the SAME face the leaving group leaves from (+1): the nucleophile simply takes the place of the leaving group.
+   *  The opposite face is equally open for a planar carbocation; for a chiral substrate it gives the other enantiomer, for an achiral one the same compound. */
+  get defaultFace() { return this.sys.mech === "sn1" ? 1 : -1; }
+  /** A free-nucleophile start position on the given face, off the axis and on the side away from the departing leaving group. */
+  freeHome(face, z = 3.9) { const psi = this.path.psi; const u = [Math.cos(psi), Math.sin(psi)]; if (this.sys.mech === "sn1") return [-u[0] * 2.6, -u[1] * 2.6, face * (z + 1.0)]; return [FREE_HOME[0], FREE_HOME[1], face * z]; }
+  /** Which atom group carries the "grab me" cue next: the first handle the learner has not used yet (leaving group in SN1 step 1, then the nucleophile, then the base). */
+  cueTarget() { if (this.engaged) return null; const m = this.sys.mech; if (m === "sn1" && this.xi < this.lgStep + 1 - 1e-6) return this.cueDone.lg ? null : "lg"; if (this.nuStep >= 0 && Math.abs(this.xi - this.nuStep) < 1e-6) return this.cueDone.nu ? null : "nu"; return null; }
   /** Save the substitution product of the current attack (SN1 racemisation workspace).  Only once the nucleophile has bonded; stereo identity comes from the coordinates. */
   canSave() { const k = this.nuStep; return this.sys.mech === "sn1" && k > 0 && this.engaged && this.xi >= k + 1 - 1e-6; }
   saveProduct() {
@@ -77,7 +84,7 @@ export class Controller {
     const nm = this.sys.nuc; const L = groupLocal(nm, 0); const q = this.free.quat; const nuLocal = Object.keys(L).map((id) => ({ el: nm.atoms.find((x) => "n" + x.id.slice(1) === "n" + id.slice(1)).el, local: L[id] }));
     const subAtoms = this.sys.graph.atoms.filter((x) => !this.sys.nuAtoms.includes(x.id) && !this.sys.baseAtoms.includes(x.id)).map((x) => ({ id: x.id, el: x.el, pos: this.frame.coords[x.id] }));
     let pos = add(this.free.pos, deltaFrame); const res = resolveContacts(subAtoms, nuLocal, pos, (v) => qRotate(q, v)); pos = res.pos;
-    this.free = { pos, quat: q }; this.contact = res.contacts.length ? res.contacts[0] : null; this.touched = true;
+    this.free = { pos, quat: q }; this.contact = res.contacts.length ? res.contacts[0] : null; this.touched = true; this.cueDone.nu = true;
     this.recompute(); this.classify(); this.tryEngage(); this.emit();
   }
   classify() {
@@ -169,11 +176,16 @@ export class Controller {
   /** Return the carbocation (or any SN1 state) to the intermediate and let the student attack again (spec 13.2). */
   returnToIntermediate() {
     const k = this.nuStep; if (k <= 0) return; this.cancelTween(); const from = this.engaged ? engagedPose(this.sys, this.path, this.path.steps[k], localT(this.path, this.xi, k), this.eng) : this.free; this.engaged = false; this.eng = null; this.xi = k;
-    this.free = { pos: from.pos, quat: from.quat }; this.recompute(); this.emit(); this.glideFreeTo({ pos: [FREE_HOME[0] + 0.5, FREE_HOME[1], this.face * 5.0], quat: homeFreePose(this.sys).quat });
+    this.free = { pos: from.pos, quat: from.quat }; this.recompute(); this.emit(); this.glideFreeTo({ pos: this.freeHome(this.face, 3.9), quat: homeFreePose(this.sys).quat });
   }
   glideFreeTo(p1, seconds = 0.7) { const p0 = this.free; let t = 0; this.cancelTween(); this.tween = addTicker((dt) => { t += dt / seconds; const e = ease(t); this.free = { pos: lerp(p0.pos, p1.pos, e), quat: qSlerp(p0.quat, p1.quat, e) }; this.recompute(); this.emit(); if (t >= 1) this.cancelTween(); }); }
-  stageTargets() { const list = this.path.stageList ?? (evaluate(this.sys, this.path, { xi: 0, free: this.free }), this.path.stageList); return list.map((s) => ({ id: s.id, label: s.label, xi: s.ts ? (s.from + s.to) / 2 : s.from + (s.to - s.from) * 0.02, ts: !!s.ts, from: s.from, to: s.to })); }
-  stepStage(dir, opts = {}) { const t = this.stageTargets(); const cur = this.frame.stage.index; const next = clamp(cur + dir, 0, t.length - 1); this.tweenTo(t[next].xi, opts); }
-  snapToTransitionState(opts = {}) { const st = this.stageTargets().filter((s) => s.ts); if (!st.length) return; const k = stepIndexAt(this.path, this.xi); const pick = st.find((s) => s.from >= k - 1e-9 && s.to <= k + 1 + 1e-9) ?? st[0]; this.tweenTo(pick.xi, opts); }
+  /** The navigation chips: SN2 = Reactants | Transition state | Products; SN1 = Reactants | Carbocation intermediate | Product (| Deprotonation).  Transition-state windows inside SN1 are NOT chips. */
+  stageTargets() { if (!this.path.stageList) evaluate(this.sys, this.path, { xi: 0, free: this.free }); const L = this.path.stageList; return this.path.navList.map((n) => { const wins = L.filter((w) => w.nav === n.id); return { id: n.id, label: n.label, xi: n.target, ts: !!n.ts, from: Math.min(...wins.map((w) => w.from)), to: Math.max(...wins.map((w) => w.to)) }; }); }
+  /** One chip forward / back from wherever xi is (also from a transitional window that has no chip). */
+  stageNeighbour(dir) { const t = this.stageTargets(); const e = 1e-6; if (dir > 0) return t.find((s) => s.xi > this.xi + e) ?? null; return [...t].reverse().find((s) => s.xi < this.xi - e) ?? null; }
+  stepStage(dir, opts = {}) { const n = this.stageNeighbour(dir); if (n) this.tweenTo(n.xi, opts); }
+  snapToTransitionState(opts = {}) { const st = this.path.stageList.filter((s) => s.ts); if (!st.length) return; const k = stepIndexAt(this.path, this.xi); const pick = st.find((s) => s.from >= k - 1e-9 && s.to <= k + 1 + 1e-9) ?? st[0]; this.tweenTo((pick.from + pick.to) / 2, opts); }
+  /** SN1 investigation: choose the face the nucleophile will attack from (+1 = the face the leaving group left, -1 = the opposite face).  Returns the carbocation and glides the free nucleophile there. */
+  attackFace(face, { reduced = false } = {}) { if (this.sys.mech !== "sn1") return; const k = this.nuStep; if (k < 0) return; this.cancelTween(); this.face = face; this.engaged = false; this.eng = null; this.xi = k; const to = { pos: this.freeHome(face, 3.9), quat: homeFreePose(this.sys).quat }; if (reduced) { this.free = to; this.recompute(); this.emit(); return; } this.free = { ...this.free }; this.recompute(); this.emit(); this.glideFreeTo(to); }
 }
 export { evaluate, buildPathway };

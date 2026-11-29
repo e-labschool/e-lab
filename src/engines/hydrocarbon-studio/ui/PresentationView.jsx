@@ -30,7 +30,7 @@ export default function PresentationView({ graph, coords, display, setDisplay, r
         <button type="button" className="hc-btn hc-btn-primary" onClick={onExit} data-testid="present-exit"><X size={15} aria-hidden="true" /> Exit Presentation Mode</button>
       </header>
       <div className="hc-present-body">
-        <ModelStage graph={graph} coords={coords} display={display} setDisplay={setDisplay} overlay={overlay} selection={selection} onAtom={pickA} onBond={pickB} onEmpty={() => setSelection({ atom: null, bond: null })} fitKey={fitKey} apiRef={viewerApi} reducedMotion={reducedMotion} caption={false} testId="present-stage" />
+        <ModelStage graph={graph} coords={coords} display={display} setDisplay={setDisplay} overlay={overlay} selection={selection} onAtom={pickA} onBond={pickB} onEmpty={() => setSelection({ atom: null, bond: null })} fitKey={fitKey} apiRef={viewerApi} reducedMotion={reducedMotion} caption={false} testId="present-stage" onPresent={onExit} presenting />
         <div className="hc-present-side">
           <div role="tablist" aria-label="Representation" className="hc-seg">{REPS.map((r) => <button key={r.id} role="tab" type="button" aria-selected={rep === r.id} className={"hc-segbtn" + (rep === r.id ? " is-on" : "")} onClick={() => setRep(r.id)} data-testid={`present-rep-${r.id}`}>{r.label}</button>)}</div>
           <div className="hc-repview hc-repview-big" data-testid="present-rep-view">

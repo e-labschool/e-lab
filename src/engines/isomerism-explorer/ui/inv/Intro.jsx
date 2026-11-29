@@ -33,7 +33,10 @@ export default function Intro({ ctx }) {
   const haloBonds = (d) => { const m = new Map(); if (skeleton) for (const b of d.graph.bonds) if (b.a && d.graph.atoms.find((a) => a.id === b.a).el === "C" && d.graph.atoms.find((a) => a.id === b.b).el === "C") m.set(b.id, SKEL); return m; };
   const styles = useMemo(() => Object.fromEntries(descs.map((d) => [d.key, { atomHalo: haloAtoms(d), bondHalo: haloBonds(d) }])), [descs, skeleton]); // eslint-disable-line react-hooks/exhaustive-deps
   const drag = tool === "rotate" ? { accepts: (p) => descs.some((d) => d.key === p.model), drag: (p, dx, dy, ev, basis) => { const d = descs.find((x) => x.key === p.model); d.pose.quat = dragRotate(d.pose.quat, dx, dy, basis); setMatched(false); }, end() { setTick((t) => t + 1); } } : null;
-  const match = () => { off.current?.(); const d = descs[1]; const from = d.pose.quat; const to = descs[0].pose.quat; if (reduced) { d.pose.quat = to; invalidate(); setMatched(true); return; } let t = 0;
+  const before = useRef(null);
+  const match = () => { off.current?.(); const d = descs[1]; const from = d.pose.quat; const to = matched && before.current ? before.current : descs[0].pose.quat; // toggle rule: a second press turns molecule 2 back to where it was
+    if (matched && before.current) { before.current = null; if (reduced) { d.pose.quat = to; invalidate(); setMatched(false); return; } let t = 0; off.current = addTicker((dt) => { t += dt / 1.2; d.pose.quat = qSlerp(from, to, ease(t)); invalidate(); if (t >= 1) { off.current?.(); off.current = null; setMatched(false); } }); return; }
+    before.current = [...from]; if (reduced) { d.pose.quat = to; invalidate(); setMatched(true); return; } let t = 0;
     off.current = addTicker((dt) => { t += dt / 1.2; d.pose.quat = qSlerp(from, to, ease(t)); invalidate(); if (t >= 1) { off.current?.(); off.current = null; setMatched(true); } }); };
   const same = step === "orient" ? true : sameConstitution(descs[0].graph, descs[1].graph);
   const rows = step === "compare" ? [
@@ -49,8 +52,8 @@ export default function Intro({ ctx }) {
     <Seg label="Introduction step" value={step} onChange={setStep} testId="intro-step" options={[{ id: "compare", label: "Butane vs 2-methylpropane" }, { id: "orient", label: "Same molecule, new view" }]} />
     <Seg label="Mouse mode" value={tool} onChange={setTool} testId="tool" options={[{ id: "view", label: "Orbit camera", title: "Dragging turns the camera" }, { id: "rotate", label: "Rotate molecule", title: "Dragging a molecule turns only that molecule" }]} />
     {step === "compare" && (<><Toggle checked={skeleton} onChange={setSkeleton} testId="skeleton">Highlight carbon skeleton</Toggle><Toggle checked={hideH} onChange={setHideH} testId="hide-h">Hide hydrogens</Toggle>
-      <Btn icon={Table2} on={compared} onClick={() => setCompared(true)} testId="compare">Compare</Btn></>)}
-    {step === "orient" && (<><Btn icon={Scan} onClick={match} testId="match">Match orientation</Btn><Btn icon={RotateCcw} onClick={() => { off.current?.(); descs[0].pose.quat = qAxisAngle([0.2, 1, 0.1], 0.5); descs[1].pose.quat = qAxisAngle([0.6, 0.5, 0.62], 2.05); setMatched(false); invalidate(); }} testId="scramble">Reset views</Btn></>)}
+      <Btn icon={Table2} on={compared} onClick={() => setCompared(!compared)} testId="compare" title={compared ? "Press again to hide the extra rows" : "Show name, condensed formula and connectivity"}>{compared ? "Hide comparison" : "Compare"}</Btn></>)}
+    {step === "orient" && (<><Btn icon={Scan} onClick={match} on={matched} testId="match">{matched ? "Undo: restore the earlier view" : "Match orientation"}</Btn><Btn icon={RotateCcw} onClick={() => { off.current?.(); descs[0].pose.quat = qAxisAngle([0.2, 1, 0.1], 0.5); descs[1].pose.quat = qAxisAngle([0.6, 0.5, 0.62], 2.05); setMatched(false); invalidate(); }} testId="scramble">Reset views</Btn></>)}
     <Btn icon={linked ? Link2 : Link2Off} on={linked} onClick={() => setLinked(!linked)} testId="link" title="Linked views turn the camera around both molecules together">{linked ? "Views linked" : "Views separate"}</Btn>
   </>);
   const stage = (<TwinStage descs={descs} linked={linked} styles={styles} apiRefs={[api, null]} showH={!hideH} reduced={reduced} fitKey={step} drag={drag} captions={step === "compare" ? [buildName(descs[0], true), buildName(descs[1], true)] : ["Molecule 1", "Molecule 2"]} testId="stage" />);

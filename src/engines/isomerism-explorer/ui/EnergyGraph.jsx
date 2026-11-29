@@ -18,6 +18,6 @@ export default function EnergyGraph({ curve, xMax, marker, markerY, points, xTic
         <line x1={X(marker)} y1={T} x2={X(marker)} y2={T + ih} className="iso-cursor" />
         <circle cx={X(marker)} cy={Y(markerY)} r="5" className="iso-mark" data-testid={`${testId}-marker`} />
       </svg>
-      <figcaption className="iso-gcap">Qualitative relative energy: the shape shows which conformations are higher or lower, not measured values.{activeName ? ` Now: ${activeName}.` : ""}</figcaption>
+      <figcaption className="iso-gcap">Qualitative relative energy: the shape shows which conformations are higher or lower, not measured values.</figcaption>
     </figure>);
 }

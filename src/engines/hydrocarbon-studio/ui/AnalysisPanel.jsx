@@ -85,10 +85,12 @@ function Inspector({ graph, coords, selection }) {
 
 function NamingGuide({ a, guide }) {
   const n = a.naming; if (!n || !n.supported) return a.identity.status === "unsupported" ? <section className="hc-card" data-testid="guide-unavailable"><p className="hc-note">{NAMING_UNAVAILABLE}</p></section> : null;
-  if (!guide.open) return <button type="button" className="hc-btn hc-btn-wide" onClick={guide.start} data-testid="guide-open"><BookOpen size={15} aria-hidden="true" /> Show naming steps</button>;
+  const toggle = <button type="button" className={"hc-btn hc-btn-wide" + (guide.open ? " is-on" : "")} onClick={guide.open ? guide.close : guide.start} aria-pressed={guide.open} data-testid="guide-open"><BookOpen size={15} aria-hidden="true" /> {guide.open ? "Hide naming steps" : "Show naming steps"}</button>;
+  if (!guide.open) return toggle;
   const steps = n.steps; const i = Math.min(guide.step, steps.length - 1); const st = steps[i];
   const nonSym = n.numbering && !n.numbering.symmetric && n.numbering.alternative?.order;
   return (
+    <>{toggle}
     <section className="hc-card hc-guide" data-testid="naming-guide" aria-label="Naming guide">
       <div className="hc-guide-head"><h4>Naming guide</h4><button type="button" className="hc-iconbtn" onClick={guide.close} aria-label="Close naming guide" data-testid="guide-close"><X size={14} aria-hidden="true" /></button></div>
       <ol className="hc-dots" aria-label="Naming steps">{steps.map((s, k) => <li key={s.id}><button type="button" className={"hc-dot" + (k === i ? " is-on" : k < i ? " is-done" : "")} onClick={() => guide.setStep(k)} aria-label={`Step ${k + 1}: ${s.title}`} aria-current={k === i ? "step" : undefined} data-testid={`guide-dot-${k}`}>{k + 1}</button></li>)}</ol>
@@ -102,6 +104,6 @@ function NamingGuide({ a, guide }) {
         {LAYERS.map((l) => <label key={l.k} className="hc-layer"><input type="checkbox" checked={!!guide.show[l.k]} onChange={() => guide.toggle(l.k)} data-testid={`layer-${l.k}`} /><span className="hc-swatch" style={{ background: l.colour }} aria-hidden="true" />{l.label}</label>)}
         {nonSym && <label className="hc-layer"><input type="checkbox" checked={guide.flip} onChange={(e) => guide.setFlip(e.target.checked)} data-testid="layer-flip" />Show the other numbering direction (it gives higher locants)</label>}
       </fieldset>
-    </section>
+    </section></>
   );
 }

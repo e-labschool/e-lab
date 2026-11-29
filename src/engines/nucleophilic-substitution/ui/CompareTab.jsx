@@ -19,7 +19,7 @@ export default function CompareTab({ getCtl, reduced, view, present, ids, setIds
   return (
     <div className="ns-compare" data-testid="ns-compare">
       <div className="ns-cmpbar">
-        <Seg value={kind} onChange={(v) => { setKind(v); setSync(false); }} label="Comparison" testId="cmp-kind" options={[{ id: "mech", label: "SN2 vs SN1" }, { id: "ba", label: "Before / After" }]} />
+        <div className="ns-cmpkind" data-testid="cmp-kind"><b>{kind === "mech" ? "SN2 vs SN1" : "Before / After"}</b><Btn on={kind === "ba"} onClick={() => { setKind(kind === "ba" ? "mech" : "ba"); setSync(false); }} testId="cmp-ba" label="Before and after for one reaction (click again to return to SN2 versus SN1)">Before / After</Btn></div>
         {kind === "mech" && <Toggle checked={sync} onChange={(v) => { setSync(v); if (v) setBoth(0); }} testId="cmp-sync">Sync stage navigation</Toggle>}
         {kind === "mech" && sync && <label className="ns-slider ns-cmpslider"><span className="ns-sr">Shared progress through both mechanisms</span><input type="range" min={0} max={1} step={0.005} value={frac} onChange={(e) => setBoth(Number(e.target.value))} aria-label="Shared progress through both mechanisms" data-testid="cmp-xi" /></label>}
         {kind === "ba" && <select value={baId} onChange={(e) => setBaId(e.target.value)} aria-label="Reaction to compare before and after" data-testid="cmp-ba-example">{[...SN2_EXAMPLES, ...SN1_EXAMPLES].map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}</select>}

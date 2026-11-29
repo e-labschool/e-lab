@@ -147,4 +147,20 @@ test("the plane direction convention: a positive angle is clockwise for an obser
 test("the model never claims a real specific rotation: the scale is a labelled teaching value and the description follows the sign", () => {
   assert.equal(P.SCALE, 30); assert.match(P.describe(100), /dextrorotatory/); assert.match(P.describe(0), /laevorotatory/); assert.match(P.describe(50), /cancel/); });
 
+console.log("Polarimeter rework: one description of the three planes, Malus's law, drag maths");
+test("axesOf: polariser fixed at 0, the light leaves the tube at the rotation alpha, the analyser at beta (one description for the 3D scene and the end-on dial)", () => {
+  for (const [alpha, beta] of [[30, 90], [-30, 40], [0, 0], [12.5, 177]]) { const a = P.axesOf({ alpha, beta }); assert.equal(a.pol, 0); assert.equal(a.plane, alpha); assert.equal(a.ana, beta); } });
+test("the end-on dial segment and the 3D plane direction are the same geometry: observer at +x looking at the source sees right = -z, up = +y, so planeDir(theta) = (up, -right)", () => {
+  for (let th = -180; th <= 180; th += 7.5) { const [y, z] = P.planeDir(th); const L = P.dialLine(th, 1); assert.ok(Math.abs(L.x2 - -z) < 1e-12 && Math.abs(-L.y2 - y) < 1e-12, `theta ${th}`); assert.ok(Math.abs(L.x1 + L.x2) < 1e-12 && Math.abs(L.y1 + L.y2) < 1e-12, "axis is symmetric");
+    assert.ok(Math.abs(P.wrap180(P.angleOfPoint(y, z)) - P.wrap180(th)) < 1e-9 || Math.abs(Math.abs(P.wrap180(P.angleOfPoint(y, z)) - P.wrap180(th)) - 180) < 1e-9, `angleOfPoint ${th}`);
+    assert.ok(Math.abs(P.segAngle(L.x2 - L.x1, L.y2 - L.y1) - P.wrap180(th)) < 1e-9, `segAngle ${th}`); } });
+test("Malus's law: I/I0 = cos^2(theta), theta = acute angle between the light's plane and the analyser axis; max when aligned, zero when crossed, amplitude = |cos|; equal for theta and 180 - theta", () => {
+  for (let alpha = -30; alpha <= 30; alpha += 7.5) for (let beta = 0; beta < 180; beta += 3) { const th = P.malusAngle(beta, alpha); assert.ok(th >= 0 && th <= 90 + 1e-9); const I = Math.cos((th * Math.PI) / 180) ** 2; assert.ok(Math.abs(P.intensity(beta, alpha) - I) < 1e-12 && Math.abs(P.malusIntensity(beta, alpha) - I) < 1e-12, `${alpha} ${beta}`); assert.ok(Math.abs(P.amplitudeAfter(beta, alpha) ** 2 - I) < 1e-12); }
+  assert.equal(P.malusIntensity(30, 30), 1); assert.ok(P.malusIntensity(120, 30) < 1e-12); assert.ok(Math.abs(P.malusIntensity(75, 30) - 0.5) < 1e-12); assert.ok(Math.abs(P.malusIntensity(0, 0) - P.malusIntensity(180, 0)) < 1e-12); assert.equal(P.malusAngle(120, 30), 90); });
+test("dragging the analyser: the pointer angle plus the grab offset (no jump), folded into [0, 180); the darkest-field target is reachable", () => {
+  assert.equal(P.dragBeta(10, 80), 90); assert.equal(P.dragBeta(100, 100), 20); assert.equal(P.dragBeta(-20, 0), 160); for (let a = -400; a < 400; a += 13) { const b = P.dragBeta(a, 33); assert.ok(b >= 0 && b < 180); }
+  for (const alpha of [-30, 0, 30]) { const b = P.wrap180(P.darkestBeta(alpha)); assert.ok(P.malusIntensity(b, alpha) < 1e-12); } });
+test("unpolarised light: several (at least six) different planes; exactly one of them is along the polariser axis and passes, one is perpendicular and is fully blocked", () => {
+  assert.ok(P.UNPOLARISED_PLANES.length >= 6 && new Set(P.UNPOLARISED_PLANES).size === P.UNPOLARISED_PLANES.length); assert.equal(P.UNPOLARISED_PLANES.filter((a) => P.polarisedPassed(a) > 0.995).length, 1); assert.ok(P.UNPOLARISED_PLANES.some((a) => P.polarisedPassed(a) < 1e-9)); });
+
 console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

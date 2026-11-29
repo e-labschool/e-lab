@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Html } from "@react-three/drei";
 import * as THREE from "three";
 import StudioLighting from "../../shared-3d/StudioLighting.jsx";
@@ -34,8 +34,10 @@ function Stick({ a, b, radius, color, opacity = 1, onClick, offset = [0, 0, 0], 
   );
 }
 
-function ViewerBridge({ apiRef, camRef, coords, fitKey, controls, pad, alignRef, realign }) {
+function ViewerBridge({ apiRef, camRef, coords, fitKey, controls, pad, alignRef, realign, onView }) {
   const { camera, gl, size, invalidate } = useThree();
+  const viewRef = useRef(onView); viewRef.current = onView;
+  useFrame(() => { viewRef.current?.(); }); // runs only when a frame is rendered (camera moved / scene changed): the floating tools follow it
   const last = useRef({ key: null, R: 0 });
   const R = useMemo(() => boundingRadius(coords) + pad, [coords, pad]);
   const distFor = (r) => { const fov = (camera.fov * Math.PI) / 360; const asp = size.width / Math.max(1, size.height); return (r / Math.sin(fov)) * (asp < 1 ? 1 / asp : 1) * 1.02; };
@@ -56,6 +58,8 @@ function ViewerBridge({ apiRef, camRef, coords, fitKey, controls, pad, alignRef,
       distance() { return camera.position.length(); },
       screenOf(p) { const v = new THREE.Vector3(p[0], p[1], p[2]).applyQuaternion(alignRef.current).project(camera); const r = gl.domElement.getBoundingClientRect(); return { x: ((v.x + 1) / 2) * r.width, y: ((1 - v.y) / 2) * r.height, clientX: r.left + ((v.x + 1) / 2) * r.width, clientY: r.top + ((1 - v.y) / 2) * r.height }; },
       direction() { return camera.position.clone().normalize().toArray(); },
+      pose() { return { dir: camera.position.clone().normalize().toArray(), dist: camera.position.length() }; },
+      setPose(p) { if (!p?.dir) return; camera.position.set(p.dir[0] * p.dist, p.dir[1] * p.dist, p.dir[2] * p.dist); camera.lookAt(0, 0, 0); controls.current?.update(); invalidate(); },
     };
     if (apiRef) apiRef.current = api; if (camRef) camRef.current = api;
     return () => { if (apiRef) apiRef.current = null; if (camRef) camRef.current = null; };
@@ -70,7 +74,7 @@ function perpendicularFor(graph, coords, bond) {
   return perp(d);
 }
 
-export default function Scene3D({ graph, coords, model, showH, labels, numbering, overlay, selection, ghosts, hoverSlot, onAtom, onBond, onSlot, onEmpty, fitKey, autoRotate, apiRef, camRef, aa, canvasKey, angles }) {
+export default function Scene3D({ graph, coords, model, showH, labels, numbering, overlay, selection, ghosts, hoverSlot, onAtom, onBond, onSlot, onEmpty, fitKey, autoRotate, apiRef, camRef, aa, canvasKey, angles, onView, previewEl }) {
   const controls = useRef(null); const down = useRef([0, 0]);
   const space = model === "space";
   const coordsRef = useRef(coords); const graphRef = useRef(graph); useEffect(() => { coordsRef.current = coords; graphRef.current = graph; }, [coords, graph]);
@@ -90,7 +94,7 @@ export default function Scene3D({ graph, coords, model, showH, labels, numbering
       onPointerDown={(e) => { down.current = [e.clientX, e.clientY]; }} onPointerMissed={handleMissed}>
       <StudioLighting intensity={0.85} />
       <OrbitControls ref={controls} makeDefault enablePan enableDamping dampingFactor={0.14} rotateSpeed={0.85} zoomSpeed={0.9} autoRotate={autoRotate} autoRotateSpeed={1.4} screenSpacePanning />
-      <ViewerBridge apiRef={apiRef} camRef={camRef} coords={coords} fitKey={fitKey} controls={controls} pad={space ? 2.1 : 0.6} alignRef={alignRef} realign={realign} />
+      <ViewerBridge apiRef={apiRef} camRef={camRef} coords={coords} fitKey={fitKey} controls={controls} pad={space ? 2.1 : 0.6} alignRef={alignRef} realign={realign} onView={onView} />
       <group quaternion={align}>
         {atoms.map((a) => { const p = coords[a.id]; const r = radius(a.el); const h = halo(a.id); return (
           <group key={a.id}>
@@ -117,9 +121,10 @@ export default function Scene3D({ graph, coords, model, showH, labels, numbering
         {ghosts?.map((s) => { const hover = hoverSlot === s.key; const isH = s.kind === "h"; const anchor = coords[s.atom]; if (!anchor || !s.pos) return null; return (
           <group key={s.key}>
             {!isH && <Stick a={anchor} b={s.pos} radius={0.035} color="#38bdf8" opacity={0.55} />}
-            <mesh geometry={SPHERE} position={s.pos} scale={isH ? 0.42 : 0.24} renderOrder={4} onClick={(e) => { e.stopPropagation(); if (e.delta > 5) return; if (e.intersections?.some((i) => i.object?.userData?.atom === s.atom)) onAtom?.(s.atom); else onSlot?.(s); }} onPointerOver={() => { document.body.style.cursor = "copy"; }} onPointerOut={() => { document.body.style.cursor = ""; }} userData={{ slot: s.key }}>
+            <mesh geometry={SPHERE} position={s.pos} scale={isH ? 0.46 : 0.3} renderOrder={4} onClick={(e) => { e.stopPropagation(); if (e.delta > 5) return; if (e.intersections?.some((i) => i.object?.userData?.atom === s.atom)) onAtom?.(s.atom); else onSlot?.(s); }} onPointerOver={() => { document.body.style.cursor = "copy"; }} onPointerOut={() => { document.body.style.cursor = ""; }} userData={{ slot: s.key }}>
               <meshBasicMaterial color={hover ? "#0ea5e9" : "#38bdf8"} transparent opacity={isH ? (hover ? 0.55 : 0.32) : hover ? 0.9 : 0.6} depthWrite={false} />
             </mesh>
+            {hover && previewEl && <mesh geometry={SPHERE} position={s.pos} scale={BALL_R[previewEl] ?? 0.35} renderOrder={5}><meshStandardMaterial color={fillOf(previewEl)} roughness={0.42} transparent opacity={0.78} depthWrite={false} /></mesh>}
           </group>); })}
         {labels && atoms.map((a) => <Html key={`l${a.id}`} position={coords[a.id]} center zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}><span className={"hc-atomlbl hc-atomlbl--" + a.el}>{a.el}</span></Html>)}
         {numbering && atoms.filter((a) => numbering.has(a.id)).map((a) => <Html key={`n${a.id}`} position={add(coords[a.id], [0, 0.62, 0.2])} center zIndexRange={[9, 0]} style={{ pointerEvents: "none" }}><span className="hc-numlbl" data-testid={`num3d-${a.id}`}>{numbering.get(a.id)}</span></Html>)}

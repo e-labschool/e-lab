@@ -45,22 +45,30 @@ function Shell({ config }) {
   const studio = useWorkspace(saved, setSaved);
   const buildStudio = useWorkspace(newWorkspace("smart"));
   const [custom, setCustom] = useState(null); const [learnSel, setLearnSel] = useState(NONE);
-  const [ch, setCh] = useState(freshChallenge); const [present, setPresent] = useState(false);
+  const [ch, setCh] = useState(freshChallenge); const [present, setPresent] = useState(false); const [editRet, setEditRet] = useState(null); const poseRef = useRef(null); const wasPresenting = useRef(false);
   const learnGuide = useGuide(); const buildGuide = useGuide(); const viewerApi = useRef(null);
   const mol = useLearnMolecule(learnId === MINE && !custom ? "butane" : learnId, custom);
 
   const openInBuilder = useCallback(() => {
     const g = learnId === MINE ? custom?.graph : libraryGraph(learnId); if (!g) return;
     const r = loadGraph(studio.ws, g, "Opened in the builder. Edit it freely: the library entry is unchanged (Undo restores your previous structure).");
-    studio.replace(r.ws, r.message); setTab("build"); setPresent(false);
+    const from = learnId; studio.replace(r.ws, r.message); setEditRet({ learnId: from, rev: studio.get().rev }); setTab("build"); setPresent(false);
   }, [learnId, custom, studio, setTab]);
+  // Toggle partner of "Edit in Builder": back to Learn on the same molecule.  If nothing was edited since, the builder gets its previous structure back too.
+  const returnToLearn = useCallback(() => {
+    const r = editRet; if (!r) return;
+    if (studio.get().rev === r.rev) studio.undo();
+    setEditRet(null); setLearnId(r.learnId); setLearnSel(NONE); setTab("learn");
+  }, [editRet, studio, setLearnId, setTab]);
   const openInLearn = useCallback(() => {
     const ws = studio.ws; if (!ws.graph.atoms.length) return;
-    setCustom({ graph: ws.graph, coords: ws.coords }); setLearnId(MINE); setLearnSel(NONE); learnGuide.close(); setTab("learn");
+    setEditRet(null); setCustom({ graph: ws.graph, coords: ws.coords }); setLearnId(MINE); setLearnSel(NONE); learnGuide.close(); setTab("learn");
   }, [studio.ws, setLearnId, setTab, learnGuide]);
   const pickLearn = useCallback((id) => { setLearnId(id); setLearnSel(NONE); learnGuide.close(); }, [setLearnId, learnGuide]);
 
   // Presentation Mode shows the molecule of the Learn or Explore & Build tab (never the challenge: that would reveal the answer).
+  const enterPresent = useCallback(() => { poseRef.current = viewerApi.current?.pose?.() ?? null; setPresent(true); }, []);
+  const exitPresent = useCallback(() => setPresent(false), []);
   const presentable = tab === "learn" || tab === "build";
   const presenting = present && presentable;
   const pres = tab === "learn" ? { graph: mol.graph, coords: mol.coords, selection: learnSel, setSelection: setLearnSel, guide: learnGuide, fitKey: learnId }
@@ -69,6 +77,14 @@ function Shell({ config }) {
 
   useEffect(() => { globalThis.__HC_HOOKS = { learn: () => mol, api: () => viewerApi.current, workspace: () => studio.get().ws, selection: () => studio.get().selection, tab: () => tab, ch: () => ch, studio, buildStudio }; return () => { delete globalThis.__HC_HOOKS; }; });
 
+  // Leaving Presentation Mode puts the camera back exactly where it was before entering (the stage is a new viewer, so re-apply the saved pose).
+  useEffect(() => {
+    const was = wasPresenting.current; wasPresenting.current = presenting;
+    if (!was || presenting || !poseRef.current) return undefined;
+    const pose = poseRef.current; poseRef.current = null; let n = 0;
+    const t = setInterval(() => { const api = viewerApi.current; if (api?.setPose) { api.setPose(pose); clearInterval(t); } else if ((n += 1) > 30) clearInterval(t); }, 150);
+    return () => clearInterval(t);
+  }, [presenting]);
   useEffect(() => {
     if (!presenting) return undefined;
     const esc = (e) => { if (e.key === "Escape") setPresent(false); };
@@ -83,7 +99,7 @@ function Shell({ config }) {
   };
   const selectTab = (t) => { setPresent(false); setTab(t); };
   const go = (i, d) => { const n = TABS[(i + d + TABS.length) % TABS.length].id; selectTab(n); requestAnimationFrame(() => document.getElementById(`hc-tab-${n}`)?.focus()); };
-  const common = { display, setDisplay, reps, setReps, reducedMotion: reduced, viewerApi, onPresent: () => setPresent(true), presenting: false };
+  const common = { display, setDisplay, reps, setReps, reducedMotion: reduced, viewerApi, onPresent: enterPresent, presenting: false };
 
   return (
     <div ref={rootRef} className="hc-root elab-sim" data-testid="hydrocarbon-studio" data-layout={layout} data-theme={dark ? "dark" : "light"} data-viewport={isViewport ? "1" : "0"} data-tab={tab} data-presenting={presenting ? "1" : "0"} onKeyDown={onKeyDown}>
@@ -100,11 +116,11 @@ function Shell({ config }) {
       </header>
       <main className="hc-body" role="tabpanel" aria-labelledby={`hc-tab-${tab}`}>
         {presenting ? (
-          <PresentationView {...pres} display={display} setDisplay={setDisplay} rep={rep} setRep={setRep} onExit={() => setPresent(false)} onPrev={libNav ? () => libNav(-1) : null} onNext={libNav ? () => libNav(1) : null} reducedMotion={reduced} viewerApi={viewerApi} />
+          <PresentationView {...pres} display={display} setDisplay={setDisplay} rep={rep} setRep={setRep} onExit={exitPresent} onPrev={libNav ? () => libNav(-1) : null} onNext={libNav ? () => libNav(1) : null} reducedMotion={reduced} viewerApi={viewerApi} />
         ) : tab === "learn" ? (
           <LearnTab {...common} learnId={learnId} setLearnId={pickLearn} mol={mol} hasMine={!!custom} layout={layout} guide={learnGuide} selection={learnSel} setSelection={setLearnSel} onEdit={openInBuilder} />
         ) : tab === "build" ? (
-          <BuildTab {...common} studio={studio} guide={buildGuide} onOpenInLearn={openInLearn} />
+          <BuildTab {...common} studio={studio} guide={buildGuide} onOpenInLearn={openInLearn} onReturn={editRet ? returnToLearn : null} />
         ) : (
           <ChallengeTab ch={ch} setCh={setCh} buildStudio={buildStudio} display={display} setDisplay={setDisplay} reps={reps} setReps={setReps} reducedMotion={reduced} viewerApi={viewerApi} />
         )}

@@ -84,11 +84,13 @@
     "verify:button-contrast": "node scripts/verify-simulation-button-contrast.mjs",
     "test:hydrocarbon": "node scripts/test-hydrocarbon-model.mjs && node scripts/test-hydrocarbon-builder.mjs && node scripts/test-hydrocarbon-naming.mjs && node scripts/test-hydrocarbon-ui.mjs",
     "verify:hydrocarbon": "node scripts/verify-hydrocarbon-studio.mjs",
+    "verify:hydrocarbon-builder": "node scripts/verify-hydrocarbon-builder.mjs",
     "test:equilibrium": "node scripts/test-equilibrium-model.mjs && node scripts/test-equilibrium-store.mjs && node scripts/test-equilibrium-ui.mjs",
     "verify:equilibrium": "node scripts/verify-equilibrium.mjs",
-    "test:nucsub": "node scripts/test-nucsub-engine.mjs && node scripts/test-nucsub-ui.mjs",
-    "test:isomerism": "node scripts/test-isomerism-model.mjs && node scripts/test-isomerism-structural.mjs && node scripts/test-isomerism-conformers.mjs && node scripts/test-isomerism-geometrical.mjs && node scripts/test-isomerism-optical.mjs && node scripts/test-isomerism-ui.mjs",
-    "verify:isomerism": "node scripts/verify-isomerism-explorer.mjs"
+    "test:nucsub": "node scripts/test-nucsub-engine.mjs && node scripts/test-nucsub-mechanism.mjs && node scripts/test-nucsub-ui.mjs",
+    "test:isomerism": "node scripts/test-isomerism-model.mjs && node scripts/test-isomerism-structural.mjs && node scripts/test-isomerism-conformers.mjs && node scripts/test-isomerism-geometrical.mjs && node scripts/test-isomerism-optical.mjs && node scripts/test-isomerism-ui.mjs && node scripts/test-isomerism-rework.mjs",
+    "verify:isomerism": "node scripts/verify-isomerism-explorer.mjs",
+    "verify:isomerism-rework": "node scripts/verify-isomerism-rework.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

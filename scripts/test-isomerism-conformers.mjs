@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Isomerism Explorer, Stage 3: conformational logic (spec 20.2).   node scripts/test-isomerism-conformers.mjs
 import assert from "node:assert/strict";
-import { findRotor, coordsAt, measuredTorsion, conformationName, SNAPS, stepSnap, energyQual, energyCurve, newmanData, ROTORS } from "../src/engines/isomerism-explorer/lib/conformer.js";
+import { findRotor, coordsAt, measuredTorsion, conformationName, nextNamed, LEGEND, SNAPS, stepSnap, energyQual, energyCurve, newmanData, ROTORS } from "../src/engines/isomerism-explorer/lib/conformer.js";
 import { makeFlip, shapeName, flipEnergy, pathAt, STATIONS } from "../src/engines/isomerism-explorer/lib/ringflip.js";
 import { stereoKey, ringCisTrans } from "../src/engines/isomerism-explorer/lib/stereo.js";
 import { rotateFragment } from "../src/engines/isomerism-explorer/lib/rotation.js";
@@ -32,7 +32,15 @@ test("the rotor reference substituents: ethane H-C-C-H, butane CH3-C-C-CH3 about
 console.log("Conformation names, snap angles");
 test("ethane: 0 eclipsed, 60 staggered, 120 eclipsed, 180 staggered, 240 eclipsed, 300 staggered, 360 eclipsed", () => { const n = [0, 60, 120, 180, 240, 300, 360].map((d) => conformationName("ethane", d).name); assert.deepEqual(n, ["Eclipsed", "Staggered", "Eclipsed", "Staggered", "Eclipsed", "Staggered", "Eclipsed"]); });
 test("butane: 0 fully eclipsed, 60 gauche, 120 eclipsed, 180 anti, 240 eclipsed, 300 gauche, 360 fully eclipsed", () => { const n = [0, 60, 120, 180, 240, 300, 360].map((d) => conformationName("butane", d).name); assert.deepEqual(n, ["Fully eclipsed", "Gauche", "Eclipsed", "Anti", "Eclipsed", "Gauche", "Fully eclipsed"]); });
-test("angles between the characteristic ones are NOT labelled as exact (Intermediate conformation), with the two neighbours reported", () => { for (const k of ["ethane", "butane"]) for (const d of [20, 33, 90, 150, 200, 270, 333]) { const c = conformationName(k, d); assert.equal(c.name, "Intermediate conformation"); assert.equal(c.exact, false); assert.ok(c.between[0].deg <= d && c.between[1].deg >= d); } assert.equal(conformationName("butane", 62).name, "Gauche"); });
+test("angles between eclipsed and staggered are SKEW (not 'intermediate', not gauche); within 3 degrees of a characteristic angle 'Near ...'; exactly on it the plain name", () => {
+  for (const k of ["ethane", "butane"]) for (const d of [20, 33, 90, 150, 200, 270, 333]) { const c = conformationName(k, d); assert.equal(c.name, "Skew (between eclipsed and staggered)", `${k} ${d}`); assert.equal(c.short, "Skew"); assert.equal(c.exact, false); assert.ok(c.between[0].deg <= d && c.between[1].deg >= d); }
+  assert.equal(conformationName("butane", 62).name, "Near gauche"); assert.equal(conformationName("butane", 62).near, true); assert.equal(conformationName("butane", 62).base, "Gauche"); assert.equal(conformationName("butane", 60.4).name, "Gauche");
+  assert.equal(conformationName("ethane", 58).name, "Near staggered"); assert.equal(conformationName("ethane", 122.9).name, "Near eclipsed"); assert.equal(conformationName("ethane", 64).name, "Skew (between eclipsed and staggered)"); });
+test("butane: 60 and 300 are GAUCHE (staggered, methyls 60 apart), 90 is SKEW, 180 anti, 0 fully eclipsed; gauche is never 'anything between'", () => {
+  assert.equal(conformationName("butane", 60).name, "Gauche"); assert.equal(conformationName("butane", 300).name, "Gauche"); assert.equal(conformationName("butane", 90).name, "Skew (between eclipsed and staggered)"); assert.equal(conformationName("butane", 180).name, "Anti"); assert.equal(conformationName("butane", 0).name, "Fully eclipsed");
+  for (let d = 0; d < 360; d += 1) { const c = conformationName("butane", d); if (c.base === "Gauche") assert.ok(Math.abs(d - 60) <= 3 || Math.abs(d - 300) <= 3, `gauche at ${d}`); } });
+test("legend explains gauche, anti and skew; the Gauche snap alternates between 60 and 300", () => { assert.match(LEGEND.butane, /Gauche = staggered.*60°.*Anti = 180°.*Skew = in between/); assert.match(LEGEND.ethane, /Skew/);
+  assert.equal(nextNamed("butane", 180, "Gauche"), 300); assert.equal(nextNamed("butane", 300, "Gauche"), 60); assert.equal(nextNamed("butane", 60, "Gauche"), 300); assert.equal(nextNamed("butane", 60, "Anti"), 180); assert.equal(nextNamed("ethane", 60, "Staggered"), 180); assert.equal(nextNamed("ethane", 60, "Eclipsed"), 120); });
 test("snap navigation: next / previous characteristic conformation with wrap-around", () => { assert.equal(stepSnap("butane", 180, 1), 240); assert.equal(stepSnap("butane", 300, 1), 0); assert.equal(stepSnap("butane", 0, -1), 300); assert.equal(stepSnap("ethane", 77, 1), 120); assert.equal(stepSnap("ethane", 77, -1), 60); });
 test("Reset targets the lowest-energy conformation (ethane staggered, butane anti)", () => { assert.equal(conformationName("ethane", ROTORS.ethane.reset).name, "Staggered"); assert.equal(conformationName("butane", ROTORS.butane.reset).name, "Anti"); });
 

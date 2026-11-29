@@ -149,21 +149,39 @@ export function evaluate(sys, path, ctx) {
   return { coords, bonds: bonds.filter((b) => b.style !== "none"), allBonds: bonds, stage, xi, k: kAt, cs, nuInfo, protonInfo, face: nuFace, labels: chargeLabels(sys, path, xi, nuFace) };
 }
 
-// ---- stages (spec 20): labelled intervals of xi; "ts" marks the transition-state windows -----------------------------------------------------------
+// ---- stages: COARSE and derived from the one coordinate xi.  Each window is a labelled interval of xi.  `nav` names the navigation chip the window belongs to (or null:
+// the short transitional windows -- transition-state markers, leaving group departing, nucleophile attacking -- have no chip of their own, so the chip list stays short).
+// SN2: Reactants | Transition state | Products;  SN1: Reactants | Carbocation intermediate | Product (| Deprotonation for a neutral nucleophile).
 export function stageList(sys, path) {
-  const out = []; const nuc = sys.nuc; const add1 = (a, b, id, label, extra = {}) => out.push({ id, from: a, to: b, label, ...extra });
+  const out = []; const navs = []; const add1 = (a, b, id, label, extra = {}) => out.push({ id, from: a, to: b, label, nav: null, ...extra });
+  const nav = (id, label, target, extra = {}) => navs.push({ id, label, target, ...extra });
+  const hasBase = path.steps.some((s) => s.kind === "proton"); const prodLabel = nucProductLabel(sys, hasBase);
   path.steps.forEach((s, k) => {
-    if (s.kind === "sn2") { add1(k, k + 0.06, "reactants", "Reactants"); add1(k + 0.06, k + 0.44, "approach", "Nucleophilic approach"); add1(k + 0.44, k + 0.56, "ts", "Transition state", { ts: true }); add1(k + 0.56, k + 0.94, "formation", "Product formation"); add1(k + 0.94, k + 1, "products", sys.baseSpec ? "Alkylammonium ion and bromide" : "Products"); }
-    if (s.kind === "ionise") { add1(k, k + 0.06, "reactants", "Reactants"); add1(k + 0.06, k + 0.44, "weakening", "C–X bond lengthening"); add1(k + 0.44, k + 0.56, "ts1", "First transition state", { ts: true }); add1(k + 0.56, k + 0.94, "separating", "Leaving group departing"); add1(k + 0.94, k + 1, "intermediate", "Carbocation intermediate", { intermediate: true }); }
-    if (s.kind === "capture") { add1(k, k + 0.06, "intermediate", "Carbocation intermediate", { intermediate: true }); add1(k + 0.06, k + 0.44, "approach", "Nucleophilic approach"); add1(k + 0.44, k + 0.56, "ts2", "Second transition state", { ts: true }); add1(k + 0.56, k + 0.94, "formation", "Product formation"); add1(k + 0.94, k + 1, "captured", nuc.charge < 0 ? "Substitution product" : "Protonated product"); }
-    if (s.kind === "proton") { add1(k, k + 0.06, "captured", "Protonated product"); add1(k + 0.06, k + 0.4, "pt-approach", "Base approaches the proton"); add1(k + 0.4, k + 0.6, "pt-ts", "Proton-transfer transition state", { ts: true }); add1(k + 0.6, k + 0.94, "pt-transfer", "Proton transferring"); add1(k + 0.94, k + 1, "final", "Final products"); }
+    if (s.kind === "sn2") {
+      nav("reactants", "Reactants", k); nav("ts", "Transition state", k + 0.5, { ts: true }); nav("products", prodLabel, k + 1);
+      add1(k, k + 0.44, "reactants", "Reactants", { nav: "reactants" }); add1(k + 0.44, k + 0.56, "ts", "Transition state", { ts: true, nav: "ts" }); add1(k + 0.56, k + 1, "products", prodLabel, { nav: "products" });
+    }
+    if (s.kind === "ionise") {
+      nav("reactants", "Reactants", k); add1(k, k + 0.44, "reactants", "Reactants", { nav: "reactants" }); add1(k + 0.44, k + 0.56, "ts1", "First transition state", { ts: true }); add1(k + 0.56, k + 0.94, "separating", "Leaving group departing");
+    }
+    if (s.kind === "capture") {
+      nav("intermediate", "Carbocation intermediate", k); nav("captured", prodLabel, k + 1);
+      add1(k - 0.06, k + 0.44, "intermediate", "Carbocation intermediate", { intermediate: true, nav: "intermediate" }); add1(k + 0.44, k + 0.56, "ts2", "Second transition state", { ts: true }); add1(k + 0.56, k + 0.94, "attacking", "Nucleophile attacking");
+      add1(k + 0.94, hasBase ? k + 1.06 : k + 1, "captured", prodLabel, { nav: "captured" });
+    }
+    if (s.kind === "proton") {
+      if (!navs.some((n) => n.id === "captured") && sys.mech === "sn2") add1(k, k + 0.06, "products", prodLabel, { nav: "products" });
+      nav("deprot", "Deprotonation", k + 1);
+      add1(k + 0.06, k + 0.4, "pt-approach", "Deprotonation", { nav: "deprot" }); add1(k + 0.4, k + 0.6, "pt-ts", "Proton-transfer transition state", { ts: true, nav: "deprot" }); add1(k + 0.6, k + 0.94, "pt-transfer", "Deprotonation", { nav: "deprot" }); add1(k + 0.94, k + 1, "final", "Final products", { nav: "deprot" });
+    }
   });
-  return out;
+  out.sort((a, b) => a.from - b.from); path.navList = navs; return out;
 }
+function nucProductLabel(sys, hasBase) { return sys.mech === "sn2" ? (hasBase ? "Alkylammonium ion" : "Products") : (hasBase ? "Protonated product" : "Product"); }
 export function stageAt(sys, path, xi, ctx = {}) {
-  const list = path.stageList ?? (path.stageList = stageList(sys, path));
-  const x = clamp(xi, 0, path.N); for (let i = 0; i < list.length; i += 1) { const s = list[i]; if (x >= s.from - 1e-9 && (x < s.to - 1e-9 || (i === list.length - 1) || (x <= s.to && s.to === path.N))) { if (x < s.to + 1e-9) return { ...s, index: i }; } }
-  void ctx; return { ...list[list.length - 1], index: list.length - 1 };
+  const list = path.stageList ?? (path.stageList = stageList(sys, path)); const x = clamp(xi, 0, path.N); void ctx;
+  let hit = list.findIndex((s, i) => x >= s.from - 1e-9 && (x < s.to - 1e-9 || (i === list.length - 1 && x <= s.to + 1e-9))); if (hit < 0) hit = list.length - 1;
+  const s = list[hit]; return { ...s, index: s.nav ? path.navList.findIndex((n) => n.id === s.nav) : -1, stageIndex: hit };
 }
 
 /** Charge labels: formal charges in defined states, delta labels inside the partial-bond windows.  Returns { atomId: { text, kind: "formal" | "partial" } }. */
@@ -176,7 +194,9 @@ export function chargeLabels(sys, path, xi, face) {
     if (state) { const c = state.atoms.find((x) => x.id === a.id).charge ?? 0; if (c) L[a.id] = { text: sgn(c), kind: "formal" }; }
     else if (c0 !== c1) { const avg = (c0 + c1) / 2; L[a.id] = { text: avg > 0 ? "δ+" : "δ−", kind: "partial" }; }
     else if (c0 && !state) L[a.id] = { text: sgn(c0), kind: "formal" }; }
-  void s; return L;
+  // The halogenoalkane is polar BEFORE anything attacks it: delta+ on carbon, delta- on the halogen, while the C-X bond is still intact and neither atom carries a formal charge.
+  if (state && s && (s.kind === "sn2" || s.kind === "ionise") && t <= 0.2) { const cOk = !(state.atoms.find((x) => x.id === sys.C).charge); const xOk = !(state.atoms.find((x) => x.id === sys.X).charge); if (cOk && xOk) { L[sys.C] = { text: "δ+", kind: "polar" }; L[sys.X] = { text: "δ−", kind: "polar" }; } }
+  return L;
 }
 /** Overall charge of the reacting complex inside a transition-state window (for the optional bracket: [HO...CH3...Br]‡⁻). */
 export function complexCharge(sys, path, k) {

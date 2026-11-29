@@ -16,6 +16,9 @@ export const REP_KEYS = [
 export const DEFAULT_REPS = Object.freeze({ model: true, molecular: true, displayed: true, condensed: true, skeletal: false, empirical: false });
 export const validReps = (v) => !!v && REP_KEYS.every(({ k }) => typeof v[k] === "boolean");
 const ALL = Object.freeze(Object.fromEntries(REP_KEYS.map(({ k }) => [k, true])));
+const snapshot = (r) => Object.fromEntries(REP_KEYS.map(({ k }) => [k, !!r[k]]));
+/** "Show all" is a true toggle: the second press restores exactly the ticks that were set before it (default if unknown). */
+const restoreFrom = (r) => (r.prev && validReps(r.prev) ? snapshot(r.prev) : DEFAULT_REPS);
 const isAll = (r) => REP_KEYS.every(({ k }) => r[k]);
 
 /** The checkbox group.  `lockModel`: the builder always needs its 3D model, so that box is checked and disabled there. */
@@ -29,7 +32,7 @@ export function RepChecks({ reps, setReps, lockModel = false, compact = false })
           <input type="checkbox" checked={!!eff[k]} disabled={k === "model" && lockModel} onChange={(e) => setReps({ ...reps, [k]: e.target.checked })} data-testid={`rep-check-${k}`} />{label}
         </label>
       ))}
-      <button type="button" className="hc-btn hc-showall" onClick={() => setReps(isAll(eff) ? DEFAULT_REPS : ALL)} data-testid="rep-show-all">{isAll(eff) ? "Reset to default" : "Show all"}</button>
+      <button type="button" className="hc-btn hc-showall" onClick={() => setReps(isAll(eff) ? restoreFrom(eff) : { ...ALL, prev: snapshot(eff) })} data-testid="rep-show-all">{isAll(eff) ? "Reset to default" : "Show all"}</button>
     </fieldset>
   );
 }

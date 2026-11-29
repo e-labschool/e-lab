@@ -127,3 +127,50 @@
 .iso-root[data-layout="narrow"] .iso-slider { flex-wrap: wrap; } .iso-root[data-layout="narrow"] .iso-slider input[type="range"] { flex: 1 1 140px; min-width: 120px; }
 /* phones and narrow panes: the explorer scrolls inside its frame instead of clipping its content */
 .iso-root[data-layout="narrow"] { overflow-y: auto; overflow-x: hidden; } .iso-root[data-layout="narrow"] .iso-main, .iso-root[data-layout="narrow"] .iso-main.nav-closed { grid-template-rows: auto auto; } .iso-root[data-layout="narrow"] .iso-work { min-height: auto; } .iso-root[data-layout="narrow"] .iso-stagearea { min-height: 300px; flex: 0 0 auto; } .iso-root[data-layout="narrow"] .iso-tablezone { max-height: none; overflow: visible; }
+
+/* ---- Rework: smartboard targets (at least 44 px), steady layout while spinning, polarimeter ---- */
+.iso-root .iso-btn, .iso-root .iso-segbtn, .iso-root .iso-chip, .iso-root .iso-navitem, .iso-root .iso-subitem, .iso-root .iso-cat, .iso-root .iso-linkbtn, .iso-root .iso-tabletoggle { min-height: 44px; }
+.iso-root .iso-btn { min-width: 44px; font-size: 14px; padding: 3px 14px; } .iso-root .iso-segbtn { font-size: 14px; padding: 3px 14px; } .iso-root .iso-chip { min-width: 44px; font-size: 14px; }
+.iso-root .iso-iconbtn { width: 44px; height: 44px; } .iso-root .iso-toggle { min-height: 44px; font-size: 14px; padding: 0 10px; } .iso-root .iso-toggle input { width: 24px; height: 24px; }
+.iso-root .iso-select select { min-height: 44px; font-size: 14px; } .iso-root .iso-slider, .iso-root .iso-select { font-size: 14px; }
+.iso-root input[type="range"] { min-height: 44px; cursor: pointer; }
+.iso-root input[type="range"]::-webkit-slider-thumb { width: 26px; height: 26px; } .iso-root input[type="range"]::-moz-range-thumb { width: 26px; height: 26px; }
+.iso-root .iso-linkbtn { min-width: 44px; } .iso-root .iso-readout { font-size: 14px; }
+.iso-root .iso-btn.iso-sq { min-width: 52px; padding: 3px 8px; gap: 2px; }
+.iso-root .iso-table { font-size: 14px; } .iso-root .iso-nav { font-size: 14px; } .iso-root .iso-badge { font-size: 14px; } .iso-root .iso-hint { font-size: 14px; } .iso-root .iso-question { font-size: 15px; }
+.iso-root .iso-toolbar { gap: 6px 10px; }
+.iso-root .iso-tablezone { overflow-x: hidden; scrollbar-gutter: stable; } .iso-root .iso-condside { scrollbar-gutter: stable; }
+/* steady layout: the angle readout, the conformation label and the table never change size while the angle changes */
+.iso-root .iso-readout { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; width: 30rem; max-width: 100%; height: 44px; padding: 0 12px; overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; contain: layout paint; }
+.iso-root .iso-readout-ang { flex: 0 0 auto; width: 6.2ch; text-align: right; } .iso-root .iso-readout-ref { flex: 0 0 auto; width: 6.9em; font-size: 13px; color: var(--iso-soft); } .iso-root .iso-readout-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; font-size: 13px; }
+.iso-root .iso-table-fixed .iso-table { table-layout: fixed; width: 100%; } .iso-root .iso-table-fixed col.iso-col-head { width: 15.5rem; } .iso-root .iso-table-fixed col.iso-col-now { width: 9.5rem; }
+.iso-root .iso-table-fixed th, .iso-root .iso-table-fixed td { height: 34px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .iso-root .iso-table-fixed tr:last-child td { height: 44px; }
+.iso-root .iso-nowcell { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.iso-root .iso-slider output { display: inline-block; min-width: 3.4em; text-align: right; font-variant-numeric: tabular-nums; } .iso-root .iso-slider output[data-testid="pct-out"] { min-width: 10.8em; text-align: left; }
+.iso-root [data-testid="try-it"] { height: 1.7em; flex: 1 1 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .iso-root .iso-tryslot { display: inline-block; width: 11.5em; } .iso-root .iso-tryslot b { color: #15803d; }
+.iso-root .iso-legend-line { flex: 1 1 100%; height: 1.7em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; color: var(--iso-soft); font-weight: 600; }
+.iso-root[data-layout="narrow"] [data-testid="try-it"], .iso-root[data-layout="narrow"] .iso-legend-line { height: 3.4em; white-space: normal; }
+.iso-root .iso-break { flex: 1 0 100%; height: 0; } .iso-root .iso-snapgroup { display: inline-flex; align-items: center; gap: 6px; } .iso-root .iso-snapgroup > b { font-size: 13px; color: var(--iso-soft); }
+.iso-root [data-testid="sim-new-tab"], .iso-root [data-testid="sim-fullscreen"] { min-width: 44px; min-height: 44px; }
+.iso-root .iso-graph .iso-gcap { min-height: 3.6em; }
+/* polarimeter */
+.iso-root .iso-polarwrap { position: relative; display: flex; gap: 8px; } .iso-root .iso-polarwrap > .iso-stage { flex: 1 1 0; min-width: 0; } .iso-root .iso-polarside { flex: 0 0 15rem; width: 15rem; min-width: 15rem; max-width: 15rem; overflow: hidden; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.iso-root .iso-malus { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: var(--iso-card); border: 1px solid var(--iso-line); border-radius: 12px; font-size: 13px; overflow: hidden; }
+.iso-root .iso-malus > b { font-size: 15px; white-space: nowrap; } .iso-root .iso-malus-row { line-height: 1.25; } .iso-root .iso-malus-row b { font-variant-numeric: tabular-nums; display: inline-block; min-width: 4.6ch; }
+.iso-root .iso-malus-i { font-size: 14px; font-weight: 600; display: block; } .iso-root .iso-malus-i b { display: block; height: 1.25em; font-size: 28px; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.iso-root .iso-malus-bar { display: block; height: 12px; border-radius: 999px; background: var(--iso-line); overflow: hidden; } .iso-root .iso-malus-bar i { display: block; height: 100%; background: linear-gradient(90deg, #334155, #facc15); }
+.iso-root .iso-dialcard { flex: 1 1 auto; min-height: 0; padding: 6px 8px; background: var(--iso-card); border: 1px solid var(--iso-line); border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; overflow: hidden; }
+.iso-root .iso-dialcard .iso-dial { position: static; width: min(5.4rem, 100%); height: auto; aspect-ratio: 1; border: 0; background: none; border-radius: 0; flex: 0 0 auto; }
+.iso-root .iso-dialkey { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 6px; font-size: 12px; } .iso-root .iso-dialkey li { display: flex; flex-direction: column; align-items: flex-start; white-space: nowrap; line-height: 1.25; } .iso-root .iso-dialkey li i { display: block; width: 100%; height: 5px; border-radius: 3px; margin-bottom: 2px; } .iso-root .iso-dialkey b { font-variant-numeric: tabular-nums; font-size: 13px; }
+.iso-root .iso-anactl { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border: 1px solid var(--iso-line); border-radius: 12px; background: var(--iso-card); } .iso-root .iso-anactl > b { font-size: 13px; color: var(--iso-soft); margin-right: 2px; }
+.iso-root .iso-slider-an input { width: 190px; } .iso-root .iso-slider-an output[data-testid="beta-out"] { min-width: 4.4em; }
+.iso-root .iso-polar-lbl { font-size: 12.5px; } .iso-root .iso-polar-lbl.is-plane { background: #fef9c3; border-color: #eab308; color: #422006; }
+.iso-root[data-layout="narrow"] .iso-polarwrap { flex-direction: column; } .iso-root[data-layout="narrow"] .iso-polarwrap > .iso-stage { min-height: 260px; } .iso-root[data-layout="narrow"] .iso-polarside { flex-direction: row; flex: 0 0 auto; }
+.iso-root[data-layout="narrow"] .iso-readout { width: 100%; }
+.iso-root .iso-foot > .iso-hint, .iso-root .iso-foot > .iso-result, .iso-root .iso-foot > .iso-note, .iso-root .iso-foot > p.iso-note { flex: 1 1 100%; }
+.iso-root .iso-question { flex: 1 1 320px; } .iso-root .iso-slider input[data-testid="pct"] { width: 130px; }
+.iso-root .iso-dialcap { font-size: 12px; font-weight: 700; color: var(--iso-soft); text-align: center; line-height: 1.2; }
+.iso-root [data-testid="polar-read"] { height: 2.9em; overflow: hidden; } .iso-root [data-testid="polar-note"] { height: 1.5em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.iso-root[data-layout="narrow"] [data-testid="polar-read"], .iso-root[data-layout="narrow"] [data-testid="polar-note"] { height: auto; white-space: normal; }
+.iso-root .iso-malus-i b small { font-size: 14px; font-weight: 700; color: var(--iso-soft); } .iso-root .iso-malus-row { font-size: 12px; white-space: nowrap; } .iso-root .iso-malus-i b { font-size: 26px; }
+.iso-root .iso-dialcard .iso-dial { width: min(5rem, 100%); }

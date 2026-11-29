@@ -4,7 +4,8 @@ import { Btn } from "./parts.jsx";
 
 /** Toolbar (contextual) + stage + comparison table (collapsible) + guiding question / Reveal conclusion.  Every investigation fills the slots. */
 export default function Workspace({ toolbar, stage, table, question, conclusion, revealed, setRevealed, extra, present }) {
-  const [tableOpen, setTableOpen] = useState(true);
+  // On a short screen (a 1366 x 768 smartboard / laptop) the table starts folded so the 3D stage keeps its size; one press opens it.
+  const [tableOpen, setTableOpen] = useState(() => typeof window === "undefined" || window.innerHeight >= 800);
   return (
     <section className="iso-work" data-testid="workspace">
       {toolbar && <div className="iso-toolbar" role="toolbar" aria-label="Investigation controls" data-testid="toolbar">{toolbar}</div>}
@@ -14,8 +15,8 @@ export default function Workspace({ toolbar, stage, table, question, conclusion,
         {tableOpen && table}</div>)}
       <div className="iso-foot">
         {question && <p className="iso-question" data-testid="question">{question}</p>}
-        {extra}
         {conclusion && <Btn icon={Eye} on={revealed} onClick={() => setRevealed(!revealed)} testId="reveal">{revealed ? "Hide conclusion" : "Reveal conclusion"}</Btn>}
+        {extra}
       </div>
       {conclusion && revealed && <div className="iso-conclusion" role="region" aria-label="Conclusion" data-testid="conclusion">{conclusion}</div>}
     </section>);

@@ -17,6 +17,14 @@ const withGeometry = (ws, graph, optimise = false) => ({ ...ws, graph, coords: o
 const label = (g, id) => { const c = g.atoms.filter((a) => a.el === "C").findIndex((a) => a.id === id); return c >= 0 ? `C${c + 1}` : "H"; };
 export const SIZE_MESSAGE = `Construction limit reached: this workspace holds up to ${MAX_CARBONS} carbon atoms (tested for smooth performance). Delete an atom to continue.`;
 
+/** Friendly explanation for a carbon that cannot take one more atom (Manual mode). */
+function fullMessage(g, from, order, element = "C") {
+  const rem = remainingValency(g, from); const hs = hydrogensOn(g, from).length;
+  if (rem <= 0) return `This carbon is full: it already has four bonds.${hs ? " Delete one of its hydrogens (or a bond) to make room." : " Delete a bond to make room."}`;
+  if (element === "H") return "A hydrogen needs one free bonding position on a carbon.";
+  return `This carbon has only ${rem} free bonding position${rem === 1 ? "" : "s"}, but a ${ORD[order]} bond needs ${order}.${hs ? ` Delete ${order - rem} hydrogen${order - rem > 1 ? "s" : ""} first.` : ""}`;
+}
+
 /** Smart mode: the carbon ends complete. Never leaves an over-bonded carbon (callers pre-check). */
 function smartFinish(ws, graph, opts) { const n = normaliseSmart(graph); if (n.error) return null; return withGeometry(ws, n.graph, opts); }
 
@@ -43,7 +51,7 @@ export function attachAtom(ws, from, element, order = 1, opts = {}) {
   if (!["C", "H"].includes(element)) return fail("Only carbon and hydrogen are available in this toolkit.");
   if (element === "H" && order !== 1) return fail("Hydrogen can form only one bond, so it cannot take part in a double or triple bond.");
   if (element === "C" && countElement(g0, "C") >= MAX_CARBONS) return fail(SIZE_MESSAGE);
-  if (A.el === "H") return fail("A hydrogen already has its one bond. Select a carbon to attach to.");
+  if (A.el === "H") return fail("A hydrogen already has its one bond, so nothing can attach to it. Drop onto a carbon instead.");
   if (ws.mode === "smart") {
     if (element === "H") return fail("Smart mode adds hydrogens automatically. Switch to Manual mode to place them yourself.");
     const t = takeHydrogens(g0, from, order, opts.slotH ? [opts.slotH] : []);
@@ -53,9 +61,10 @@ export function attachAtom(ws, from, element, order = 1, opts = {}) {
     return done(out, `Added a carbon with a ${ORD[order]} bond.`, { atom: a.id });
   }
   const c = canBond({ ...g0, atoms: [...g0.atoms, { id: "__new", el: element }] }, from, "__new", order);
-  if (!c.ok) { const rem = remainingValency(g0, from); const hs = hydrogensOn(g0, from).length; return fail(rem < order && hs > 0 ? `This carbon has only ${rem} free valency unit${rem === 1 ? "" : "s"}. Remove ${order - rem} attached hydrogen${order - rem > 1 ? "s" : ""} (Delete tool) before making a ${ORD[order]} bond.` : c.reason); }
+  if (!c.ok) return fail(fullMessage(g0, from, order, element));
   const a = addAtom(g0, element); const b = addBond(a.graph, from, a.id, order);
-  return done(withGeometry(ws, b.graph), `Added ${element === "C" ? "a carbon" : "a hydrogen"} with a ${ORD[order]} bond.`, { atom: a.id });
+  // A hydrogen keeps the CARBON selected: the next hydrogen can be added straight away (selecting the new H made every further add fail).
+  return done(withGeometry(ws, b.graph), `Added ${element === "C" ? "a carbon" : "a hydrogen"} with a ${ORD[order]} bond.`, { atom: element === "H" ? from : a.id });
 }
 
 /** Connect two existing atoms (ring closure or joining fragments). */
@@ -131,6 +140,20 @@ export function slotsFor(ws, id) {
   const g = ws.graph; const a = getAtom(g, id); if (!a || a.el === "H" || !ws.coords[id]) return [];
   if (ws.mode === "smart") return hydrogensOn(g, id).filter((h) => ws.coords[h]).map((h) => ({ key: `h:${h}`, kind: "h", atom: id, hId: h, pos: ws.coords[h] }));
   return freeSlots(g, ws.coords, id).map((d, i) => ({ key: `f:${id}:${i}`, kind: "free", atom: id, index: i, dir: d, pos: add(ws.coords[id], scale(d, 1.25)) }));
+}
+/** Cheap pre-check (no geometry) for the drag-and-drop UI: can a new atom (`el`, bond `order`) attach to carbon `atomId`?  { ok, message }. */
+export function canPlace(ws, atomId, el = "C", order = 1) {
+  const g = ws.graph; const A = getAtom(g, atomId);
+  if (!A) return { ok: false, message: "Drop onto an atom of the molecule." };
+  if (A.el === "H") return { ok: false, message: "A hydrogen already has its one bond, so nothing can attach to it. Drop onto a carbon instead." };
+  if (el === "H" && ws.mode === "smart") return { ok: false, message: "Smart mode adds hydrogens automatically. Switch to Manual mode to place them yourself." };
+  if (el === "C" && countElement(g, "C") >= MAX_CARBONS) return { ok: false, message: SIZE_MESSAGE };
+  if (ws.mode === "smart") {
+    const hs = hydrogensOn(g, atomId).length;
+    if (hs >= order) return { ok: true };
+    return { ok: false, message: hs === 0 ? "This carbon is full: it already has four bonds." : `This carbon has only ${hs} free bonding position${hs === 1 ? "" : "s"}, but a ${ORD[order]} bond needs ${order}.` };
+  }
+  return remainingValency(g, atomId) >= order ? { ok: true } : { ok: false, message: fullMessage(g, atomId, order, el) };
 }
 export function allSlots(ws) { return ws.graph.atoms.filter((a) => a.el === "C").flatMap((a) => slotsFor(ws, a.id)); }
 export const coordsMatchGraph = (ws) => ws.graph.atoms.every((a) => ws.coords[a.id]);

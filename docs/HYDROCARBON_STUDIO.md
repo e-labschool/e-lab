@@ -16,8 +16,9 @@ benzene and alkylbenzenes). Three tabs, kept exactly as the spec asks:
    any combination at once, compact *Show all* / *Reset to default*, defaults 3D + molecular + displayed + condensed. Each ticked formula is a
    stacked compact card; unticking the 3D model gives its space to the cards. The choices are shared by Learn, Explore & Build and the
    Naming Challenge and are remembered for the session. Explore & Build keeps its 3D model (that box is locked) because building happens there.
-2. **Explore & Build** — a molecular model kit (Smart and Manual mode), live name and every representation, the same naming guide.
-   *Open in Learn* analyses a **copy** of the construction in Learn; the builder keeps the original.
+2. **Explore & Build** — a drag-and-drop molecular model kit (Smart and Manual mode), live name and every representation, the same naming guide.
+   *Open in Learn* analyses a **copy** of the construction in Learn; the builder keeps the original. *Back to Learn* (shown after *Edit in Builder*)
+   returns to the same Learn molecule and, if nothing was edited, restores the builder's previous structure (toggle partner of *Edit in Builder*).
 3. **Naming Challenge** — Structure → Name (guided and independent) and Name → Structure, four levels, progressive hints, specific feedback.
 
 Presentation Mode (Learn and Explore & Build only) enlarges the model, hides construction tools, keeps Previous / Next, representation choice and
@@ -59,6 +60,29 @@ Learn page provides a session scope. The three tabs share one mounted shell, so 
 **Test hooks.** `globalThis.__HC_HOOKS` (workspace, selection, camera api) and `globalThis.__HC_NO_ANIM` exist for the verification scripts; they
 change nothing for users.
 
+## The builder: a model kit (drag and drop first)
+
+* **Palette** (`ui/BuilderPalette.jsx`, `ui/builderTiles.js`): ball-and-stick tiles drawn like the 3D model: *C single*, *C=C double*, *C≡C triple*
+  and, in Manual mode only, *H*. A tile is "an atom plus the stick that joins it".
+* **Drag** (`ui/useTileDrag.js`): pointer events only (finger, pen, mouse), no HTML5 drag-and-drop and nothing hover-only. Movement under 8 px is a
+  tap. While dragging, every *valid* bonding position lights up, the nearest one within 64 px (or any spot within ~46 px of a carbon) is the snap
+  target, a translucent ghost of the new atom previews it and a card says what will happen or why it cannot (e.g. "This carbon is full…").
+  Dropping on an empty workspace places the first carbon (a *C=C* tile places two bonded carbons). Dropping elsewhere changes nothing.
+  `builderOps.canPlace(ws, atomId, el, order)` is the cheap, geometry-free pre-check; it agrees with `attachAtom` (tested).
+* **Tap alternatives**: tap a tile (or press Enter / Space on it) to add it to the selected carbon; tap a blue marker on the selected carbon to add
+  the last-used tile.
+* **Orbit never builds**: dragging anywhere in the 3D area orbits; only a drag that starts on a palette tile builds.
+* **Selection tools** (`ui/FloatingTools.jsx`): tapping an atom or bond selects it and a small floating bar appears beside it, kept in step with
+  the camera through the viewer's per-frame `onView` hook: *trash* (one tap deletes, Undo restores), *Join* for a carbon, *single / double / triple*
+  for a bond. All are >= 44 px. There is no Delete tool and no tool selection.
+* **Toolbar** (minimal): Smart / Manual, Undo, Redo, Auto-fill H (Manual only), Fit view, Reset, and *More* (Optimize geometry, benzene template,
+  load a library molecule; a true toggle).
+* **Error boundary** (`ui/BuilderBoundary.jsx`) wraps the builder *and* its analysis panel: a rendering fault shows "Something went wrong" with
+  **Undo** / **Start over** instead of a blank screen. The workspace lives outside the boundary, so Undo really recovers.
+* **Toggle rule** for the whole simulation: every on/off control undoes itself when pressed again and returns to the exact previous state:
+  Show all / Reset to default (restores the previous ticks), Presentation Mode (the same button enters and leaves; the camera pose is restored),
+  Display options, naming steps (Show / Hide), Show / Hide the answer, Join, More, Edit in Builder / Back to Learn.
+
 ## Valency and the two build modes
 
 Carbon has valence 4, hydrogen 1; only C and H exist in the toolkit. `valencyValidator` is the only place the rules live: a bond is allowed only if
@@ -68,8 +92,16 @@ both atoms keep a non-negative remaining valency; a double / triple bond needs t
   every carbon always has four bonds and the molecule is always complete and nameable.
 * **Manual mode** — the student places every hydrogen; incomplete structures are allowed and reported honestly
   ("Incomplete: 1 atom has unfilled valency"), open valencies are drawn as dashed stubs, and *Auto-fill H* completes the molecule.
+  Adding a hydrogen keeps the **carbon** selected (see "Hydrogen bug" below).
 
-Ring closure is **Connect Atoms** (select a carbon, press the button, click the second carbon). One ring per molecule; benzene has a verified
+**Hydrogen bug (fixed).** Reported: "adding a hydrogen goes to error". Root cause: `attachAtom` selected the *new atom*, so after the first
+hydrogen the selection was a hydrogen; the blue bonding markers belong to the selected *carbon* and vanished, and the next add reported "Select
+a carbon atom first". Dropping an H on a full carbon also gave a confusing message ("only 0 free valency units… Delete tool"). Fix: a new hydrogen
+leaves its carbon selected; refusals are friendly ("This carbon is full: it already has four bonds…", "A hydrogen already has its one bond…").
+Regression tests: `H1`-`H5` in `test-hydrocarbon-builder.mjs`, the Manual drag tests in `test-hydrocarbon-ui.mjs`, and
+`verify-hydrocarbon-builder.mjs` (real Chromium pointer drags).
+
+Ring closure is **Join** (select a carbon, tap the floating *Join* chip beside it, tap the second carbon; tap *Join* again to cancel). One ring per molecule; benzene has a verified
 template (aromatic bonds) for an empty workspace. Size limit: **20 carbon atoms** (C20H42 = 62 atoms), chosen for smooth rendering and layout; the
 message `Construction limit reached…` is shown when it is hit.
 
@@ -154,8 +186,8 @@ selection, bonding positions and click-to-build, plus rotate buttons; the simula
 * Names: no E/Z or R/S descriptors (stereochemistry is not modelled; `but-2-ene` is named without cis/trans), no dienes / cycloalkenes /
   alkenyl substituents / unsaturated side chains — these are *valid constructions with no automatic name*.
 * Geometry is idealised; space-filling radii are standard van der Waals values.
-* Drag-from-toolkit uses HTML5 drag-and-drop (mouse / pen). Touch devices use click-to-build (tap a carbon, tap a blue position) or the
-  *Attach* button; this is by design, not verified on real touch hardware.
+* Drag-and-drop uses pointer events (finger / pen / mouse). Verified with Playwright mouse drags and CDP-synthesised touch events in Chromium,
+  **not** on a real touch screen or smartboard.
 * Verified in jsdom and headless Chromium (software WebGL) only — see the status file.
 
 ## Tests
@@ -163,5 +195,6 @@ selection, bonding positions and click-to-build, plus rotate buttons; the simula
 `npm run test:hydrocarbon` (part of `npm test`): `test-hydrocarbon-model.mjs` (graph, valency, hydrogens, identity, geometry, 2D layout, condensed),
 `test-hydrocarbon-builder.mjs` (every edit operation, undo, limits), `test-hydrocarbon-naming.mjs` (nomenclature engine, name table, challenge
 checking, hints), `test-hydrocarbon-ui.mjs` (jsdom: registration, tabs, builder flows, naming guide, challenge, Presentation Mode, session state).
+`npm run verify:hydrocarbon-builder` (not in `npm test`): real pointer / touch drags from the palette, hydrogen regression, floating trash and bond chip, orbit-without-building, Presentation toggle, 1366×768 / 1920×1080 / tablet screenshots in `/tmp/hydrocarbon-builder-verify`.
 `npm run verify:hydrocarbon` (not in `npm test`): headless Chromium with SwiftShader at 1366×768 and tablet / phone sizes, real 3D clicks, drag
 and drop, keyboard / mouse orbit, WebGL-unavailable fallback, context loss, reduced motion; screenshots in `/tmp/hydrocarbon-verify`.

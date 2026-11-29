@@ -13,7 +13,7 @@ export default function LibraryPanel({ id, onPick, onEdit, hasMine, collapsible 
       {collapsible && <button type="button" className="hc-btn hc-libtoggle" aria-expanded={expanded} onClick={() => setOpen(!open)} data-testid="library-toggle"><span>Molecule library: <b>{mine ? "Your construction" : cur?.name}</b></span><ChevronDown size={15} aria-hidden="true" className={expanded ? "is-flipped" : ""} /></button>}
       {expanded && <>
       <div className="hc-cats" role="group" aria-label="Hydrocarbon family">
-        {CATEGORIES.map((c) => <button key={c.id} type="button" className={"hc-chip" + (!mine && c.id === cat.id ? " is-on" : "")} aria-pressed={!mine && c.id === cat.id} onClick={() => onPick(LIBRARY.find((m) => m.category === c.id).id)} data-testid={`cat-${c.id}`}>{c.label}</button>)}
+        {CATEGORIES.map((c) => <button key={c.id} type="button" className={"hc-chip" + (!mine && c.id === cat.id ? " is-on" : "")} aria-pressed={!mine && c.id === cat.id} onClick={() => { if (mine || c.id !== cat.id) onPick(LIBRARY.find((m) => m.category === c.id).id); }} data-testid={`cat-${c.id}`}>{c.label}</button>)}
       </div>
       {hasMine && <button type="button" className={"hc-libitem hc-libmine" + (mine ? " is-on" : "")} onClick={() => onPick(MINE)} aria-current={mine ? "true" : undefined} data-testid="lib-mine">Your construction (copy)</button>}
       <p className="hc-blurb" data-testid="cat-blurb">{mine ? "A copy of the molecule from Explore & Build. The builder keeps your original." : cat.blurb}{!mine && cat.general ? <> General formula <strong>{cat.general}</strong>.</> : null}</p>

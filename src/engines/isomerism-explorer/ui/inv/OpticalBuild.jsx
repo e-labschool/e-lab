@@ -10,12 +10,12 @@ import PairLab from "./PairLab.jsx";
 // Swapping two groups is a CHANGE OF CONFIGURATION (it makes a different molecule), clearly labelled; turning the model is not.
 const PRESETS = [{ id: "a", label: "H, CH₃, OH, Cl", slots: ["H", "CH3", "OH", "Cl"] }, { id: "b", label: "H, CH₃, C₂H₅, OH", slots: ["H", "CH3", "C2H5", "OH"] }, { id: "c", label: "H, F, Cl, Br", slots: ["H", "F", "Cl", "Br"] }, { id: "d", label: "H, CH₃, NH₂, COOH", slots: ["H", "CH3", "NH2", "COOH"] }, { id: "e", label: "H, H, OH, Cl (two the same)", slots: ["H", "H", "OH", "Cl"] }];
 export default function OpticalBuild({ ctx }) {
-  const [slots, setSlots] = useState(PRESETS[0].slots); const [sign, setSign] = useState("@"); const [pair, setPair] = useState([0, 1]); const [swaps, setSwaps] = useState(0);
+  const [slots, setSlots] = useState(PRESETS[0].slots); const [sign, setSign] = useState("@"); const [pair, setPair] = useState([0, 1]); const [log, setLog] = useState([]); const swaps = log.length;
   const smi = useMemo(() => builderSmiles(slots, sign), [slots, sign]); const model = useMemo(() => buildModel(smi), [smi]);
   const a = useMemo(() => ({ model }), [model]); const b = useMemo(() => ({ model, mirror: true }), [model]);
   const cent = stereocentres(model.graph)[0]; const label = cent ? rsLabel(model.graph, model.coords, cent) : null;
   const set = (i, v) => setSlots((s) => s.map((x, k) => (k === i ? v : x)));
-  const swap = () => { setSlots((s) => swapSlots(s, pair[0], pair[1])); setSwaps((n) => n + 1); };
+  const swap = () => { const key = `${Math.min(...pair)}-${Math.max(...pair)}`; setSlots((s) => swapSlots(s, pair[0], pair[1])); setLog((l) => (l[l.length - 1] === key ? l.slice(0, -1) : [...l, key])); }; // swapping the same two again undoes the last swap, so the count is back too
   const nm = (id) => SUBSTITUENTS.find((x) => x.id === id).label;
   const lead = (<div className="iso-buildrow" data-testid="builder" role="group" aria-label="Groups on the central carbon">
     {slots.map((sv, i) => (<label className="iso-select" key={i}>Group {i + 1} <select value={sv} onChange={(e) => set(i, e.target.value)} data-testid={`slot-${i}`}>{SUBSTITUENTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>))}

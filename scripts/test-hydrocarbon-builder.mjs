@@ -25,6 +25,34 @@ function chain(n, mode = "smart") { let r = ok(B.addFirstCarbon(B.newWorkspace(m
 // every UI-visible derived thing must follow an edit (spec test 18)
 function reps(ws) { const a = analyse(ws.graph); return { formula: a.formula.text, empirical: a.empirical.text, condensed: condensedFormula(ws.graph).plain, displayed: layoutFormula(ws.graph, "displayed").atoms.length, skeletal: layoutFormula(ws.graph, "skeletal").atoms.length, name: a.identity.display, atoms: ws.graph.atoms.length, coords: Object.keys(ws.coords).length }; }
 
+console.log("Hydrogen regression (owner bug: adding a hydrogen 'went to error')");
+test("H1. Manual: adding a hydrogen keeps the CARBON selected, so the next hydrogen can be added at once (root cause of the bug)", () => {
+  let r = ok(B.addFirstCarbon(B.newWorkspace("manual"))); const c = r.select.atom; let ws = r.ws;
+  for (let i = 0; i < 4; i += 1) { r = ok(B.attachAtom(ws, c, "H", 1)); assert.equal(r.select.atom, c, `hydrogen ${i + 1}: selection stays on the carbon`); ws = r.ws; }
+  assert.equal(hydrogensOn(ws.graph, c).length, 4); assert.equal(NAME(ws), "Methane");
+});
+test("H2. Manual: a full carbon refuses a 5th hydrogen with a friendly message and is unchanged; so does a hydrogen target", () => {
+  let ws = ok(B.autoFillHydrogen(ok(B.addFirstCarbon(B.newWorkspace("manual"))).ws)).ws; const c = carbons(ws)[0]; const before = JSON.stringify(ws);
+  const r = B.attachAtom(ws, c, "H", 1); assert.equal(r.ok, false); assert.match(r.message, /full/i); assert.doesNotMatch(r.message, /Delete tool|0 free valency/); assert.equal(JSON.stringify(ws), before);
+  const h = hydrogensOn(ws.graph, c)[0]; const r2 = B.attachAtom(ws, h, "H", 1); assert.equal(r2.ok, false); assert.match(r2.message, /already has its one bond/); assert.equal(B.canPlace(ws, h, "H", 1).ok, false);
+  assert.equal(B.canPlace(ws, c, "H", 1).ok, false); assert.match(B.canPlace(ws, c, "C", 2).message, /full/i);
+});
+test("H3. Smart mode: a hydrogen cannot be placed (automatic) - friendly message, nothing changes; hydrogens are never lost", () => {
+  const ws = ok(B.addFirstCarbon(B.newWorkspace("smart"))).ws; const c = carbons(ws)[0]; const r = B.attachAtom(ws, c, "H", 1); assert.equal(r.ok, false); assert.match(r.message, /automatic/i); assert.equal(B.canPlace(ws, c, "H", 1).ok, false); assert.equal(B.canPlace(ws, c, "C", 3).ok, true);
+});
+test("H4. canPlace agrees with attachAtom for every tile on every atom, both modes (random structures)", () => {
+  for (const mode of ["smart", "manual"]) { let ws = ok(B.addFirstCarbon(B.newWorkspace(mode))).ws; let n = 7;
+    for (let i = 0; i < 12; i += 1) { const a = ws.graph.atoms[(i * 5) % ws.graph.atoms.length]; const el = mode === "manual" && i % 3 === 0 ? "H" : "C"; const order = el === "H" ? 1 : 1 + (i % 3);
+      const pre = B.canPlace(ws, a.id, el, order); const r = B.attachAtom(ws, a.id, el, order); assert.equal(pre.ok, r.ok, `${mode} #${i} ${el}${order} on ${a.el}: ${pre.message} / ${r.message}`); if (r.ok) ws = r.ws; n += 1; } }
+});
+test("H5. mixed H and C attachments in Manual mode never throw and always keep valid analysis (fuzz)", () => {
+  let seed = 7; const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  for (let run = 0; run < 60; run += 1) { let ws = ok(B.addFirstCarbon(B.newWorkspace(run % 5 ? "manual" : "smart"))).ws;
+    for (let i = 0; i < 14; i += 1) { const g = ws.graph; if (!g.atoms.length) break; const at = g.atoms[Math.floor(rnd() * g.atoms.length)]; const roll = rnd(); let r;
+      if (roll < 0.5) r = B.attachAtom(ws, at.id, "H", 1); else if (roll < 0.75) r = B.attachAtom(ws, at.id, "C", 1 + Math.floor(rnd() * 3)); else if (roll < 0.9) r = B.deleteAtom(ws, at.id); else if (g.bonds.length) r = B.deleteBond(ws, g.bonds[Math.floor(rnd() * g.bonds.length)].id); else continue;
+      if (r.ok) { ws = r.ws; analyse(ws.graph); layoutFormula(ws.graph, "displayed"); layoutFormula(ws.graph, "skeletal"); condensedFormula(ws.graph); assert.ok(B.coordsMatchGraph(ws)); } } }
+});
+
 console.log("Section 60: the 18 construction tests");
 test("1. Smart mode: adding one carbon gives methane CH4", () => { const r = ok(B.addFirstCarbon(B.newWorkspace())); assert.equal(F(r.ws), "CH₄"); assert.equal(NAME(r.ws), "Methane"); assert.equal(r.ws.graph.atoms.length, 5); assert.equal(r.select.atom, r.ws.graph.atoms[0].id, "the new carbon is selected"); });
 test("2. a second carbon with a single bond gives ethane C2H6", () => { const { ws } = chain(2); assert.equal(F(ws), "C₂H₆"); assert.equal(NAME(ws), "Ethane"); });
@@ -39,7 +67,7 @@ test("6. hydrogen counts update correctly at every step (1 -> 2 -> 2 -> 2 carbon
 test("7. overbonding is prevented: a Smart quaternary carbon refuses a 5th bond; Manual mode refuses too; the molecule is unchanged", () => {
   const g = libraryGraph("2,2-dimethylpropane"); let ws = ok(B.loadGraph(B.newWorkspace(), g)).ws; const centre = carbons(ws).find((c) => hydrogensOn(ws.graph, c).length === 0);
   const r = B.attachAtom(ws, centre, "C", 1); assert.equal(r.ok, false); assert.match(r.message, /no remaining valency/);
-  const m = ok(B.setMode(ws, "manual")).ws; const r2 = B.attachAtom(m, centre, "C", 1); assert.equal(r2.ok, false); assert.match(r2.message, /no remaining valency/); assert.equal(m.graph.atoms.length, 17);
+  const m = ok(B.setMode(ws, "manual")).ws; const r2 = B.attachAtom(m, centre, "C", 1); assert.equal(r2.ok, false); assert.match(r2.message, /full|four bonds/); assert.equal(m.graph.atoms.length, 17);
   // a carbon with 2 hydrogens cannot take a TRIPLE bond in Smart mode
   const prop = chain(3).ws; const mid = carbons(prop)[1]; const r3 = B.attachAtom(prop, mid, "C", 3); assert.equal(r3.ok, false); assert.match(r3.message, /needs 3 hydrogens/);
   const ccs = ccBond(prop); const r4 = B.changeBondOrder(ok(B.loadGraph(B.newWorkspace(), libraryGraph("2-methylpropane"))).ws, ccBond(ok(B.loadGraph(B.newWorkspace(), libraryGraph("2-methylpropane"))).ws).id, 3); assert.equal(r4.ok, false); void ccs;

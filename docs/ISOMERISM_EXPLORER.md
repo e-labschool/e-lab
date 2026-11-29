@@ -60,12 +60,15 @@ No new dependency was added.
 * **Alignment feedback** (green / orange halos, "aligned atoms n of N") is computed from the real 3D world coordinates of both molecules over the best valid correspondence, tolerance 0.45 angstrom. It never uses 2D screen overlap.
 * **Orient group 4 away** is a proper rotation of the actual molecule about the stereocentre (shortest-arc quaternion, animated by slerp). The wedge-and-dash drawing is derived from the depth of each ligand; R/S is always computed from the 3D coordinates, so a change of view cannot change R into S.
 * **Boiling points** are shown only from verified sources, else an em dash. Three values are recorded (isobutane, butane, 1-butene, NIST WebBook with the stated uncertainty). Enantiomers share the boiling point of the original; conformers have none.
+* **Polarimeter** (`lib/polar.js`, `scene/PolarStage.jsx`): ONE state { polariser axis 0, sample rotation alpha, analyser axis beta }; the scene, the end-on dial and the readouts are all derived from `axesOf`. Eight unpolarised waves, one transmitted wave, a plane that turns by alpha inside the tube, an analyser that is dragged / slid / stepped, a beam of amplitude |cos theta| and brightness I = I0 cos^2(theta) (theta = acute angle between the plane leaving the tube and the analyser axis).
+* **Conformation names**: staggered and eclipsed at the characteristic angles, gauche = the staggered butane conformation at 60 and 300 degrees, anti = 180, SKEW = anything else between an eclipsed and a staggered conformation; within 3 degrees "Near ...".
 * **Optical activity** is illustrative: the rotation of a pure enantiomer is a teaching value of plus or minus 30 degrees, proportional to the enantiomeric excess, labelled as such on screen. No real specific rotation is given.
 * **Energy profiles** are qualitative (no invented numbers). The restricted C=C twist is a conceptual picture of the rotational barrier, not molecular dynamics.
 
 ## Tests
 
 `npm run test:isomerism` (part of `npm test`): `scripts/test-isomerism-model.mjs`, `-structural`, `-conformers`, `-geometrical`, `-optical` (node), `-ui` (jsdom: real DOM events; the 3D stage shows its no-WebGL notice there).
+`scripts/test-isomerism-rework.mjs` (jsdom: Mirror View round trip, polarimeter state and dial alignment, toggle rule, steady layout, conformation naming) is part of `test:isomerism`; `npm run verify:isomerism-rework` is the matching Chromium run (mirror round trip, real mouse and touch drag of the analyser, 3D-versus-dial angles, pixel-steady layout while spinning, 44 px targets).
 `npm run verify:isomerism` runs `scripts/verify-isomerism-explorer.mjs` in headless Chromium with software GL (build to a temporary directory, `vite preview`, stepped clock, real mouse drags) and writes screenshots at desktop, tablet and phone sizes for every major investigation.
 
 ## Deviations from the specification
@@ -74,7 +77,9 @@ No new dependency was added.
 * The builder allows one ring at most (3 to 6 atoms). Only specified bonds are offered for conformational rotation; the optical labs offer every acyclic single heavy-atom bond.
 * The Sawhorse is a genuine 3D camera view, not a 2D drawing.
 * Try superimposition switches to Overlay View so the result is shown with halos; after an overlay the pair is re-centred in the stage.
-* In Mirror View the image is always the true reflection of the original; when switching to Free or Overlay the image keeps the pose it had, and returning to Mirror View shows the reflection again.
+* In Mirror View the image is always the true reflection of the original and the pair is always separated either side of the mirror plane; when switching to Free or Overlay the image keeps the pose it had, and ENTERING Mirror View restores the canonical separated layout (the original keeps its orientation and conformation). Pressing Overlay (or Free) again returns to the exact earlier view and poses; Generate mirror image toggles the image on and off.
+* Toggle rule: every on/off control is a true toggle (second press restores the exact earlier state). Spin / Pause / Resume, Reset, Try superimposition and the answer buttons are actions, not toggles.
+* The comparison table starts folded on screens shorter than 800 px.
 
 ## Known limits
 

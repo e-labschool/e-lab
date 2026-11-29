@@ -25,7 +25,7 @@ export default function OpticalRS({ ctx }) {
   const { reduced, present, hooks } = ctx; const [id, setId] = useState(EX[0].id); const model = useMemo(() => buildModel(id), [id]); const g = model.graph; const centre = useMemo(() => stereocentres(g)[0], [g]); const lig = useMemo(() => ligandBranches(g, centre), [g, centre]);
   const order = useMemo(() => priorityOrder(g, centre), [g, centre]); const desc = useMemo(() => makeDesc("rs", model, newPose()), [model]); const api = useRef(null); const [, setTick] = useState(0); const bump = () => setTick((t) => t + 1);
   const [picked, setPickedS] = useState([]); const pk = useRef([]); const setPicked = (v) => { pk.current = v; setPickedS(v); }; const [msg, setMsg] = useState(null); const [reading, setReading] = useState(null); const [final, setFinal] = useState(null); const [tool, setTool] = useState("rotate"); const [wd, setWd] = useState(true); const [revealed, setRevealed] = useState(false); const [basis, setBasis] = useState(null); const off = useRef(null);
-  const reset = () => { off.current?.(); desc.pose = newPose(); desc.coords = model.coords; setPicked([]); setMsg(null); setReading(null); setFinal(null); api.current?.invalidate?.(); api.current?.reset?.(); bump(); };
+  const reset = () => { off.current?.(); pre.current = null; setOriented(false); desc.pose = newPose(); desc.coords = model.coords; setPicked([]); setMsg(null); setReading(null); setFinal(null); api.current?.invalidate?.(); api.current?.reset?.(); bump(); };
   useEffect(() => { setPicked([]); setMsg(null); setReading(null); setFinal(null); }, [id]);
   useEffect(() => () => off.current?.(), []);
   useEffect(() => { const t = setInterval(() => { const b = api.current?.cameraBasis?.(); if (!b) return; setBasis((o) => (o && [...b.forward, ...b.right].every((v, i) => Math.abs(v - [...o.forward, ...o.right][i]) < 0.004) ? o : b)); }, 120); return () => clearInterval(t); }, []);
@@ -34,7 +34,11 @@ export default function OpticalRS({ ctx }) {
     if (gid === want) { const next = [...picked, gid]; setPicked(next); setMsg({ ok: true, text: picked.length < 3 ? `Correct: priority ${picked.length + 1}. ${picked.length < 3 ? why(g, centre, gid, order[picked.length + 1], lig) : ""}` : "Correct. Group 4 is the lowest priority." }); }
     else { const wrongRank = order.indexOf(gid); setMsg({ ok: false, text: `Not quite. ${wrongRank > picked.length ? why(g, centre, want, gid, lig) : `That group ranks higher than ${picked.length + 1}: ${why(g, centre, gid, want, lig)}`}` }); } };
   const onAtom = (aid) => { if (lig.some((l) => l.id === aid)) choose(aid); else setMsg({ ok: false, text: "Click one of the four groups bonded to the central carbon (or use the buttons)." }); };
-  const orient = () => { const b = bs(); if (!b || !order) return; off.current?.(); const w = world(); const o = orientAwayRotation(g, w, centre, b.forward); const p0 = { pos: [...desc.pose.pos], quat: [...desc.pose.quat] }; const id0 = [0, 0, 0, 1]; setReading(null);
+  const pre = useRef(null); const [oriented, setOriented] = useState(false);
+  const orient = () => { const b = bs(); if (!b || !order) return; off.current?.();
+    if (oriented && pre.current) { const back = pre.current; pre.current = null; setOriented(false); setReading(null); if (reduced) { desc.pose = back; api.current?.invalidate?.(); bump(); return; } const from = { pos: [...desc.pose.pos], quat: [...desc.pose.quat] }; let u = 0; // toggle rule: a second press returns to the exact pose before orienting
+      off.current = addTicker((dt) => { u += dt / 1.0; const k = ease(u); desc.pose = { pos: from.pos.map((x, i) => x + (back.pos[i] - x) * k), quat: qSlerp(from.quat, back.quat, Math.min(1, k)) }; api.current?.invalidate?.(); bump(); if (u >= 1) { off.current?.(); off.current = null; desc.pose = back; api.current?.invalidate?.(); bump(); } }); return; }
+    setOriented(true); const w = world(); const o = orientAwayRotation(g, w, centre, b.forward); const p0 = { pos: [...desc.pose.pos], quat: [...desc.pose.quat] }; pre.current = p0; const id0 = [0, 0, 0, 1]; setReading(null);
     const fin = (q) => { const p = pivotPose(p0, q, o.pivot); desc.pose = p; api.current?.invalidate?.(); bump(); }; if (reduced) { fin(o.q); return; } let t = 0;
     off.current = addTicker((dt) => { t += dt / 1.4; const k = ease(t); fin(qSlerp(id0, o.q, Math.min(1, k))); if (t >= 1) { off.current?.(); off.current = null; fin(o.q); } }); };
   const view = () => { const b = bs(); return b && order ? viewReading(g, world(), centre, b) : null; };
@@ -49,7 +53,7 @@ export default function OpticalRS({ ctx }) {
   const toolbar = (<>
     <label className="iso-select">Example <select value={id} onChange={(e) => setId(e.target.value)} data-testid="rs-example">{EX.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}</select></label>
     {picked.length < 4 && lig.map((l) => <Btn key={l.id} onClick={() => choose(l.id)} disabled={picked.includes(l.id)} testId={`group-${l.id}`}>{l.formula}{picked.includes(l.id) ? ` (${picked.indexOf(l.id) + 1})` : ""}</Btn>)}
-    {picked.length === 4 && (<><Btn icon={Compass} onClick={orient} testId="orient">Orient group 4 away</Btn><Btn onClick={() => answer("clockwise")} testId="cw">1 → 2 → 3 is clockwise</Btn><Btn onClick={() => answer("anticlockwise")} testId="acw">1 → 2 → 3 is anticlockwise</Btn>
+    {picked.length === 4 && (<><Btn icon={Compass} onClick={orient} on={oriented} testId="orient">{oriented ? "Undo: back to the earlier orientation" : "Orient group 4 away"}</Btn><Btn onClick={() => answer("clockwise")} testId="cw">1 → 2 → 3 is clockwise</Btn><Btn onClick={() => answer("anticlockwise")} testId="acw">1 → 2 → 3 is anticlockwise</Btn>
       <Btn onClick={() => finish("R")} testId="is-R">R</Btn><Btn onClick={() => finish("S")} testId="is-S">S</Btn></>)}
     <Seg label="Mouse drag" value={tool} onChange={setTool} testId="tool" options={[{ id: "rotate", label: "Rotate molecule" }, { id: "orbit", label: "Orbit camera" }]} />
     <Toggle checked={wd} onChange={setWd} testId="wedge-toggle">Wedge and dash drawing</Toggle>

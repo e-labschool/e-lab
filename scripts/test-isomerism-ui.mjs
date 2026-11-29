@@ -12,6 +12,7 @@ for (const k of ["window", "document", "HTMLElement", "HTMLInputElement", "HTMLS
   try { globalThis[k] = dom.window[k]; } catch { Object.defineProperty(globalThis, k, { value: dom.window[k], configurable: true }); }
 }
 Object.defineProperty(globalThis, "navigator", { value: dom.window.navigator, configurable: true });
+Object.defineProperty(dom.window, "innerHeight", { value: 1000, configurable: true }); // a tall screen: the comparison table starts open (it starts folded below 800 px)
 dom.window.HTMLCanvasElement.prototype.getContext = () => null;
 dom.window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
 let boxW = 1200;
@@ -83,7 +84,7 @@ await test("speed and direction: anticlockwise turns the other way; the readout 
 await test("every view mode keeps the same torsion (views only move the camera)", async () => {
   await openConf(); await click(T("go-120")); assert.equal(ang(), 120); for (const v of ["sawhorse", "newman", "dual", "free"]) { await click(T(`view-${v}`)); assert.equal(ang(), 120, v); assert.equal(txt(T("conf-name")), "Eclipsed"); } });
 await test("manual angle slider, snap list and Previous / Next are an alternative to spinning", async () => {
-  await openConf(); await click(T("more-controls")); const sl = $(T("angle-slider")); Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(sl, "200"); sl.dispatchEvent(new window.Event("input", { bubbles: true })); await tick(); assert.equal(ang(), 200); assert.equal(txt(T("conf-name")), "Intermediate conformation");
+  await openConf(); await click(T("more-controls")); const sl = $(T("angle-slider")); Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(sl, "200"); sl.dispatchEvent(new window.Event("input", { bubbles: true })); await tick(); assert.equal(ang(), 200); assert.equal(txt(T("conf-name")), "Skew (between eclipsed and staggered)");
   await click(T("next-conf")); assert.equal(ang(), 240); await click(T("prev-conf")); assert.equal(ang(), 180); const sn = $(T("snap")); sn.value = "0"; sn.dispatchEvent(new window.Event("change", { bubbles: true })); await tick(); assert.equal(ang(), 0); assert.equal(txt(T("conf-name")), "Eclipsed"); });
 await test("the energy profile is optional, qualitative, and its marker follows the single torsion state", async () => {
   await openConf(); assert.ok(!$(T("energy-graph"))); await click(T("energy-toggle")); assert.ok($(T("energy-graph"))); assert.match(txt(T("energy-graph")), /qualitative/i); assert.ok(!/k?cal|kJ|J\/mol/i.test(txt(T("energy-graph"))));
@@ -160,7 +161,7 @@ await test("Optical nav item is enabled only now that it is real; its six topics
   assert.deepEqual($$(".iso-subitem").map((x) => x.textContent.trim()), ["Mirror images", "Find the stereocentres", "Build a chiral centre", "R / S", "Several centres, meso", "Optical activity"]); });
 await test("mirror: nothing but the original until Generate mirror image; then three view modes (Mirror View, Free Manipulation, Overlay View)", async () => {
   await openOpt(); assert.ok($(T("generate-mirror"))); assert.ok(!$(T("view-mode"))); assert.equal(Object.keys(H().descs()).length, 2); assert.equal(H().generated(), false);
-  await click(T("generate-mirror")); assert.equal(H().generated(), true); assert.ok(!$(T("generate-mirror"))); assert.deepEqual($$(`${T("view-mode")} [role=radio]`).map((x) => x.textContent.trim()), ["Mirror View", "Free Manipulation", "Overlay View"]); assert.equal(H().view(), "mirror"); });
+  await click(T("generate-mirror")); assert.equal(H().generated(), true); assert.equal(txt(T("generate-mirror")), "Hide mirror image"); assert.deepEqual($$(`${T("view-mode")} [role=radio]`).map((x) => x.textContent.trim()), ["Mirror View", "Free Manipulation", "Overlay View"]); assert.equal(H().view(), "mirror"); });
 await test("the mirror image is the exact reflection of the original; the original and image have opposite R / S and the table says enantiomers; rotating the original moves the image like a reflection", async () => {
   await openOpt(); await click(T("generate-mirror")); const { A, B } = H().descs(); const ids = Object.keys(A.coords); const g = A.graph;
   assert.match(txt(T("pair-table")), /\(R\)-butan-2-ol/); assert.match(txt(T("pair-table")), /\(S\)-butan-2-ol/);
@@ -184,7 +185,7 @@ await test("overlay: 3D alignment feedback comes from real coordinates: far apar
 await test("Try superimposition (Kabsch / Horn, proper rotation): a chiral pair FAILS and says why; an achiral pair SUCCEEDS after bond rotation; both are explained", async () => {
   await openOpt(); await click(T("generate-mirror")); await click(T("try-super")); await adv(2500); const r = H().result(); assert.equal(r.ok, false); assert.match(txt(T("super-result")), /Not superimposable/); assert.match(txt(T("super-result")), /enantiomers/); assert.equal(H().view(), "overlay");
   assert.ok(H().feedback().count < H().feedback().total);
-  await setSel(T("mirror-example"), "propan-2-ol"); await click(T("generate-mirror")).catch(() => {}); await click(T("try-super")); await adv(2500); assert.equal(H().result().ok, true); assert.match(txt(T("super-result")), /Superimposed/); assert.ok(H().feedback().all, "every atom green"); });
+  await setSel(T("mirror-example"), "propan-2-ol"); await click(T("try-super")); await adv(2500); assert.equal(H().result().ok, true); assert.match(txt(T("super-result")), /Superimposed/); assert.ok(H().feedback().all, "every atom green"); });
 await test("a rotated copy of the SAME molecule lands exactly on the first with one rigid proper rotation (no bond rotation, rmsd 0)", async () => {
   await openOpt(); await click(T("generate-mirror")); const { A } = H().descs(); const pose = { pos: [3, 1, 0], quat: [0.5, 0.5, 0.5, 0.5] }; const w = globalThis.__manip.worldCoords(A.coords, pose);
   const r = opt.bestSuperposition(A.graph, A.coords, A.graph, w); assert.ok(r.rmsd < 1e-6 && Math.abs(r.det - 1) < 1e-9); const p2 = opt.posedByFit(pose, r); const w2 = globalThis.__manip.worldCoords(A.coords, p2); assert.ok(opt.alignmentFeedback(A.graph, A.coords, A.graph, w2).all); });

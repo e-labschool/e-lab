@@ -6,7 +6,7 @@ export const COMPARE_ROWS = [
   ["What the rate depends on", "Both the substrate and the nucleophile (second order overall)", "The substrate only, because ionisation is the slow step (first order)"],
   ["Substrate trend", "Methyl > primary > secondary; tertiary is very slow because the backside is blocked", "Tertiary > secondary; primary and methyl are very slow because the carbocation is unstable"],
   ["Nucleophile", "A stronger, more reactive nucleophile speeds it up", "Little effect on the rate; often a weak nucleophile such as water"],
-  ["Stereochemistry at a stereocentre", "Inversion of configuration at the reacting carbon", "Attack on either face of a planar carbocation, so a mixture of configurations is expected (not always exactly equal)"],
+  ["Stereochemistry at a stereocentre", "Inversion of configuration at the reacting carbon", "No inversion rule: either face of the planar carbocation can be attacked, so a chiral substrate gives a mixture of configurations (not always exactly equal)"],
   ["Solvent (qualitative)", "Polar aprotic solvents tend to favour it", "Polar protic solvents tend to favour it by stabilising the ions"],
   ["Rearrangement", "Not expected", "Possible if a more stable carbocation can form by a hydride or methyl shift (not modelled here)"],
 ];

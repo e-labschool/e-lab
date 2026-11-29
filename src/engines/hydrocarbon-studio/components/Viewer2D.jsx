@@ -9,7 +9,7 @@ import { OVERLAY_COLOURS as COL } from "./overlays.js";
 const R_BALL = { C: 0.38, H: 0.24 };
 const rotate = (p, yaw, pitch) => { const cy = Math.cos(yaw); const sy = Math.sin(yaw); const cp = Math.cos(pitch); const sp = Math.sin(pitch); const x1 = p[0] * cy + p[2] * sy; const z1 = -p[0] * sy + p[2] * cy; return [x1, p[1] * cp - z1 * sp, p[1] * sp + z1 * cp]; };
 
-export default function Viewer2D({ graph, coords, model, showH, labels, numbering, overlay, selection, ghosts, hoverSlot, onAtom, onBond, onSlot, onEmpty, apiRef, camRef, angles }) {
+export default function Viewer2D({ graph, coords, model, showH, labels, numbering, overlay, selection, ghosts, hoverSlot, onAtom, onBond, onSlot, onEmpty, apiRef, camRef, angles, onView, previewEl }) {
   const [view, setView] = useState({ yaw: 0.35, pitch: 0.28, zoom: 1 }); const svgRef = useRef(null);
   const space = model === "space"; const sel = selection?.atom; const selBond = selection?.bond; const extra = selection?.atoms;
   const proj = useMemo(() => { const m = new Map(); for (const a of graph.atoms) { const c = coords[a.id]; if (c && (showH || a.el !== "H")) m.set(a.id, rotate(c, view.yaw, view.pitch)); } return m; }, [graph, coords, showH, view.yaw, view.pitch]);
@@ -22,8 +22,10 @@ export default function Viewer2D({ graph, coords, model, showH, labels, numberin
     distance() { return 10 / view.zoom; },
     screenOf(p) { const svg = svgRef.current; const q = rotate(p, view.yaw, view.pitch); const ctm = svg?.getScreenCTM?.(); if (!ctm) return null; const pt = svg.createSVGPoint(); pt.x = q[0]; pt.y = -q[1]; const s = pt.matrixTransform(ctm); const r = svg.getBoundingClientRect(); return { x: s.x - r.left, y: s.y - r.top, clientX: s.x, clientY: s.y }; },
     direction() { return [Math.sin(view.yaw), view.pitch, Math.cos(view.yaw)]; },
+    pose() { return { twoD: true, ...view }; }, setPose(p) { if (p?.twoD) setView({ yaw: p.yaw, pitch: p.pitch, zoom: p.zoom }); },
   }), [view]);
   useEffect(() => { if (apiRef) apiRef.current = api; if (camRef) camRef.current = api; return () => { if (apiRef) apiRef.current = null; if (camRef) camRef.current = null; }; }, [api, apiRef, camRef]);
+  useEffect(() => { onView?.(); }, [view, proj, onView]);
   const order = useMemo(() => [...proj.entries()].sort((a, b) => a[1][2] - b[1][2]), [proj]);
   const rOf = (el) => (space ? elementStyle(el).vdw * 0.9 : R_BALL[el] ?? 0.35); const fill = (el) => (el === "C" ? "#2b2f36" : elementStyle(el).color);
   const cx = (p) => p[0]; const cy = (p) => -p[1];
@@ -50,7 +52,8 @@ export default function Viewer2D({ graph, coords, model, showH, labels, numberin
         {ghosts?.map((s) => { const q = slotProj(s); const a = proj.get(s.atom); const hover = hoverSlot === s.key; return (
           <g key={s.key} data-testid={`slot-${s.key}`} data-slot={s.key} role="button" aria-label="Available bonding position" style={{ cursor: "copy" }} onClick={(e) => { e.stopPropagation(); onSlot?.(s); }}>
             {s.kind !== "h" && a && <line x1={cx(a)} y1={cy(a)} x2={cx(q)} y2={cy(q)} stroke="#38bdf8" strokeWidth={0.06} strokeDasharray="0.12 0.1" />}
-            <circle cx={cx(q)} cy={cy(q)} r={s.kind === "h" ? 0.46 : 0.26} fill="#38bdf8" fillOpacity={hover ? 0.6 : 0.35} stroke="#0ea5e9" strokeWidth={0.05} strokeDasharray={s.kind === "h" ? "0" : "0.1 0.07"} />
+            <circle cx={cx(q)} cy={cy(q)} r={s.kind === "h" ? 0.46 : 0.32} fill="#38bdf8" fillOpacity={hover ? 0.6 : 0.35} stroke="#0ea5e9" strokeWidth={0.05} strokeDasharray={s.kind === "h" ? "0" : "0.1 0.07"} />
+            {hover && previewEl && <circle cx={cx(q)} cy={cy(q)} r={R_BALL[previewEl] ?? 0.35} fill={fill(previewEl)} fillOpacity={0.8} stroke="#222831" strokeWidth={0.03} pointerEvents="none" />}
           </g>); })}
         {order.map(([id, p]) => { const el = elementOf(graph, id); const r = rOf(el); const halo = haloOf(id); return (
           <g key={id} data-atom-id={id} data-el={el} data-testid={`v2d-atom-${id}`} role="button" aria-label={el === "C" ? "Carbon atom" : "Hydrogen atom"} style={{ cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); onAtom?.(id); }}>

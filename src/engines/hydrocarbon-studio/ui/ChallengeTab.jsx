@@ -47,8 +47,8 @@ export default function ChallengeTab({ ch, setCh, buildStudio, display, setDispl
     patch({ feedback: { ok: r.correct, text: r.feedback }, tries: ch.tries + 1, tried: ch.tried + 1, ...(r.correct ? { solved: { ...ch.solved, [key]: true } } : {}) });
   };
   const hintBtn = <button type="button" className="hc-btn" onClick={showHint} disabled={ch.hints >= hintsList.length || solved} data-testid="ch-hint"><Lightbulb size={14} aria-hidden="true" /> {ch.hints ? `Next hint (${ch.hints}/${hintsList.length})` : "Hint"}</button>;
-  const canReveal = ch.tries >= 3 && !solved;
-  const revealBtn = canReveal && <button type="button" className="hc-btn" onClick={() => patch({ shownAnswer: true })} data-testid="ch-reveal"><Eye size={14} aria-hidden="true" /> Show the answer (no credit)</button>;
+  const canReveal = (ch.tries >= 3 || ch.shownAnswer) && !solved;
+  const revealBtn = canReveal && <button type="button" className="hc-btn" onClick={() => patch({ shownAnswer: !ch.shownAnswer })} aria-pressed={!!ch.shownAnswer} data-testid="ch-reveal"><Eye size={14} aria-hidden="true" /> {ch.shownAnswer ? "Hide the answer" : "Show the answer (no credit)"}</button>;
   const hints = ch.hints > 0 && <ol className="hc-hints" data-testid="ch-hints">{hintsList.slice(0, ch.hints).map((h) => <li key={h.level}><b>Hint {h.level}.</b> {h.text}</li>)}</ol>;
   const fb = ch.feedback && <p className={"hc-feedback " + (ch.feedback.ok ? "is-ok" : "is-no")} role="status" data-testid="ch-feedback" data-ok={ch.feedback.ok ? "1" : "0"}>{ch.feedback.text}</p>;
   const answerCard = ch.shownAnswer && <p className="hc-answer" data-testid="ch-answer">The answer is <b>{item.name}</b>. Study how its parts follow from the structure, then try the next question.</p>;

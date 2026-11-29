@@ -39,11 +39,11 @@ export default function PairLab({ ctx, a, b, generate = false, toolbarLead = nul
   const centreA = useMemo(() => stereocentres(gA)[0] ?? gA.atoms.find((x) => x.el === "C")?.id, [gA]);
 
   const refresh = useCallback(() => {
-    if (st.view === "mirror" && mirrorB) { st.B.pose = reflectPose(st.A.pose); st.B.phi = mirrorPhi(st.A.phi); }
+    if (st.view === "mirror" && mirrorB) { if (st.generated && st.A.pose.pos[0] > -d) st.A.pose = { pos: [-d, st.A.pose.pos[1], st.A.pose.pos[2]], quat: st.A.pose.quat }; st.B.pose = reflectPose(st.A.pose); st.B.phi = mirrorPhi(st.A.phi); } // the original always stays on its own side of the mirror plane
     dA.coords = posedConformer(refA, rotA, st.A.phi); dB.coords = posedConformer(refB, rotB, st.B.phi); dA.pose = st.A.pose; dB.pose = st.B.pose;
     st.fb = st.view === "overlay" && st.generated ? alignmentFeedback(gA, worldCoords(dA.coords, dA.pose), gB, worldCoords(dB.coords, dB.pose)) : null;
     api.current?.invalidate?.(); bump();
-  }, [dA, dB, refA, refB, rotA, rotB, gA, gB, mirrorB, st]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [dA, dB, refA, refB, rotA, rotB, gA, gB, mirrorB, st, d]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { st.A.phi = {}; st.B.phi = {}; st.res = null; st.rot = { A: rotA[0]?.id ?? null, B: rotB[0]?.id ?? null }; stopSpin(); setCen(null); refresh(); }, [a.model, b.model, mirrorB]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { refresh(); }, [refresh]);
   useEffect(() => () => { st.anim?.(); }, [st]);
@@ -51,12 +51,26 @@ export default function PairLab({ ctx, a, b, generate = false, toolbarLead = nul
   const changed = () => { st.res = null; refresh(); };
   const recentre = () => { const o = st.A.pose.pos; const k = (m) => ({ pos: [m.pose.pos[0] - o[0], m.pose.pos[1] - o[1], m.pose.pos[2] - o[2]], quat: m.pose.quat }); st.B.pose = k(st.B); st.A.pose = k(st.A); }; // keep the overlapped pair in the middle of the stage
   const stopAnim = () => { st.anim?.(); st.anim = null; };
+  const cp = (m) => ({ pose: { pos: [...m.pose.pos], quat: [...m.pose.quat] }, phi: { ...m.phi } });
+  const snap = () => ({ A: cp(st.A), B: cp(st.B), sel: st.sel, view: st.view });
+  /** The canonical mirror layout: the original on the negative side of the mirror plane (x = 0) at distance d, the image its exact reflection.  Orientation and conformation of the original are kept. */
+  const canonMirror = () => { st.A.pose = { pos: [-d, 0, 0], quat: st.A.pose.quat }; st.B.pose = reflectPose(st.A.pose); st.B.phi = mirrorPhi(st.A.phi); };
   const setView = (v) => {
     if (v === st.view) return; stopAnim(); stopSpin();
     if (st.view === "mirror" && mirrorB) { st.B.pose = reflectPose(st.A.pose); st.B.phi = mirrorPhi(st.A.phi); } // the image as seen stays exactly where it was
-    if (v === "mirror") st.sel = "A"; st.view = v; st.res = null; refresh(); refit(); };
-  const generateImage = () => { if (!st.generated) st.A.pose = { pos: [st.A.pose.pos[0] - d, st.A.pose.pos[1], st.A.pose.pos[2]], quat: st.A.pose.quat }; st.generated = true; st.view = mirrorB ? "mirror" : st.view; refresh(); refit(); };
-  const reset = () => { stopAnim(); stopSpin(); st.A = { pose: newPose([generate ? 0 : -d, 0, 0]), phi: {} }; st.B = { pose: reflectPose(newPose([-d, 0, 0])), phi: {} }; if (!mirrorB) st.B.pose = newPose([d, 0, 0]); st.res = null; st.sel = "A"; st.generated = !generate; st.view = initialView ?? (mirrorB ? "mirror" : "free"); refresh(); refit(); };
+    st.back = snap(); // what a second click on Overlay / Free restores
+    if (v === "mirror") { st.sel = "A"; if (mirrorB) canonMirror(); } // entering Mirror View ALWAYS restores the separated layout, whatever happened in the other views
+    st.view = v; st.res = null; refresh(); refit(); };
+  /** Toggle rule: pressing the active Overlay (or Free) view again returns to the exact view and poses it was entered from. */
+  const toggleView = (v) => {
+    if (v !== st.view) { setView(v); return; }
+    if (!(v === "overlay" || (v === "free" && mirrorB))) return; const b = st.back; if (!b || b.view === v) return;
+    stopAnim(); stopSpin(); st.A = b.A; st.B = b.B; st.sel = b.sel; st.view = b.view; st.back = null; st.res = null; refresh(); refit(); };
+  const generateImage = () => { if (st.generated) return; st.gen = snap(); st.A.pose = { pos: [st.A.pose.pos[0] - d, st.A.pose.pos[1], st.A.pose.pos[2]], quat: st.A.pose.quat }; st.generated = true; st.view = mirrorB ? "mirror" : st.view; if (mirrorB) canonMirror(); refresh(); refit(); };
+  /** Toggle rule: a second press removes the image and returns to the exact state before it was generated. */
+  const removeImage = () => { if (!st.generated || !generate) return; stopAnim(); stopSpin(); const g = st.gen; if (g) { st.A = g.A; st.B = g.B; st.sel = g.sel; st.view = g.view; } else { st.A.pose = newPose([0, 0, 0], st.A.pose.quat); } st.generated = false; st.res = null; st.back = null; st.gen = null; refresh(); refit(); };
+  const toggleImage = () => (st.generated ? removeImage() : generateImage());
+  const reset = () => { stopAnim(); stopSpin(); st.A = { pose: newPose([generate ? 0 : -d, 0, 0]), phi: {} }; st.B = { pose: reflectPose(newPose([-d, 0, 0])), phi: {} }; if (!mirrorB) st.B.pose = newPose([d, 0, 0]); st.res = null; st.sel = "A"; st.generated = !generate; st.view = initialView ?? (mirrorB ? "mirror" : "free"); st.back = null; st.gen = null; refresh(); refit(); };
 
   // ---- whole-molecule drag (rotate / move) ----
   const drag = useMemo(() => ({ accepts: (p) => (p.model === "A" ? true : st.generated && st.view !== "mirror"),
@@ -108,14 +122,14 @@ export default function PairLab({ ctx, a, b, generate = false, toolbarLead = nul
   const curRotor = view === "mirror" ? rA : st.sel === "A" ? rA : rB; const curPhi = view === "mirror" || st.sel === "A" ? st.A.phi[curRotor?.id] ?? 0 : st.B.phi[curRotor?.id] ?? 0;
   const rotList = view === "mirror" || st.sel === "A" ? rotA : rotB;
 
-  useEffect(() => { hooks.current = { kind: testKind, view: () => st.view, setView, generate: generateImage, generated: () => st.generated, trySuper, alignCentres, reset, rotateBy, state: () => st, descs: () => ({ A: dA, B: dB }), feedback: () => st.fb, verdict: () => verdict, result: () => st.res, select: selectMol, selectBond: (m, id) => onBond(id, m), rotors: () => ({ A: rotA, B: rotB }),
+  useEffect(() => { hooks.current = { kind: testKind, view: () => st.view, setView, toggleView, generate: generateImage, removeImage, toggleImage, generated: () => st.generated, trySuper, alignCentres, reset, rotateBy, state: () => st, descs: () => ({ A: dA, B: dB }), feedback: () => st.fb, verdict: () => verdict, result: () => st.res, select: selectMol, selectBond: (m, id) => onBond(id, m), rotors: () => ({ A: rotA, B: rotB }),
     openBonds: setBondsOpen, setPhi, spinStart, spinPause, resetBond, setOpacity, opacity: () => opacity, setTool, setMoveMode, selectCentre: setCen, centreSel: () => cen, moveBy: (dx, dy) => { const m = st[st.sel]; m.pose = { pos: dragMove(m.pose.pos, dx, dy, { right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1], worldPerPixel: 0.01 }, moveMode), quat: m.pose.quat }; changed(); }, moveAxis, setPose: (m, pose) => { st[m].pose = pose; changed(); }, api: () => api.current, advance: stepClock, centre: () => centreA, ...(flipHook ?? {}) }; return () => { hooks.current = null; }; });
 
   const toolbar = (<>
     {toolbarLead}
-    {generate && !st.generated && <Btn icon={FlipHorizontal2} onClick={generateImage} testId="generate-mirror">Generate mirror image</Btn>}
+    {generate && <Btn icon={FlipHorizontal2} onClick={toggleImage} on={st.generated} testId="generate-mirror" title={st.generated ? "Press again to remove the mirror image and return to the single molecule" : undefined}>{st.generated ? "Hide mirror image" : "Generate mirror image"}</Btn>}
     {showB && (<>
-      <Seg label="View mode" value={view} onChange={setView} testId="view-mode" options={[...(mirrorB ? [{ id: "mirror", label: "Mirror View" }] : []), { id: "free", label: "Free Manipulation" }, { id: "overlay", label: "Overlay View" }]} />
+      <Seg label="View mode" value={view} onChange={toggleView} testId="view-mode" options={[...(mirrorB ? [{ id: "mirror", label: "Mirror View" }] : []), { id: "free", label: "Free Manipulation" }, { id: "overlay", label: "Overlay View" }]} />
       <Btn icon={Sparkles} onClick={trySuper} testId="try-super" title="Find the best proper rotation (never a reflection) and, if needed, rotations about single bonds">Try superimposition</Btn></>)}
     <Seg label="Dragging a molecule" value={tool} onChange={setTool} testId="drag-tool" options={[{ id: "rotate", label: "Rotate" }, { id: "move", label: "Move" }]} />
     {tool === "move" && <Seg label="Movement" value={moveMode} onChange={setMoveMode} testId="move-mode" options={MOVES} />}

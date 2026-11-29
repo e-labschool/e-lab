@@ -89,7 +89,7 @@ console.log("\n== Real 3D interaction (1366x768) ==");
   // drag from the toolkit onto a carbon's bonding position
   await clickAtom3D(p, (await carbons(p))[0]);
   const target = await hook(p, () => { const h = globalThis.__HC_HOOKS; const ws = h.workspace(); const sel = h.selection().atom; const H = ws.graph.bonds.filter((b) => b.a === sel || b.b === sel).map((b) => (b.a === sel ? b.b : b.a)).find((i) => ws.graph.atoms.find((a) => a.id === i).el === "H"); return h.api().screenOf(ws.coords[H]); });
-  const src = await p.locator(T("tool-c1")).boundingBox();
+  const src = await p.locator(T("tile-c1")).boundingBox();
   await p.mouse.move(src.x + 20, src.y + 20); await p.mouse.down(); await p.mouse.move(target.clientX - 5, target.clientY - 5, { steps: 12 }); await p.mouse.move(target.clientX, target.clientY, { steps: 3 }); await p.mouse.up(); await settle(p, 1500);
   c = await counts(p); check(c.C === 6, `dragging a carbon from the toolkit onto the model attaches it (C${c.C}); if this fails drag-and-drop is not verified, click-to-build still is`);
   // bond editing in 3D
@@ -99,7 +99,7 @@ console.log("\n== Real 3D interaction (1366x768) ==");
   if (bsel.bond) { await p.click(T("bond-2")); await settle(p, 1200); check((await nameOf(p)).includes("ene"), `a double bond makes an alkene (${await nameOf(p)})`); }
   await shot(p, "build-after-edits");
   // undo, geometry optimise keeps connectivity
-  const g0 = await hook(p, () => JSON.stringify(globalThis.__HC_HOOKS.workspace().graph)); await p.click(T("optimise")); await settle(p, 1200);
+  const g0 = await hook(p, () => JSON.stringify(globalThis.__HC_HOOKS.workspace().graph)); await p.click(T("more-toggle")); await p.click(T("optimise")); await settle(p, 1200); await p.click(T("more-toggle"));
   check(g0 === await hook(p, () => JSON.stringify(globalThis.__HC_HOOKS.workspace().graph)), "Optimize Geometry preserves connectivity");
   await ctx.close();
 }
@@ -168,7 +168,7 @@ console.log("\n== WebGL unavailable: usable 2D fallback ==");
   const { ctx, p } = await open({ noGL: true });
   check(await p.locator(T("webgl-fallback-note")).count() === 1, "fallback note shown when WebGL is unavailable");
   await p.click(T("tab-btn-build")); await p.click(T("first-carbon")); await p.waitForTimeout(400);
-  const cs = await carbons(p); await p.click(`${T("viewer-2d")} [data-atom-id="${cs[0]}"]`); await p.click(T("attach")); await p.waitForTimeout(300);
+  const cs = await carbons(p); await p.click(`${T("viewer-2d")} [data-atom-id="${cs[0]}"]`); await p.click(T("tile-c1")); await p.waitForTimeout(300);
   check((await nameOf(p)) === "Ethane", "the builder still works without WebGL (built ethane)");
   await shot(p, "fallback-2d"); await ctx.close();
 }
