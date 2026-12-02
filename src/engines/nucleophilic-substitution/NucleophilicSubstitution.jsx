@@ -24,7 +24,7 @@ import "./NucleophilicSubstitution.css";
 //                                   ALONE, a nucleophile tile brings the nucleophile (drag it to the carbon: the existing drag-and-react); SN1 / SN2 follows the substrate.
 //   LEARN (the students)            a left list with ONE example per button (SN2, steric series, SN1, Compare) in a fixed order; a button puts ONLY that example on the canvas.
 // The chemistry and the drag-and-react maths live in ./lib (pure, tested); this file only presents them.  No curriculum labels appear anywhere in the UI (checked by the tests).
-import { ModeSwitch, Tray, LearnList, BigCaption, BlankCanvas, MiniPicture } from "../shared-learn-explore/index.js";
+import { ModeSwitch, Tray, LearnList, NextBar, BlankCanvas, MiniPicture } from "../shared-learn-explore/index.js";
 import { buildSubstrate } from "./lib/system.js";
 import { equationText } from "./lib/text.js";
 
@@ -45,7 +45,7 @@ const idOfPlaced = (p) => (p.sub ? customId(p.mech, p.sub, p.nuc ?? DEF_NUC[p.me
 const subPicture = (sub, lg) => { const b = buildSubstrate(sub.smiles.replace("{X}", lg)); const ids = b.graph.atoms.map((a) => a.id); const at = ids.map((id) => ({ el: b.graph.atoms.find((a) => a.id === id).el, x: b.ref[id][2], y: b.ref[id][0], z: b.ref[id][1] }));
   return { atoms: at, bonds: b.graph.bonds.map((bd) => [ids.indexOf(bd.a), ids.indexOf(bd.b)]) }; };
 const nucPicture = (n) => { const ids = n.atoms.map((a) => a.id); return { atoms: n.atoms.map((a) => ({ el: a.el, x: n.free[a.id][2], y: n.free[a.id][1], z: n.free[a.id][0] })), bonds: n.bonds.map(([a, b]) => [ids.indexOf(a), ids.indexOf(b)]) }; };
-const DEFAULT_VIEW = { tryit: false, faces: false, stability: false, solvation: false, solventCls: "protic", orbitals: false, orbOpacity: 0.4, kinetics: false, takeaways: false, lonePairs: false, arrows: false, energy: false, plane: false, config: false, steric: false, space: false, showH: true, labels: true, roles: false, axis: false, measure: true, depthMode: false, moveMode: false, hideNu: false };
+const DEFAULT_VIEW = { tryit: false, faces: false, stability: false, solvation: false, solventCls: "protic", orbitals: false, orbOpacity: 0.4, kinetics: false, takeaways: false, lonePairs: false, arrows: false, energy: false, plane: false, config: false, steric: false, space: false, showH: true, labels: true, roles: false, axis: false, measure: true, bondE: true, hideNu: false };
 const MODES_OK = (v) => v === "learn" || v === "explore";
 
 function Shell({ config }) {
@@ -61,7 +61,7 @@ function Shell({ config }) {
   const [, bump] = useState(0); const ctls = useRef(new Map()); const apiRef = useRef(null); const pendingDrop = useRef(null);
   const getCtl = useCallback((id, tag = "") => { const key = tag ? `${id}#${tag}` : id; if (!ctls.current.has(key)) ctls.current.set(key, new Controller(getExample(id))); return ctls.current.get(key); }, []);
   const exId = learn ? (item?.kind === "ex" ? item.id : null) : idOfPlaced(placed); const ctl = exId ? getCtl(exId) : null; const hideNu = !learn && !!placed.sub && !placed.nuc;
-  const view = useRef(DEFAULT_VIEW); view.current = { ...view.current, ...viewState, depthMode: view.current.depthMode, moveMode: view.current.moveMode, hideNu };
+  const view = useRef(DEFAULT_VIEW); view.current = { ...view.current, ...viewState, hideNu };
   useEffect(() => { ctl?.set({}); }, [hideNu]); // eslint-disable-line react-hooks/exhaustive-deps -- repaint the 3D scene when the nucleophile appears / disappears
   const startPlay = useCallback((c, ex) => { c.reset(); if (!ex.noPathway) c.tweenTo(c.path.N, { seconds: 3.5 * c.path.N, reduced, done: () => bump((n) => n + 1) }); bump((n) => n + 1); }, [reduced]);
   const pickLearn = useCallback((i, { play = true } = {}) => { if (i == null || i < 0 || i >= LEARN_ITEMS.length) return; const it = LEARN_ITEMS[i]; setLearnIx(i); setPop(null); if (it.kind === "ex") { const c = getCtl(it.id); if (play) startPlay(c, getExample(it.id)); else c.reset(); } else { for (const c of ctls.current.values()) c.cancelTween(); } bump((n) => n + 1); }, [getCtl, startPlay, setLearnIx]);
@@ -101,7 +101,9 @@ function Shell({ config }) {
     ? <LearnList title="Examples" subtitle="one example per button" items={LEARN_ITEMS} sel={learnIx} onPick={(i) => pickLearn(i)} busy={!!ctl?.tween} />
     : <Tray title="Tray" sections={sections} open={trayOpen} onToggle={() => setTrayOpen(!trayOpen)} onDrop={onTile} onClear={clearAll} help="Drag a tile onto the canvas, or tap it." />;
   const ex = ctl ? getExample(exId) : null; const sysNow = ctl?.sys;
-  const lead = learn && item ? <BigCaption inline title={item.kind === "ex" ? equationText(sysNow) : item.label} caption={item.kind === "ex" ? `${ex.label}. ${ex.note ?? ""}` : item.caption} onReplay={item.kind === "ex" ? () => startPlay(ctl, ex) : null} replayDisabled={item.kind === "ex" && !!ex.noPathway} /> : null;
+  const nextbar = learn ? <NextBar index={learnIx} total={LEARN_ITEMS.length} busy={!!ctl?.tween} title={item ? (item.kind === "ex" ? equationText(sysNow) : item.label) : null} caption={item ? (item.kind === "ex" ? `${ex.label}. ${ex.note ?? ""}` : item.caption) : null}
+    onNext={() => pickLearn(Math.min(LEARN_ITEMS.length - 1, learnIx + 1))} onBack={() => pickLearn(Math.max(0, learnIx - 1))} onReplay={item?.kind === "ex" ? () => startPlay(ctl, ex) : null} replayDisabled={!item || item.kind !== "ex" || !!ex?.noPathway}
+    onFinish={() => { setLmode("explore"); setPop(null); }} endHint="That was every example. Now press Try Explore and build your own reaction from the tray." testId="ns-nextbar" /> : null;
   const blankMsg = learn ? "Choose an example on the left: only that one appears on the canvas" : (exploreMsg ?? "Blank canvas: drag a tile from the tray");
   return (
     <div ref={rootRef} className="ns-root elab-sim" data-testid="nucleophilic-substitution" data-layout={layout} data-theme={dark ? "dark" : "light"} data-viewport={isViewport ? "1" : "0"} data-presenting={present ? "1" : "0"} data-tab={tab} data-mode={lmode}>
@@ -141,6 +143,7 @@ function Shell({ config }) {
                   <Toggle checked={viewState.measure} onChange={(v) => setView({ measure: v })} testId="opt-measure">Distances and angle</Toggle>
                 </fieldset>
                 <fieldset><legend>Electrons</legend>
+                  <Toggle checked={viewState.bondE} onChange={(v) => setView({ bondE: v })} testId="opt-bond-electrons">Bond electrons: the two electrons of the bond that breaks</Toggle>
                   <Toggle checked={viewState.lonePairs} onChange={(v) => setView({ lonePairs: v })} testId="opt-lonepairs">Lone pairs</Toggle>
                   <Toggle checked={viewState.orbitals} onChange={(v) => setView({ orbitals: v })} testId="opt-orbitals">Orbitals (qualitative sketch)</Toggle>
                   <Toggle checked={viewState.arrows} onChange={(v) => setView({ arrows: v })} testId="opt-arrows">Curly arrows (electron movement)</Toggle>
@@ -168,11 +171,11 @@ function Shell({ config }) {
         </div>)}
       <main className={"ns-main has-left" + (learn || trayOpen ? "" : " tray-closed")} data-testid="ns-main">
         {left}
-        <div className="ns-center">
-          {lead}
+        <div className="ns-center le-center">
           {item?.kind === "compare" && <CompareTab key={item.id} getCtl={getCtl} reduced={reduced} view={view} present={present} ids={{ sn1: exSn1, sn2: exSn2 }} startKind={item.cmp} startBa={item.ba ?? null} setIds={(v) => { if (v.sn1 !== exSn1) setExSn1(v.sn1); if (v.sn2 !== exSn2) setExSn2(v.sn2); }} />}
-          {ctl && <Workspace key={exId} ctl={ctl} view={view} stageApi={apiRef} reduced={reduced} mode="interact" present={present} hideNu={hideNu} hintOverride={!learn ? exploreMsg : null} onViewChange={setView} onAtom={(id) => { ctl.set({ lastPick: id }); if (!learn) setSelMol(ctl.sys.nuAtoms.includes(id) ? "nu" : ctl.sys.baseAtoms.includes(id) ? null : "sub"); }} selMol={!learn ? selMol : null} onDeleteMol={deleteMol} drawer={drawer && !hideNu ? <MechanismDrawer ctl={ctl} onClose={() => setDrawer(false)} /> : null} />}
-          {!ctl && item?.kind !== "compare" && <BlankCanvas message={blankMsg} className="ns-stage ns-blankstage" />}
+          {ctl && <Workspace key={exId} ctl={ctl} view={view} stageApi={apiRef} reduced={reduced} mode="interact" present={present} hideNu={hideNu} hintOverride={!learn ? exploreMsg : null} hideInfo={learn} learn={learn} onViewChange={setView} onAtom={(id) => { ctl.set({ lastPick: id }); if (!learn) setSelMol(ctl.sys.nuAtoms.includes(id) ? "nu" : ctl.sys.baseAtoms.includes(id) ? null : "sub"); }} selMol={!learn ? selMol : null} onDeleteMol={deleteMol} drawer={drawer && !hideNu ? <MechanismDrawer ctl={ctl} onClose={() => setDrawer(false)} /> : null} />}
+          {!ctl && item?.kind !== "compare" && <BlankCanvas message={blankMsg} className="ns-stage ns-blankstage le-fill" />}
+          {nextbar}
         </div>
       </main>
     </div>);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Html } from "@react-three/drei";
 import * as THREE from "three";
+import { ORBIT_PROPS } from "../../shared-3d/pointerModel.js";
 import StudioLighting from "../../shared-3d/StudioLighting.jsx";
 import { elementStyle } from "../../shared-3d/elementStyle.js";
 import { orbitPosition } from "../../shared-3d/stageKeys.js";
@@ -93,7 +94,7 @@ export default function Scene3D({ graph, coords, model, showH, labels, numbering
     <Canvas key={canvasKey} frameloop={autoRotate ? "always" : "demand"} dpr={[1, 2]} gl={{ antialias: aa, alpha: true, powerPreference: "default", preserveDrawingBuffer: false }} camera={{ fov: 32, position: [2, 3, 12] }} style={{ position: "absolute", inset: 0 }}
       onPointerDown={(e) => { down.current = [e.clientX, e.clientY]; }} onPointerMissed={handleMissed}>
       <StudioLighting intensity={0.85} />
-      <OrbitControls ref={controls} makeDefault enablePan enableDamping dampingFactor={0.14} rotateSpeed={0.85} zoomSpeed={0.9} autoRotate={autoRotate} autoRotateSpeed={1.4} screenSpacePanning />
+      <OrbitControls ref={controls} {...ORBIT_PROPS} autoRotate={autoRotate} autoRotateSpeed={1.4} />
       <ViewerBridge apiRef={apiRef} camRef={camRef} coords={coords} fitKey={fitKey} controls={controls} pad={space ? 2.1 : 0.6} alignRef={alignRef} realign={realign} onView={onView} />
       <group quaternion={align}>
         {atoms.map((a) => { const p = coords[a.id]; const r = radius(a.el); const h = halo(a.id); return (

@@ -43,7 +43,7 @@ export function electronMarkers(scene) {
       else if (m.kind === "full") d0 = sitePos(scene, m.to.atom, "lone", e.product, co, 0); else d0 = sitePos(scene, m.to.atom, "unpaired", e.product, co);
       if (m.from.type === "radical") skipUnpaired.add(m.from.atom); if (m.to.type === "atom" && m.kind !== "full") skipUnpaired.add(m.to.atom);
       if (m.from.type === "bond") { skipUnpaired.add(m.from.a); skipUnpaired.add(m.from.b); } if (m.kind === "full") skipUnpaired.add(m.to.atom);
-      const t = Math.min(1, Math.max(0, (gp - 0.0) / 1)); const s = t * t * (3 - 2 * t); const p = add(s0, scale(sub(d0, s0), s)); if (m.kind === "full") { const o = pairOffset(m.from.a, m.from.b, co, scene); out.push({ id: `mv${ci}-${mi}a`, kind: "moving", pos: add(p, scale(o, 0.6)), atom: null, full: true, c: 0 }, { id: `mv${ci}-${mi}b`, kind: "moving", pos: sub(p, scale(o, 0.6)), atom: null, full: true, c: 1 }); } else out.push({ id: `mv${ci}-${mi}`, kind: "moving", pos: p, atom: null, full: false, c: m.from.type === "bond" ? ((m.end ?? m.to.atom) === (m.from.a < m.from.b ? m.from.a : m.from.b) ? 0 : 1) : 0 }); }); });
+      const t = Math.min(1, Math.max(0, (gp - 0.0) / 1)); const s = t * t * (3 - 2 * t); const p = add(s0, scale(sub(d0, s0), s)); if (m.kind === "full") { const o = pairOffset(m.from.a, m.from.b, co, scene); out.push({ id: `mv${ci}-${mi}a`, kind: "moving", pos: add(p, scale(o, 0.6)), atom: null, full: true, c: 0, ci, fromBond: m.from.type === "bond" }, { id: `mv${ci}-${mi}b`, kind: "moving", pos: sub(p, scale(o, 0.6)), atom: null, full: true, c: 1, ci, fromBond: m.from.type === "bond" }); } else out.push({ id: `mv${ci}-${mi}`, kind: "moving", pos: p, atom: null, full: false, ci, fromBond: m.from.type === "bond", c: m.from.type === "bond" ? ((m.end ?? m.to.atom) === (m.from.a < m.from.b ? m.from.a : m.from.b) ? 0 : 1) : 0 }); }); });
   const live = new Map(f.bonds.map((b) => [key(b.a, b.b), b]));
   for (const [k, b] of live) { if (skipBond.has(k) || b.p < 0.999 || b.forming) continue; const [a, c] = k.split("|"); const m = mid(a, c, co); const o = pairOffset(a, c, co, scene); out.push({ id: `bp-${k}-0`, kind: "bond", pos: add(m, o), c: 0 }, { id: `bp-${k}-1`, kind: "bond", pos: sub(m, o), c: 1 }); }
   // an electron keeps its colour after a fission: the two bonding electrons are orange and blue, so after homolysis each atom holds one colour and after heterolysis one atom holds both
@@ -65,4 +65,20 @@ export function arrowSpecs(scene) {
     let to; if (m.to.type === "bond") to = mid(m.to.a, m.to.b, co); else if (m.kind === "full") to = sitePos(scene, m.to.atom, "lone", e.product, co, 0); else to = sitePos(scene, m.to.atom, "unpaired", e.product, co);
     res.push({ id: `arrow${ci}-${mi}`, kind: m.kind, from, to, text: m.text, electrons: m.electrons, cx: ci }); }); });
   return res;
+}
+
+/**
+ * The bonds whose TWO bonding electrons are drawn by the shared <BondElectrons/> (shared-3d): the breaking bond of every engaged step (homolytic fission, heterolytic fission, the C-H /
+ * X-X bond of a propagation step), the forming bond of a recombination run backwards (the two electrons come together), and the bond that broke in the LAST completed step (dots stay beside
+ * the atoms).  Returns [{ id, A, B, mode, to: "a" | "b", t, rA, rB, atoms: [a, b], kind }] in world coordinates.
+ */
+export function bondElectronBonds(scene) {
+  const f = scene.frame; const co = f.coords; const out = []; const R = (id) => radius(scene.attrs(id)?.el ?? "C"); const engaged = new Set();
+  const mk = (id, a, b, mode, toId, t, kind, ci = null) => { const A = co[a]; const B = co[b]; if (!A || !B) return; out.push({ id, ci, A, B, mode: mode ?? "homolytic", to: toId === a ? "a" : "b", t, rA: R(a), rB: R(b), atoms: [a, b], kind }); };
+  scene.cxs.forEach((e, ci) => { const fi = f.cxs[ci]; if (!fi) return; const gp = Math.max(0, Math.min(1, fi.g ?? e.xi)); const st = e.cx.step;
+    for (const br of st.breaking ?? []) { mk(`brk${ci}-${br.a}-${br.b}`, br.a, br.b, br.mode, br.to, gp, e.cx.kind, ci); engaged.add(br.a); engaged.add(br.b); }
+    if (e.cx.kind === "recombine" && e.xi > 0.001 && e.xi < 0.999) for (const [a, b] of st.forming ?? []) mk(`frm${ci}-${a}-${b}`, a, b, "homolytic", null, 1 - gp, e.cx.kind, ci); });
+  const last = scene.events.at(-1);
+  if (last?.step?.breaking && !scene.cxs.length) for (const br of last.step.breaking) { if (!engaged.has(br.a) && co[br.a] && co[br.b]) mk(`done-${last.seq}-${br.a}-${br.b}`, br.a, br.b, br.mode, br.to, 1, last.kind); }
+  return out;
 }

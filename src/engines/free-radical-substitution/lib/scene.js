@@ -125,7 +125,7 @@ export class Scene {
     this.history.push(entry.pre); if (this.history.length > 60) this.history.shift();
     this.graph = prod; this.cxs.splice(this.cxs.indexOf(entry), 1);
     for (const ids of afterComps) { const pts = ids.map((id) => ev.coords[id]); const c = centroid(pts); const local = {}; for (const id of ids) local[id] = sub(ev.coords[id], c); const id = `body${++this.uid}`; this.bodies.set(id, { id, atoms: ids, pos: c, quat: QI, local, tag: null }); }
-    const cons = conservationR(before, prod); const ev2 = { seq: this.events.length + 1, kind: entry.cx.kind, mode: entry.cx.spec.mode ?? null, stage: STAGE_OF_KIND[entry.cx.kind], spec: entry.cx.spec, reactants, products, radicalsBefore: radicalCount(before), radicalsAfter: radicalCount(prod), radicalDelta: cons.radicals, conserved: cons.atoms && cons.charge && cons.electrons, atoms: entry.cx.atoms.length };
+    const cons = conservationR(before, prod); const ev2 = { seq: this.events.length + 1, kind: entry.cx.kind, mode: entry.cx.spec.mode ?? null, stage: STAGE_OF_KIND[entry.cx.kind], spec: entry.cx.spec, step: entry.cx.step, reactants, products, radicalsBefore: radicalCount(before), radicalsAfter: radicalCount(prod), radicalDelta: cons.radicals, conserved: cons.atoms && cons.charge && cons.electrons, atoms: entry.cx.atoms.length };
     this.events.push(ev2); this.hint = null; this._f = null; this._dg = null; this.notify(); return ev2;
   }
   /** Pointer released / key confirmed: every complex sitting at xi = 1 is committed. */

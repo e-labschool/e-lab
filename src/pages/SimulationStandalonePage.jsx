@@ -74,13 +74,13 @@ export default function SimulationStandalonePage() {
 
   return (
     <div className="flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-hidden bg-[var(--color-paper)]">
-      <header className="flex shrink-0 items-center border-b border-[var(--color-line)] px-4 py-1.5 sm:px-6">
+      <header className="flex shrink-0 items-center border-b border-[var(--color-line)] px-3 py-0.5 sm:px-4">
         <Link to="/" className="font-display text-sm font-semibold tracking-tight text-[var(--color-ink)]">
           e-Lab
         </Link>
         <span className="ml-2 text-xs text-[var(--color-ink-faint)]">Standalone simulation view</span>
       </header>
-      <main className="min-h-0 flex-1 overflow-hidden px-2 py-2 sm:px-3">
+      <main className="min-h-0 flex-1 overflow-hidden px-1.5 py-1 sm:px-2">
         {/* No `compact` prop here -- this is exactly the "not embedded in
             a Learn page" case, so the engine's own InteractiveFrame shows
             its full title/subtitle header plus Simulation Actions.

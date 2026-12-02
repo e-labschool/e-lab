@@ -5,7 +5,8 @@ import * as THREE from "three";
 import { elementStyle } from "../../shared-3d/elementStyle.js";
 import { FILL } from "../../isomerism-explorer/scene/MolModel.jsx";
 import { BALL_R } from "../data/chemdata.js";
-import { electronMarkers } from "../lib/electrons.js";
+import { electronMarkers, bondElectronBonds } from "../lib/electrons.js";
+import BondElectrons from "../../shared-3d/BondElectrons.jsx";
 import { radicalAxis } from "../lib/geom.js";
 import { neighbours } from "../../hydrocarbon-studio/lib/molecularGraph.js";
 
@@ -44,7 +45,9 @@ export default function SceneGroup({ scene, view, uvRef }) {
       if (b.p >= 0.995) { solid.visible = true; P.copy(A).add(B).multiplyScalar(0.5); solid.position.copy(P); solid.quaternion.copy(Q); solid.scale.set(r, L, r); }
       else { const len = L / DASHES; dashMats[i].opacity = 0.2 + 0.75 * b.p; for (let k = 0; k < DASHES; k += 1) { const m = grp.children[1 + k]; m.visible = true; P.copy(A).addScaledVector(D, (k + 0.5) * len); m.position.copy(P); m.quaternion.copy(Q); m.scale.set(r * (0.6 + 0.4 * b.p), len * 0.5, r * (0.6 + 0.4 * b.p)); } } }
     // ---- electrons
-    const markers = v.electrons ? electronMarkers(scene) : []; let ni = 0; let ri = 0;
+    const beBonds = v.bondE === false ? [] : bondElectronBonds(scene); const beAtoms = new Set(beBonds.flatMap((b) => b.atoms)); const beKeys = new Set(beBonds.map((b) => (b.atoms[0] < b.atoms[1] ? `${b.atoms[0]}|${b.atoms[1]}` : `${b.atoms[1]}|${b.atoms[0]}`))); const beRecomb = new Set(beBonds.filter((b) => b.kind === "recombine" && b.ci != null).map((b) => b.ci));
+    // the shared <BondElectrons/> draws the two electrons of a breaking / forming bond: the conceptual markers for the same electrons step aside (never two sets of dots)
+    const markers = (v.electrons ? electronMarkers(scene) : []).filter((mk) => !(beBonds.length && ((mk.kind === "moving" && (mk.fromBond || beRecomb.has(mk.ci))) || (mk.kind === "bond" && beKeys.has(mk.id.slice(3, mk.id.lastIndexOf("-")))) || ((mk.kind === "unpaired" || (mk.kind === "lone" && mk.c != null)) && beAtoms.has(mk.atom))))); let ni = 0; let ri = 0;
     for (let i = 0; i < MAXE; i += 1) { const m = eRefs.current[i]; if (!m) continue; const mk = markers[i]; if (!mk) { m.visible = false; continue; } m.visible = true; m.position.set(...mk.pos);
       if (mk.kind === "unpaired") { m.material = mk.c === 0 ? mats.bondE : mk.c === 1 ? mats.bondF : mats.unpaired; m.scale.setScalar(mk.c != null ? 0.125 : 0.12); const ring = ringRefs.current[ri]; ri += 1; if (ring) { ring.visible = true; ring.position.set(...mk.pos); ring.scale.setScalar(0.2); } }
       else if (mk.kind === "moving") { m.material = mk.c === 1 ? mats.bondF : mats.bondE; m.scale.setScalar(0.125); } else if (mk.kind === "bond") { m.material = mk.c === 1 ? mats.bondF : mats.bondE; m.scale.setScalar(0.105); } else if (mk.kind === "lone" && mk.c != null) { m.material = mk.c === 1 ? mats.bondF : mats.bondE; m.scale.setScalar(0.105); } else { m.material = mats.lone; m.scale.setScalar(0.07); } ni += 1; }
@@ -77,6 +80,7 @@ export default function SceneGroup({ scene, view, uvRef }) {
   useEffect(() => { invalidate(); }, [view, invalidate]);
   return (
     <group>
+      <BondElectrons getBonds={() => (view.current.bondE === false ? [] : bondElectronBonds(scene))} max={4} />
       {Array.from({ length: MAXA }, (_, i) => (
         <group key={`a${i}`} ref={(el) => { atomRefs.current[i] = el; }} visible={false}>
           <mesh geometry={SPHERE} material={mats.C} userData={{ atom: null }} />

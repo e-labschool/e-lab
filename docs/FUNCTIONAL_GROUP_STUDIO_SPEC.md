@@ -1,4 +1,7 @@
 # e-Lab.school — Functional Group Studio
+
+> **Revision (UX rework).** Sections of this spec that describe Identify & Name with atom selection, a Check button, the structural-features option or multi-step answers are superseded by `FUNCTIONAL_GROUP_STUDIO.md`: each question is one step (tap one big name button; Classify has the atom auto-highlighted; Name Molecule is typed with a Show hint).
+
 ## Explore, Build & Identify
 
 ## 1. Project objective

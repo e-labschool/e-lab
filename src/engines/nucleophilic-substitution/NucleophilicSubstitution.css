@@ -213,3 +213,31 @@
 .ns-root .ns-slider input { width: clamp(90px, 14vw, 320px); }
 .ns-center > .le-bigcap { padding-top: 0; } .ns-center .le-bigcap-eq { font-size: 26px; } .ns-center .le-bigcap-cap { font-size: 15px; margin-top: 2px; } .ns-center .le-replay { min-height: 48px; }
 .ns-main .le-exbtn { font-size: 16px; min-height: 52px; padding: 6px 10px; }
+
+/* ===== UX pass: the canvas FILLS the space, panels are fixed, Learn has the big NEXT bar (docs/SHARED_ORGANIC_UX.md) ======================================================== */
+.ns-root { --le-accent-dark: #1d4ed8; --le-toolbar-dark: #12243d; overflow: hidden; }
+.ns-header, .ns-toolbar { position: sticky; top: 0; } .ns-header { padding: 3px 12px; } .ns-toolbar { padding: 2px 12px; gap: 6px 12px; }
+.ns-root .ns-title { font-size: 16px; } .ns-subtitle { font-size: 11.5px; }
+.ns-main { padding: 4px 6px; min-height: 0; overflow: hidden; }
+.ns-root .ns-main.has-left { grid-template-columns: 250px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px; } .ns-root .ns-main.has-left.tray-closed { grid-template-columns: 56px minmax(0, 1fr); }
+.ns-root .ns-center.le-center { display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
+.ns-root .ns-center > .ns-ws, .ns-root .ns-center > .ns-compare, .ns-root .ns-center > .ns-blankstage { flex: 1 1 0; min-height: 0; }
+.ns-root .ns-ws { display: flex; flex-direction: column; gap: 4px; } .ns-root .ns-ws > .ns-stagewrap { flex: 1 1 0; min-height: 0; display: grid; } .ns-root .ns-stage, .ns-root .ns-stagewrap, .ns-root .ns-blankstage { min-height: 0; }
+.ns-root .ns-ws > .ns-info { flex: 0 0 auto; max-height: none; overflow: visible; }
+.ns-root .ns-details { flex: 1 0 100%; } .ns-root .ns-details > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; font-size: 14px; color: var(--ns-soft); }
+.ns-root .ns-detailbody { display: flex; flex-wrap: wrap; gap: 4px 16px; max-height: 24vh; overflow: auto; padding: 2px 0 6px; }
+.ns-root .ns-main > .le-learnlist, .ns-root .ns-main > .le-tray { min-height: 0; max-height: 100%; overflow: auto; overscroll-behavior: contain; position: sticky; top: 0; }
+.ns-root .le-exbtn { background: var(--ns-solid); color: var(--ns-ink); border-color: var(--ns-line); } .ns-root .le-exbtn.is-sel { background: var(--ns-accent2); color: #fff; border-color: #1d4ed8; } .ns-root .le-exbtn small { color: var(--ns-soft); }
+.ns-root[data-theme="dark"] .le-tile { background: #1f2d4f; color: #e8eef9; border-color: rgba(140, 170, 230, 0.35); } .ns-root[data-theme="dark"] .le-tile-name { color: #aebbd6; }
+.ns-root .le-nextbar { background: var(--ns-card); }
+@media (max-width: 900px) { .ns-root .ns-main.has-left { grid-template-columns: 190px minmax(0, 1fr); } .ns-root .ns-main.has-left.tray-closed { grid-template-columns: 56px minmax(0, 1fr); } }
+@media (max-width: 700px) { .ns-root .ns-main.has-left, .ns-root .ns-main.has-left.tray-closed { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: auto; } .ns-root .ns-main > .le-learnlist, .ns-root .ns-main > .le-tray { max-height: 30vh; } .ns-root .ns-ws > .ns-stagewrap { min-height: 320px; } }
+/* Learn: the fine controls and the reaction details are two small corner buttons over the canvas (no layout cost); open them to get the slider / stage buttons / equation and species */
+.ns-root .ns-fine { position: absolute; bottom: 8px; z-index: 6; max-width: calc(100% - 16px); }
+.ns-root .ns-fine-ctl { left: 8px; } .ns-root .ns-fine-info { right: 8px; max-width: min(460px, calc(100% - 16px)); }
+.ns-root .ns-fine > summary { list-style: none; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; padding: 0 14px; border: 1px solid var(--ns-line); border-radius: 12px; background: var(--ns-card); color: var(--ns-ink); font-weight: 700; font-size: 14px; }
+.ns-root .ns-fine > summary::-webkit-details-marker { display: none; }
+.ns-root .ns-fine[open] { padding: 6px; border: 1px solid var(--ns-line); border-radius: 14px; background: var(--ns-card); }
+.ns-root .ns-fine[open] > summary { border: 0; background: transparent; }
+.ns-root .ns-fine .ns-ctl { position: static; margin: 6px 0 0; width: auto; max-width: 100%; flex-wrap: wrap; border: 0; padding: 0; background: transparent; }
+.ns-root .ns-fine .ns-info { max-height: 38vh; overflow: auto; border: 0; padding: 4px 6px; background: transparent; }

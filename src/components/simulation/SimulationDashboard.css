@@ -1217,3 +1217,13 @@
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+
+/* ===== Shared shell (UX pass) ======================================================================================================================= */
+/* dark theme: every simulation's toolbar / sub-header row is a proper dark surface (the pale translucent white of the light theme turned into a washed-out grey band) */
+.elab-sim[data-theme="dark"] :is([data-testid="toolbar"], [class$="-toolbar"], [class*="-toolbar "]):not(.iso-toolbar) { background: var(--le-toolbar-dark, #12243d) !important; color: #e8eef9; border-bottom-color: rgba(140, 170, 230, 0.3) !important; }
+.elab-sim[data-theme="dark"] :is([data-testid="toolbar"], [class$="-toolbar"], [class*="-toolbar "]):not(.iso-toolbar) :is(label, legend, small) { color: inherit; }
+.sd-frame--viewport > .sd-frame-foot, .sd-frame:fullscreen > .sd-frame-foot { padding: 0 8px; line-height: 1.05; }
+
+/* Learn-page embeds: a sim is a fixed-size box whose header, toolbar and side panels stay put; wheel / touch scrolling inside a panel never chains to the page, and the sim's own area scrolls only when it must. */
+.sd-frame--embedded .elab-sim { overscroll-behavior: contain; }
+.sd-frame--embedded { scroll-margin-top: 8px; }

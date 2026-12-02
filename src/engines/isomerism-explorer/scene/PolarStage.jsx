@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html, Line, OrbitControls } from "@react-three/drei";
+import { ORBIT_PROPS } from "../../shared-3d/pointerModel.js";
 import * as THREE from "three";
 import GuardedFrame from "../../shared-3d/GuardedFrame.jsx";
 import StudioLighting from "../../shared-3d/StudioLighting.jsx";
@@ -110,7 +111,7 @@ export default function PolarStage({ S, dots, tint, apiRef, animating, onBeta, o
     <GuardedFrame className="iso-stage" testId={testId} ariaLabel="3D polarimeter: light source, polariser, sample tube, analyser and detector. Left and right arrow keys turn the analyser." extraKeys={onKey} fallback="The polarimeter needs WebGL to show in 3D." noGL={<NoWebGLNotice title="3D view unavailable on this device."><p>The polarimeter is a 3D simulation and cannot run without WebGL. Try another browser or enable hardware acceleration.</p></NoWebGLNotice>}
       render={({ canvasKey, aa }) => (
         <Canvas key={canvasKey} frameloop={animating ? "always" : "demand"} dpr={[1, 2]} gl={{ antialias: aa, alpha: true }} camera={{ fov: 32, position: [1.5, 6.5, 19], near: 0.1, far: 300 }} style={{ position: "absolute", inset: 0 }}>
-          <StudioLighting intensity={0.9} /><OrbitControls makeDefault enableDamping dampingFactor={0.14} target={[0, 0, 0]} /><Rig apiRef={apiRef} view={view} S={S} />
+          <StudioLighting intensity={0.9} /><OrbitControls {...ORBIT_PROPS} target={[0, 0, 0]} /><Rig apiRef={apiRef} view={view} S={S} />
           <LabelCtx.Provider value={view !== "beam"}><Lamp />
           {UNPOLARISED_PLANES.map((a, i) => { const pass = polarisedPassed(a) > 0.995; return <Wave key={a} S={S} x0={X.lamp + 0.7} x1={X.pol - 0.12} plane={() => a} amp={(s, x) => (pass ? 0.9 : 0.9 * (1 - smooth((x - (X.pol - 1.9)) / 1.75)))} color={WAVE_COL[i]} width={2} phase={a / 22.5} />; })}
           <Polaroid S={S} x={X.pol} angleOf={(s) => s.pol ?? POL_ANGLE} label="Polariser: passes ONE plane" name="polariser" axisColor="#475569" labelDx={-1.3} />

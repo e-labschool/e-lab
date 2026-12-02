@@ -4,6 +4,7 @@
 //   frame = { id, title, note, rows: Row[], arrows: Arrow[], arrowRow?: 0, width, height, atomIndex, bondIndex }
 //   Row   = Item[] (with .extent / .yMid added by finalise)    Item = { type: "species", role, d, bb } | { type: "plus", x0, x1, y } | { type: "ts", ... }
 //   d     = { root, atoms: [{ id, el, x, y, lp: [deg], dots?: [deg], charge, cDeg?, partial? }], bonds: [{ a, b, order, style: "plain"|"wedge"|"hash"|"partial" }] }
+//   be    = frame.be (optional) [{ a, b, mode: "homolytic" | "heterolytic", to?: atomId, kind: "break" | "form" }]  the bond whose TWO electrons are drawn as amber + blue dots (shared-3d/bondElectrons.js)
 //   Arrow = { id, kind?: "full" | "half", from: End, to: End, bend: +1 | -1, text? }
 //   End   = { type: "bond", a, b } | { type: "lp", atom, deg } | { type: "atom", atom, side } | { type: "dot", atom, deg }
 // "half" = single-headed fishhook (ONE electron); "full" (default) = full-headed curly arrow (an electron PAIR).

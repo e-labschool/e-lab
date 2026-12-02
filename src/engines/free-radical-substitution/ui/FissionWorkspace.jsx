@@ -1,11 +1,11 @@
 import MolTools from "./MolTools.jsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Play, RotateCcw, Scissors, SlidersHorizontal, ZoomIn } from "lucide-react";
+import { Scissors, SlidersHorizontal, ZoomIn } from "lucide-react";
 import FrsStage from "../scene/FrsStage.jsx";
 import ArrowLayer from "./ArrowLayer.jsx";
 import MechDrawer from "./MechDrawer.jsx";
 import Tray from "./Tray.jsx";
-import LearnPanel from "./LearnPanel.jsx";
+import { LearnList, NextBar } from "../../shared-learn-explore/index.js";
 import { useScene } from "./hooks.js";
 import { Btn } from "./parts.jsx";
 import { blank } from "../lib/presets.js";
@@ -16,7 +16,7 @@ import { FISSION_TEXT, MISCONCEPTION_CARDS, MODEL_NOTE, MODEL_SHORT } from "../d
 // Rejoin) or drag an atom.  Homolytic: the two electrons separate, one to each atom.  Heterolytic: both go to one atom and charges appear.  LEARN: one button per kind of fission.
 const EXPLORE_HINT = { homolytic: ["Drag a molecule from the tray onto the canvas. Its bond is a shared pair: two electrons, one orange and one blue.", "Each atom keeps one of the two electrons: two neutral radicals.", "Homolytic fission: one electron went to each atom."], heterolytic: ["Drag HCl, HBr or (CH₃)₃CBr from the tray onto the canvas. The bond is a shared pair: two electrons.", "Both electrons are moving to the same atom.", "Heterolytic fission: both electrons are on one atom, so it is a negative ion and the other atom a positive ion."] };
 
-export default function FissionWorkspace({ scene, view, apiRef, reduced, fmode, molecule, present, mode, mech, onMech, fine, onFine, trayOpen, onTray }) {
+export default function FissionWorkspace({ scene, view, apiRef, reduced, fmode, molecule, present, mode, onExplore, mech, onMech, fine, onFine, trayOpen, onTray }) {
   useScene(scene); const learn = mode === "learn"; const [msg, setMsg] = useState(null); const cancel = useRef(() => {});
   view.current.mode = "move"; view.current.depth = false; view.current.reduced = reduced; view.current.uv = false; view.current.locked = learn;
   const reactions = useMemo(() => fissionReactions({ homolytic: molecule.homolytic, heterolytic: molecule.second }), [molecule.homolytic, molecule.second]);
@@ -42,14 +42,13 @@ export default function FissionWorkspace({ scene, view, apiRef, reduced, fmode, 
   const drawerOpts = { homolytic: scene.lastFissionKeys?.homolytic ?? molecule.homolytic, heterolytic: scene.lastFissionKeys?.heterolytic ?? molecule.second };
   return (
     <div className={"fr-ws fr-fission has-left" + (learn ? " is-learn" : "") + (trayOpen || learn ? "" : " tray-closed") + (mech ? " has-drawer" : "")} data-testid="fr-fission" data-fmode={fmode} data-mode={mode} data-step={learn ? sel : ""} data-broken={broken ? "1" : "0"} data-blank={!have ? "1" : "0"}>
-      {learn ? <LearnPanel title="Bond fission" reactions={reactions} sel={sel} running={running} onPick={play} />
+      {learn ? <LearnList title="Bond fission" subtitle="the two ways a bond can break" items={reactions.map((r) => ({ id: r.id, label: r.label }))} sel={sel} onPick={play} busy={running} testId="fr-learnpanel" />
         : <Tray scene={scene} api={apiRef} stage="fission" opts={{}} open={trayOpen} onToggle={() => { autoTray.current = false; onTray(); }} onClear={clear} fission mode={fmode} title="Molecules" />}
       <div className="fr-stagewrap">
         <div className="fr-stagebar"><div className="fr-chip" data-testid="fr-stage-label"><b>{text ? text.title : "Bond fission"}</b> <span>{text ? text.example : "Homolytic: Cl₂ → 2Cl•   ·   Heterolytic: HCl → H⁺ + Cl⁻"}</span></div></div>
         <FrsStage scene={scene} view={view} apiRef={apiRef} testId="fr-stage" reduced={reduced} fit={{ radius: 1.5, halfW: 4.6 }}>
           <div className="fr-elegend" data-testid="fr-elegend" aria-label="The two bonding electrons are drawn in two colours"><span className="fr-edot e0" /><span className="fr-edot e1" /> the two bonding electrons</div>
           <ArrowLayer scene={scene} apiRef={apiRef} show={!!view.current.arrows} />
-          {learn && rx && (<div className="fr-bigeq" data-testid="learn-eq"><div className="fr-bigeq-eq" data-testid="learn-equation">{rx.label}</div><p className="fr-bigeq-cap" data-testid="learn-caption">{rx.caption}</p></div>)}
           {!learn && !have && <p className="fr-blankmsg" data-testid="fr-blankmsg">Blank canvas: drag a molecule from the tray</p>}
           <button type="button" className="fr-viewreset" onClick={() => apiRef.current?.resetView()} aria-label="Reset the camera view" data-testid="cam-reset"><ZoomIn size={16} aria-hidden="true" /> Reset view</button>
           {!learn && !present && fine && (
@@ -59,27 +58,23 @@ export default function FissionWorkspace({ scene, view, apiRef, reduced, fmode, 
             </div>)}
         {!learn && !present && <MolTools scene={scene} apiRef={apiRef} />}
         </FrsStage>
-        {learn ? (
-          <div className="fr-learnbar" role="group" aria-label="Play the chosen bond fission" data-testid="fr-learnbar">
-            <Btn icon={Play} onClick={() => play(sel >= 0 ? sel : 0)} disabled={running} label="Play the chosen reaction" testId="learn-play" className="fr-big fr-next">Play</Btn>
-            <Btn icon={RotateCcw} onClick={() => play(sel)} disabled={running || sel < 0} label="Replay the chosen reaction from the start" testId="learn-replay" className="fr-big">Replay</Btn>
-            <span className="fr-learncount" data-testid="learn-count" aria-live="polite">{running ? "Playing …" : sel >= 0 ? "Done" : "Choose a bond"}</span>
-          </div>) : !present && (
+        {learn ? <NextBar index={sel} total={reactions.length} busy={running} title={rx?.label} caption={msg ?? rx?.caption} onNext={() => play(Math.min(reactions.length - 1, sel + 1))} onBack={() => play(Math.max(0, sel - 1))} onReplay={() => play(sel)} onFinish={onExplore}
+          endHint="Both kinds of fission seen. Now press Try Explore and break a bond yourself." testId="fr-nextbar" /> : !present && (
           <div className="fr-learnbar fr-breakbar" role="group" aria-label="Break the bond">
             <Btn icon={Scissors} on={broken} onClick={() => playAll(broken ? 0 : 1)} disabled={!have} label={broken ? "Rejoin the bond" : "Break the bond"} testId="fr-break" className="fr-big fr-next">{broken ? "Rejoin the bond" : "Break the bond"}</Btn>
             <Btn icon={SlidersHorizontal} on={fine} onClick={onFine} label="Fine control: break the bond a little at a time" testId="fine-toggle" className="fr-mini">Fine control</Btn>
           </div>)}
-      </div>
-      {mech && <MechDrawer scene={scene} kind="fission" opts={drawerOpts} fmode={learn ? (rx?.id ?? fmode) : lastMode} onClose={onMech} follow />}
-      <div className="fr-info" data-testid="fr-info">
+      {!learn && <div className="fr-info" data-testid="fr-info">
         <p className="fr-hintline" role="status" aria-live="polite" data-testid="fr-hint">{hint}</p>
-        {!present && (<>
+        {!present && (<details className="fr-more fr-details" data-testid="fr-details"><summary>Details: species, notes, misconceptions</summary><div className="fr-detailbody">
           {text && <p className="fr-explain" data-testid="fr-explain">{text.text}</p>}
           <span data-testid="fr-species"><i>On the canvas</i> {prods || "empty"}</span>
           <details className="fr-more"><summary>More about bond fission and this model</summary><p className="fr-fine">{FISSION_TEXT.note}</p><p className="fr-fine">{MODEL_NOTE}</p></details>
           <span className="fr-fine" data-testid="fr-model-note">{MODEL_SHORT}</span>
           <details className="fr-misc"><summary>Common misconceptions</summary><ul>{MISCONCEPTION_CARDS.map((m) => <li key={m[0]}><b>{m[0]}.</b> {m[1]}</li>)}</ul></details>
-        </>)}
+        </div></details>)}
+      </div>}
       </div>
+      {mech && <MechDrawer scene={scene} kind="fission" opts={drawerOpts} fmode={learn ? (rx?.id ?? fmode) : lastMode} onClose={onMech} follow />}
     </div>);
 }

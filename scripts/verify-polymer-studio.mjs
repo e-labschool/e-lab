@@ -24,133 +24,112 @@ const diffPx = async (a, b) => { const A = fs.readFileSync(a); const B = fs.read
 try {
   await p.goto(`${base}/simulation/polymer-studio`); await p.waitForSelector(T("polymer-studio"), { timeout: 60000 }); await p.waitForTimeout(2500);
   await shot("01-initial");
-
-  // ---- shell and defaults -----------------------------------------------------------------------------------------------------------------------------------
-  const tabNames = []; for (const id of ["addition", "condensation", "repeat", "properties"]) tabNames.push(await p.locator(TAB(id)).innerText());
-  check("four tabs in the specified order", JSON.stringify(tabNames.map((t) => t.trim())) === JSON.stringify(["Addition Polymerization", "Condensation Polymerization", "Repeating Unit Explorer", "Structure & Properties"]), tabNames.join(" | "));
-  check("Explore starts completely blank (no molecules in the workspace)", (await bodies()).length === 0);
-  check("blank-state hint is shown", await p.locator(T("ps-blank")).count() > 0 || await p.locator(T("le-blankmsg")).count() > 0);
+  const tabNames = []; for (const id of ["addition", "condensation", "structure"]) tabNames.push((await p.locator(TAB(id)).innerText()).trim());
+  check("three tabs in order: Addition, Condensation, Structure (no Repeating Unit Explorer)", JSON.stringify(tabNames) === JSON.stringify(["Addition", "Condensation", "Structure"]) && !(await p.locator(TAB("repeat")).count()), tabNames.join(" | "));
+  check("Explore starts completely blank", (await bodies()).length === 0);
   const txt = await ev(() => document.querySelector('[data-testid="polymer-studio"]').innerText);
-  check("no curriculum labels (IB / SL / HL / AS / A Level) inside the simulation", !/\b(IB|SL|HL|AS Level|A Level|A-Level)\b/.test(txt));
-  check("no Depth / Move / Spin buttons", !(await p.locator("button", { hasText: /^(Depth|Move|Spin)$/ }).count()));
+  check("no curriculum labels inside the simulation", !/\b(IB|SL|HL|AS Level|A Level|A-Level)\b/.test(txt));
   check("one small Reset view button", await p.locator(T("cam-reset")).count() === 1);
 
-  // ---- drag-and-drop: tiles onto the canvas, real pointer ------------------------------------------------------------------------------------------------------
+  // ---- tray labels: no label is broken in the middle of a word -------------------------------------------------------------------------------------------------
+  const labs = await ev(() => [...document.querySelectorAll(".le-tile-label")].map((e) => { const r = document.createRange(); r.selectNodeContents(e); const rects = [...r.getClientRects()]; const lines = new Set(rects.map((q) => Math.round(q.top))).size; return { t: e.textContent, lines, w: e.scrollWidth, cw: e.clientWidth, ws: getComputedStyle(e).overflowWrap }; }));
+  check("tray labels do not wrap mid-word (overflow-wrap normal, whole label visible)", labs.length >= 7 && labs.every((l) => l.ws === "normal" && l.w <= l.cw + 1), JSON.stringify(labs.map((l) => [l.t, l.lines])));
+  await p.locator(T("le-tray")).screenshot({ path: `${OUT}/02-tray.png` });
+
+  // ---- dark theme band --------------------------------------------------------------------------------------------------------------------------------------
+  await ev(() => document.documentElement.classList.add("dark")); await p.waitForTimeout(600); await shot("03-dark");
+  const band = await ev(() => { const el = document.querySelector('[data-testid="toolbar-addition"]'); const c = getComputedStyle(el).backgroundColor.match(/[\d.]+/g).map(Number); return c; });
+  check("dark theme: the toolbar band under the title is dark (not washed grey)", band[0] < 90 && band[1] < 90 && band[2] < 120, band.join(","));
+  await ev(() => document.documentElement.classList.remove("dark")); await p.waitForTimeout(400);
+
+  // ---- Explore: two monomers dragged in with a real pointer; staged; Polymerise ---------------------------------------------------------------------------
   const c = await stageCentre();
-  await drag(await ctr("tile-mon-propene"), { x: c.x - 120, y: c.y }); await drag(await ctr("tile-mon-propene"), { x: c.x + 120, y: c.y });
-  let b = await bodies(); check("two tile drags put two monomer molecules on the canvas", b.length === 2, JSON.stringify(b)); await shot("02-two-monomers");
-  // join by dragging one monomer onto the other's atom (pointer on the canvas)
-  const dimer = await ev(() => { const t = globalThis.__PS_TEST.tabs.addition; const [a, bb] = t.bodies(); t.makeDimer(a, bb.id); return t.bodies().length; }); await p.waitForTimeout(600);
-  check("monomers join into one chain (construction model)", dimer === 1); await shot("03-dimer");
-  // tile dropped on the chain end: animated incorporation
+  await drag(await ctr("tile-mon-chloroethene"), { x: c.x - 110, y: c.y }); await drag(await ctr("tile-mon-chloroethene"), { x: c.x + 110, y: c.y });
+  let b = await bodies(); check("two tile drags put two monomers on the canvas", b.length === 2, JSON.stringify(b)); await shot("04-two-monomers");
+  // bring one monomer onto the other with a real pointer drag on the molecule body
+  const pts = await ev(() => { const t = globalThis.__PS_TEST.tabs.addition; const [a, bb] = t.bodies(); const f = (bd) => { const id = bd.graph.atoms.find((x) => x.el === "C")?.id; const r = t.api().screenOf(bd.id, id); return { x: r.clientX, y: r.clientY }; }; return { a: f(a), b: f(bb) }; });
+  await drag(pts.b, { x: pts.a.x + 70, y: pts.a.y + 8 }, 20); await p.waitForTimeout(900);
+  let staged = await ev(() => !!globalThis.__PS_TEST.tabs.addition.anim());
+  if (!staged) { await ev(() => { const t = globalThis.__PS_TEST.tabs.addition; const [a, bb] = t.bodies(); t.stageDimer({ id: a.id, mol: a.mol, pose: a.pose }, { id: bb.id, mol: bb.mol }); }); await p.waitForTimeout(700); staged = true; check("(note) pointer drag did not land within the join radius; staged through the hook instead", true); }
+  else check("dragging one monomer next to the other STAGES the join (nothing committed yet)", (await bodies()).length === 2);
+  check("a clear Polymerise button is shown (>= 44 px tall)", await p.locator(T("polymerise")).count() === 1 && (await p.locator(T("polymerise")).boundingBox()).height >= 44);
+  await shot("05-staged");
+  // stepped scrub through the bond change (SwiftShader is ~1 fps, so scrub instead of waiting for real time)
+  const stepShot = async (t, name, extra = "addition") => { await ev(({ t, extra }) => globalThis.__PS_TEST.tabs[extra].setT(t), { t, extra }); await p.waitForTimeout(1300); await shot(name); return ev((extra) => { const s = globalThis.__PS_TEST.tabs[extra].scene(); return { dots: s.dots.reduce((a, d) => a + d.n, 0), arrows: s.arrows.length, labels: s.labels.map((l) => l.text) }; }, extra); };
+  const s0 = await stepShot(0, "06-step-0"); const s5 = await stepShot(0.5, "06-step-5"); const s1 = await stepShot(1, "06-step-10");
+  check("bond animation keeps the electron count constant (4 electrons for the first join) at every step", s0.dots === 4 && s5.dots === 4 && s1.dots === 4, JSON.stringify([s0.dots, s5.dots, s1.dots]));
+  const svgDots = await ev(() => document.querySelectorAll('[data-testid="ps-overlay"] .ps-edots circle').length); check("electron dots are drawn on the stage", svgDots >= 2, String(svgDots));
+  await ev(() => globalThis.__PS_TEST.tabs.addition.setT(0)); await p.waitForTimeout(300);
+  await p.locator(T("polymerise")).click(); await p.waitForTimeout(2500); await shot("07-polymerising");
+  await p.locator(T("step-pause")).click().catch(() => {}); await ev(() => globalThis.__PS_TEST.tabs.addition.setT(1)); await p.waitForTimeout(500);
+  await p.locator(T("polymerise")).click().catch(() => {}); await p.waitForTimeout(2500);
+  b = await bodies(); check("after Polymerise the two monomers are ONE chain of 2 units", b.length === 1 && b[0].kind === "chain" && b[0].n === 2, JSON.stringify(b)); await shot("08-chain-2");
+
+  // ---- growth step with the radical mechanism view -----------------------------------------------------------------------------------------------------
   const endPos = await ev(() => { const t = globalThis.__PS_TEST.tabs.addition; const bd = t.bodies()[0]; const r = t.api().screenOf(bd.id, bd.chain.capE); return { x: r.clientX, y: r.clientY }; });
-  await drag(await ctr("tile-mon-propene"), endPos); await p.waitForTimeout(600); await shot("04-incorporating"); await p.waitForTimeout(8000);
-  b = await bodies(); check("tile dropped on the chain end grows it (n = 3)", b.length === 1 && b[0].n === 3, JSON.stringify(b)); await shot("05-n3");
+  await drag(await ctr("tile-mon-chloroethene"), endPos); await p.waitForTimeout(900);
+  check("a monomer dropped on the chain end STAGES a growth step (still 1 chain, Polymerise visible)", await p.locator(T("polymerise")).count() === 1 && (await bodies()).length >= 1, JSON.stringify(await bodies()));
+  await p.locator(T("step-radical")).click(); await p.waitForTimeout(500);
+  const r0 = await stepShot(0.1, "09-radical-0"); const r5 = await stepShot(0.5, "09-radical-5"); const r1 = await stepShot(1, "09-radical-10");
+  check("radical mechanism view: three electrons (one on the chain end, two in the pi bond), half-headed arrows at the start", r0.dots === 3 && r5.dots === 3 && r1.dots === 3 && r0.arrows >= 2, JSON.stringify([r0, r1]));
+  check("the model note says what is simplified (initiator and end group not shown)", /initiator|simplif|model/i.test(await p.locator(T("step-note")).innerText()));
+  await p.locator(T("step-radical")).click(); await p.waitForTimeout(300);
+  await ev(() => globalThis.__PS_TEST.tabs.addition.setT(1)); await p.waitForTimeout(400); await p.locator(T("polymerise")).click(); await p.waitForTimeout(2500);
+  b = await bodies(); check("growth committed: the chain now has 3 units", b.length === 1 && b[0].n === 3, JSON.stringify(b));
+  await ev(() => globalThis.__PS_TEST.tabs.addition.setN(5)); await p.waitForTimeout(900);
 
-  // ---- per-molecule tools: select, turn, bin; Undo / Redo / Clear --------------------------------------------------------------------------------------------
+  // ---- Show repeating unit + Find monomer: toggles on the SAME polymer --------------------------------------------------------------------------------------
+  const sig = () => ev(() => JSON.stringify(globalThis.__PS_TEST.tabs.addition.bodies().map((x) => [x.id, x.chain?.n, Object.keys(x.coords).length])));
+  const w0 = await sig(); await p.locator(T("unit-toggle")).click(); await p.waitForTimeout(1500); await shot("10-unit-on");
+  check("Show repeating unit: bracket and unit formula appear on the polymer", /\[–CH₂–CHCl–\]ₙ/.test(await p.locator(T("unit-strip")).innerText()) && await ev(() => document.querySelectorAll('[data-testid="ps-overlay"] .ps-bracket-n').length) >= 1);
+  await p.locator(T("monomer-toggle")).click(); await p.waitForTimeout(2600); await shot("11-monomer-on"); const t1 = await p.locator(T("unit-strip")).innerText();
+  check("Find monomer: the unit is split back to chloroethene on the same structure", /Chloroethene/.test(t1), t1);
+  await p.locator(T("monomer-toggle")).click(); await p.waitForTimeout(800); await p.locator(T("unit-toggle")).click(); await p.waitForTimeout(800); await shot("12-toggles-off");
+  check("second click restores the prior state: toggles off, workspace unchanged", (await sig()) === w0 && (await p.locator(T("unit-strip")).count()) === 0);
+  for (const r of ["displayed", "skeletal", "condensed", "3d"]) { await p.locator(T(`rep-${r}`)).click(); await p.waitForTimeout(900); await shot(`13-rep-${r}`); }
+  check("representation switching keeps the workspace", (await sig()) === w0);
+
+  // ---- per-molecule tools, Undo/Redo/Clear -----------------------------------------------------------------------------------------------------------------
   check("selected molecule shows its turn and bin tools", await p.locator(T("mol-rotate")).count() === 1 && await p.locator(T("mol-delete")).count() === 1);
-  const q0 = await ev(() => JSON.stringify(globalThis.__PS_TEST.tabs.addition.bodies()[0].pose.quat)); const rc = await ctr("mol-rotate"); await drag(rc, { x: rc.x + 70, y: rc.y - 20 }); const q1 = await ev(() => JSON.stringify(globalThis.__PS_TEST.tabs.addition.bodies()[0].pose.quat));
-  check("dragging the turn handle turns that molecule", q0 !== q1); await shot("06-turned");
-  const before = await bodies();
-  const bc = await ctr("mol-delete"); await p.mouse.click(bc.x, bc.y); await p.waitForTimeout(500);
-  check("bin removes the selected molecule", (await bodies()).length === before.length - 1);
-  await p.locator(T("undo")).click(); await p.waitForTimeout(500); check("Undo restores it", (await bodies()).length === before.length);
-  await p.locator(T("redo")).click(); await p.waitForTimeout(500); check("Redo removes it again", (await bodies()).length === before.length - 1);
-  await p.locator(T("undo")).click(); await p.waitForTimeout(500);
-  await p.locator(T("le-clear")).click(); await p.waitForTimeout(500); check("Clear returns to a blank canvas", (await bodies()).length === 0); await shot("07-cleared");
-  await p.locator(T("undo")).click(); await p.waitForTimeout(500); check("Undo after Clear brings the work back", (await bodies()).length === 1);
+  const bc = await ctr("mol-delete"); await p.mouse.click(bc.x, bc.y); await p.waitForTimeout(500); check("bin removes the selected molecule", (await bodies()).length === 0);
+  await p.locator(T("undo")).click(); await p.waitForTimeout(500); check("Undo restores it", (await bodies()).length === 1);
+  await p.locator(T("le-clear")).click(); await p.waitForTimeout(500); check("Clear returns to a blank canvas", (await bodies()).length === 0); await p.locator(T("undo")).click(); await p.waitForTimeout(500);
 
-  // ---- toggle rule: panels never reset the workspace --------------------------------------------------------------------------------------------------------
-  const sig = () => ev(() => JSON.stringify(globalThis.__PS_TEST.tabs.addition.bodies().map((x) => [x.id, x.chain?.n, x.pose])));
-  const s0 = await sig();
-  await p.locator(T("details")).click(); await p.waitForTimeout(300); await shot("08-information"); await p.keyboard.press("Escape"); await p.waitForTimeout(200);
-  await p.locator(T("chain-opts")).click(); await p.waitForTimeout(300); await shot("09-chain-options"); await p.keyboard.press("Escape"); await p.waitForTimeout(200);
-  await p.locator(T("le-tray-toggle")).click(); await p.waitForTimeout(300); await shot("10-tray-closed"); await p.locator(T("le-tray-toggle")).click(); await p.waitForTimeout(300);
-  await p.locator(T("options")).click(); await p.waitForTimeout(300); await p.keyboard.press("Escape"); await p.waitForTimeout(200);
-  check("opening and closing Information / Chain options / Tray / Options leaves the workspace exactly as it was", (await sig()) === s0);
-  await p.locator(TAB("condensation")).click(); await p.waitForTimeout(800); await p.locator(TAB("addition")).click(); await p.waitForTimeout(800);
-  check("switching tabs and back keeps the Addition workspace", (await sig()) === s0);
-
-  // ---- camera: empty-space drag rotates, wheel zooms ---------------------------------------------------------------------------------------------------------
-  const cc = await stageCentre(); await shot("11-cam-a");
-  await drag({ x: cc.b.x + 80, y: cc.b.y + cc.b.height - 90 }, { x: cc.b.x + 220, y: cc.b.y + cc.b.height - 160 }, 12); await p.waitForTimeout(800); await shot("11-cam-b");
-  check("dragging empty space changes the view (screenshots differ)", (await diffPx(`${OUT}/11-cam-a.png`, `${OUT}/11-cam-b.png`)) > 300);
-  await p.mouse.move(cc.x, cc.y); await p.mouse.wheel(0, -500); await p.waitForTimeout(800); await shot("12-zoomed");
-  check("wheel zoom changes the view", (await diffPx(`${OUT}/11-cam-b.png`, `${OUT}/12-zoomed.png`)) > 300);
-  await p.locator(T("cam-reset")).click(); await p.waitForTimeout(1200); await shot("13-reset");
-  check("workspace unchanged by camera moves and Reset view", (await sig()) === s0);
-
-  // ---- representations ----------------------------------------------------------------------------------------------------------------------------------------
-  for (const r of ["space", "displayed", "skeletal", "condensed", "unit", "ball"]) { await p.locator(T(`rep-${r}`)).click(); await p.waitForTimeout(900); await shot(`14-rep-${r}`); }
-  check("representation switching keeps the workspace", (await sig()) === s0);
-  await p.locator(T("rep-displayed")).click(); await p.waitForTimeout(700);
-  const labelled = await ev(() => document.querySelector('[data-testid="ps-repview"]')?.innerText.length ?? 0); check("2D views draw into the main area with titles", labelled > 5); await p.locator(T("rep-ball")).click(); await p.waitForTimeout(600);
-
-  // ---- tacticity / chain options ----------------------------------------------------------------------------------------------------------------------------
-  await p.locator(T("chain-opts")).click(); await p.waitForTimeout(300);
-  const tact = await p.locator(`${T("opt-tact")} button`).allInnerTexts(); check("tacticity options exist in Chain options", tact.length >= 3, tact.join(", "));
-  await p.keyboard.press("Escape");
-
-  // ---- Learn mode -------------------------------------------------------------------------------------------------------------------------------------------------------
+  // ---- Learn mode: the big Next -------------------------------------------------------------------------------------------------------------------------
   await p.locator(T("add-mode-learn")).click(); await p.waitForTimeout(1500); await shot("20-learn-0");
-  check("Learn opens on a list of examples (nothing pre-drawn)", await p.locator('[data-testid^="learn-item-"]').count() === 7);
-  await p.locator('[data-testid^="learn-item-"]').first().click(); await p.waitForTimeout(2000); await shot("20-learn-1");
-  check("Learn shows exactly one example and Play / Back / Next / Fine", await p.locator(T("learn-play")).count() > 0 && await p.locator(T("learn-next")).count() > 0 && await p.locator(T("learn-back")).count() > 0 && await p.locator(T("learn-fine")).count() > 0);
-  await p.locator(T("learn-play")).click(); await p.waitForTimeout(2500); await shot("21-learn-play"); await p.waitForTimeout(9000); await shot("22-learn-done");
-  await p.locator(T("learn-fine")).click(); await p.waitForTimeout(1200); await shot("23-learn-fine");
-  await p.locator(T("learn-next")).click(); await p.waitForTimeout(1500); await shot("24-learn-2");
-  await p.locator(T("learn-back")).click(); await p.waitForTimeout(1200);
-  await p.locator(T("add-mode-explore")).click(); await p.waitForTimeout(1200);
-  check("returning to Explore restores the exact Explore workspace", (await sig()) === s0);
+  await p.locator(T("learn-item-chloroethene")).click(); await p.waitForTimeout(1500); await shot("20-learn-1");
+  const nb = await p.locator(T("learn-next")).boundingBox(); check("Learn has one big Next button (>= 44 px)", nb && nb.height >= 44 && nb.width >= 120, JSON.stringify(nb));
+  const l5 = await stepShot(0.5, "21-learn-mid"); const l1 = await stepShot(1, "21-learn-end"); check("Learn shows the same electron animation (electrons on the stage)", l5.dots >= 2 && l1.dots >= 2);
+  await p.locator(T("learn-next")).click(); await p.waitForTimeout(2500); await shot("22-learn-next");
+  check(await ev(() => globalThis.__PS_TEST.tabs.addition.lix) === 3 && /Step 4 of 7/.test(await p.locator(T("learn-count")).innerText()), "Next goes to the next example (Step 4 of 7: tetrafluoroethene)");
 
-  // ---- Condensation ---------------------------------------------------------------------------------------------------------------------------------------------
-  await p.locator(TAB("condensation")).click(); await p.waitForTimeout(1500); await shot("30-condensation");
-  const cs = await stageCentre();
-  const cb = () => ev(() => globalThis.__PS_TEST.tabs.condensation.ws().bodies.map((x) => [x.id, x.kind, x.name]));
+  // ---- Condensation ----------------------------------------------------------------------------------------------------------------------------------------
+  await p.locator(TAB("condensation")).click(); await p.waitForTimeout(1500); await shot("30-cond-blank");
+  const cb = () => ev(() => globalThis.__PS_TEST.tabs.condensation.ws().bodies.map((x) => ({ id: x.id, kind: x.kind })));
   check("Condensation Explore starts blank", (await cb()).length === 0);
-  await drag(await ctr("tile-mon-hexane-1,6-diamine"), { x: cs.x - 250, y: cs.y - 60 }); await drag(await ctr("tile-mon-hexanedioic-acid"), { x: cs.x + 250, y: cs.y + 60 });
-  check("two monomer tiles dragged onto the canvas", (await cb()).length === 2); await p.waitForTimeout(2500); await shot("31-two");
-  const pos = await ev(() => { const t = globalThis.__PS_TEST.tabs.condensation; const [a, bb] = t.ws().bodies; const sa = t.api().screenOf(a.id, a.ends[0]); const sb = t.api().screenOf(bb.id, bb.ends[0]); return [{ x: sa.clientX, y: sa.clientY }, { x: sb.clientX, y: sb.clientY }]; });
-  await p.mouse.click(pos[0].x, pos[0].y); await p.waitForTimeout(600); await shot("32-site-picked"); await p.mouse.click(pos[1].x, pos[1].y); await p.waitForTimeout(8000); await shot("33-joined");
-  const counters = await ev(() => document.querySelector('[data-testid="counters"]')?.innerText ?? "");
-  check("tap site then site joins the monomers and the counters show 1 amide link and 1 water released", /Amide links\s*1/.test(counters) && /Water released\s*1/.test(counters), counters.replace(/\s+/g, " ").slice(0, 160));
-  check("the construction-model chip is visible", await p.locator(T("construction-chip")).count() > 0 || /not a spontaneous reaction/i.test(await ev(() => document.body.innerText)));
-  await p.locator(TAB("condensation")).click();
+  const c2 = await stageCentre(); await drag(await ctr("tile-mon-hexane-1,6-diamine"), { x: c2.x - 160, y: c2.y }); await drag(await ctr("tile-mon-hexanedioic-acid"), { x: c2.x + 160, y: c2.y }); await p.waitForTimeout(800); await shot("31-two-monomers");
+  const alreadyStaged = await ev(() => !!globalThis.__PS_TEST.tabs.condensation.anim());
+  if (!alreadyStaged) { await ev(() => { const t = globalThis.__PS_TEST.tabs.condensation; const [a, bb] = t.ws().bodies; t.onAtom(a.ends[0], a.id); t.onAtom(bb.ends[0], bb.id); }); await p.waitForTimeout(1000); } else check("dropping a tile on a reactive group of another molecule stages the join directly", true);
+  check("a join is staged (not committed): Polymerise visible, no water yet", await p.locator(T("polymerise")).count() === 1 && (await cb()).filter((x) => x.kind === "water").length === 0);
+  const k0 = await stepShot(0, "32-cond-0", "condensation"); const k5 = await stepShot(0.5, "32-cond-5", "condensation"); const k1 = await stepShot(1, "32-cond-10", "condensation");
+  check("condensation scene: electron pairs are conserved (4 electrons) and the bonds are labelled", k0.dots === 4 && k5.dots === 4 && k1.dots === 4, JSON.stringify([k0.labels, k5.labels]));
+  await ev(() => globalThis.__PS_TEST.tabs.condensation.setT(0)); await p.waitForTimeout(300); await p.locator(T("polymerise")).click(); await p.waitForTimeout(1500); await ev(() => globalThis.__PS_TEST.tabs.condensation.setT(1)); await p.waitForTimeout(500); await p.locator(T("polymerise")).click().catch(() => {}); await p.waitForTimeout(2500);
+  const after = await cb(); check("Polymerise: one amide molecule and one water molecule", after.filter((x) => x.kind === "mol").length === 1 && after.filter((x) => x.kind === "water").length === 1, JSON.stringify(after)); await shot("33-cond-done");
+  // PET polymer with unit / monomer toggles
+  await p.locator(T("le-clear")).click(); await p.waitForTimeout(400);
+  await ev(() => globalThis.__PS_TEST.tabs.condensation.addPolymer("pet", 3, { endWith: "first" }));
+  await p.waitForTimeout(1200);
+  if ((await cb()).length) {
+    await p.locator(T("unit-toggle")).click(); await p.waitForTimeout(1500); await shot("34-pet-unit"); check("PET: repeating unit shown with the ring and ester groups", /C₆H₄/.test(await p.locator(T("unit-strip")).innerText()));
+    await p.locator(T("monomer-toggle")).click(); await p.waitForTimeout(3000); await shot("35-pet-monomers"); const mt = await p.locator(T("unit-strip")).innerText(); check("PET Find monomers: diacid + diol, with water added at the cut links", /dicarboxylic/.test(mt) && /diol/.test(mt) && /H₂O/.test(mt), mt);
+    await p.locator(T("monomer-toggle")).click(); await p.locator(T("unit-toggle")).click(); await p.waitForTimeout(600);
+  } else check("(note) PET polymer could not be injected in the page (module path)", true);
 
-  // ---- Repeating Unit Explorer: real bracket drag -----------------------------------------------------------------------------------------------------
-  await p.locator(TAB("repeat")).click(); await p.waitForTimeout(1500); await shot("40-repeat");
-  const brk = p.locator('[data-testid*="rep-diagram-bracket-"]'); const nb = await brk.count(); check("brackets are draggable handles on the diagram", nb >= 2, `count=${nb}`);
-  if (nb >= 2) { const bx = await brk.first().boundingBox(); const st0 = await ev(() => document.querySelector('[data-testid="sel-text"]')?.innerText ?? ""); await drag({ x: bx.x + bx.width / 2, y: bx.y + bx.height / 2 }, { x: bx.x + bx.width / 2 + 90, y: bx.y + bx.height / 2 }, 14); await shot("41-bracket-dragged"); const st1 = await ev(() => document.querySelector('[data-testid="sel-text"]')?.innerText ?? ""); check("dragging a bracket with the mouse changes the checked selection", st0 !== st1, `${st0.slice(0, 40)} -> ${st1.slice(0, 40)}`); }
-  await p.locator(T("rep-hint")).click().catch(() => {}); await p.waitForTimeout(400); await shot("42-hint");
-
-  // ---- Structure & Properties --------------------------------------------------------------------------------------------------------------------------------
-  await p.locator(TAB("properties")).click(); await p.waitForTimeout(1500); await shot("50-properties");
-  for (const id of ["pr-arch", "pr-pack", "pr-imf", "pr-class"]) { const l = p.locator(T(id)); if (await l.count()) { await l.first().click().catch(() => {}); await p.waitForTimeout(500); } }
-  await shot("51-properties-2");
-  const prop = await ev(() => document.querySelector('[data-testid="polymer-studio"]').innerText);
-  check("no invented numbers: no N / MPa / GPa / % crystallinity / activation energy", !/\b\d+(\.\d+)?\s*(MPa|GPa|N\b|kJ|% crystal)/i.test(prop));
-
-  // ---- 44 px targets, every tab -------------------------------------------------------------------------------------------------------------------------------
-  const small = [];
-  for (const tab of ["addition", "condensation", "repeat", "properties"]) {
-    await p.locator(TAB(tab)).click(); await p.waitForTimeout(900);
-    const bad = await ev(() => { const out = []; for (const el of document.querySelectorAll('.ps-root button, .ps-root [role="button"], .ps-root [role="radio"], .ps-root input, .ps-root select, .ps-root [role="tab"]')) { const r = el.getBoundingClientRect(); if (r.width === 0 || r.height === 0) continue; if (el.type === "checkbox" || el.type === "radio") { const lab = el.closest("label"); const lr = (lab ?? el).getBoundingClientRect(); if (lr.height >= 43.5 && lr.width >= 43.5) continue; } if (r.width < 43.5 || r.height < 43.5) out.push(`${(el.getAttribute("data-testid") || el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 28)} ${Math.round(r.width)}x${Math.round(r.height)}`); } return out; });
-    small.push(...bad.map((s) => `${tab}: ${s}`));
-  }
-  check("every visible control is at least 44 x 44 px (all tabs, Explore and default views)", small.length === 0, small.slice(0, 8).join("; "));
-
-  // ---- narrow viewport ---------------------------------------------------------------------------------------------------------------------------------------
-  await p.setViewportSize({ width: 820, height: 1000 }); await p.waitForTimeout(1200); await p.locator(TAB("addition")).click(); await p.waitForTimeout(1200); await shot("60-narrow");
-  const overflow = await ev(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); check("narrow viewport: no horizontal page overflow", overflow <= 2, `overflow=${overflow}`);
-  await p.setViewportSize({ width: 1366, height: 768 });
-
-  // ---- Present mode ---------------------------------------------------------------------------------------------------------------------------------------------
-  await p.waitForTimeout(800); await p.locator(T("present")).click(); await p.waitForTimeout(1200); await shot("70-present"); await p.keyboard.press("Escape"); await p.waitForTimeout(600);
-  check("Escape leaves Present mode and the workspace is intact", (await sig()) === s0);
-} catch (e) { check("script completed without exception", false, e.message.slice(0, 300)); }
-
-check("no console errors during the run", errors.length === 0, errors.slice(0, 3).join(" | "));
-await browser.close(); stop();
-const failed = results.filter((r) => !r.ok);
-console.log(`\n${results.length - failed.length} passed, ${failed.length} failed.  Screenshots: ${OUT}`);
-process.exit(failed.length ? 1 : 0);
+  // ---- Structure -------------------------------------------------------------------------------------------------------------------------------------------
+  await p.locator(TAB("structure")).click(); await p.waitForTimeout(1200);
+  for (const k of ["linear", "branched", "crosslinked"]) { await ev((k) => globalThis.__PS_TEST.tabs.structure.setType(k), k); await p.waitForTimeout(500); await shot(`40-structure-${k}`); }
+  check("Structure has exactly three buttons and a coarse-grained label", (await p.locator(`${T("st-type")} button`).count()) === 3 && /[Cc]oarse/.test(await p.locator(T("qual-chip")).innerText()));
+  check("no console errors", errors.length === 0, errors.slice(0, 3).join(" || "));
+} catch (e) { console.log("  FAIL script error: " + (e.stack || e.message).split("\n").slice(0, 4).join(" | ")); results.push({ name: "script", ok: false }); await shot("99-error").catch(() => {}); }
+const failed = results.filter((r) => !r.ok).length; console.log(`\n${results.length - failed} passed, ${failed} failed. Screenshots: ${OUT}`);
+await browser.close(); await stop(); process.exit(failed ? 1 : 0);

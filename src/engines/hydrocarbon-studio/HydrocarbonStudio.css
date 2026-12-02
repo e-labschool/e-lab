@@ -326,3 +326,26 @@ span.hc-dot { cursor: default; }
 .hc-root[data-layout="medium"] .hc-workbench .le-tray, .hc-root[data-layout="narrow"] .hc-workbench .le-tray { max-height: 360px; }
 .hc-root .hc-workbench .le-tray-actions { flex-wrap: wrap; } .hc-root .le-tray .hc-group { gap: 6px; }
 .hc-root .s3d-keyhint, .hc-root .hc-keyhintfix { display: none !important; } /* hints live in the bottom status line only */
+
+/* ===== Global UX pass: Next bar under the canvas, canvas fills the height, fixed panels, dark toolbar ===== */
+.hc-root .hc-body { min-height: 0; overflow: hidden; padding: 4px 6px 4px; }
+.hc-root .hc-header { padding: 3px 12px; gap: 4px 12px; position: sticky; top: 0; }
+.hc-root .hc-tab { height: 100%; min-height: 0; }
+.hc-root .hc-stagecol { min-height: 0; height: 100%; gap: 4px; }
+.hc-root .hc-stagecol > .hc-stage { flex: 1 1 0; min-height: 0; }
+.hc-root .hc-stagecol > .le-nextbar { flex: 0 0 auto; }
+.hc-root .hc-tab-learn > .le-learnlist, .hc-root .hc-tab-learn > .hc-analysis, .hc-root .hc-tab-lm > .le-learnlist { position: sticky; top: 0; align-self: stretch; max-height: 100%; overflow: auto; }
+.hc-root .hc-editfloat { position: absolute; top: 8px; left: 8px; z-index: 4; min-height: 44px; }
+.hc-root .hc-chwrap { display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 0; height: 100%; }
+.hc-root .hc-chwrap > :first-child { flex: 1 1 0; min-height: 0; overflow: auto; }
+.hc-root .hc-chwrap > .le-nextbar { flex: 0 0 auto; }
+.hc-root[data-layout="medium"] .hc-stage, .hc-root[data-layout="narrow"] .hc-stage { min-height: 0; }
+.hc-root[data-layout="medium"] .hc-stagecol, .hc-root[data-layout="narrow"] .hc-stagecol { min-height: 360px; }
+/* medium / narrow: the page scrolls, so the header must stick inside a FLEX column (a sticky grid item can only stick inside its own row) */
+.hc-root[data-layout="medium"], .hc-root[data-layout="narrow"] { display: flex; flex-direction: column; }
+.hc-root[data-layout="medium"] > .hc-body, .hc-root[data-layout="narrow"] > .hc-body { flex: 1 0 auto; }
+.hc-root[data-layout="medium"] > .hc-header, .hc-root[data-layout="narrow"] > .hc-header { z-index: 20; }
+/* standalone / fullscreen on a small window: the sim box IS the viewport box; its own content scrolls under the sticky header (nothing is clipped by the frame) */
+.hc-root[data-viewport="1"][data-layout="medium"], .hc-root[data-viewport="1"][data-layout="narrow"] { height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+/* embedded in a Learn page at a medium / narrow width: a viewport-fitting box (like the other sims) whose own content scrolls under the sticky header, never a 4000 px tall sim */
+.hc-root[data-viewport="0"][data-layout="medium"], .hc-root[data-viewport="0"][data-layout="narrow"] { height: var(--hc-h); min-height: 0; overflow-y: auto; overflow-x: hidden; }

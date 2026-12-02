@@ -1,11 +1,13 @@
 # Polymer Studio — status report (spec section 59)
 
 ## Implemented
-* All four tabs as listed in `POLYMER_STUDIO.md`; stages 1-5 of the spec's stage order at the scope below.
-* Explore starts blank on both construction tabs; collapsible tray; drag-and-drop first with tap alternatives; per-molecule select / move / turn / bin; Undo / Redo / Clear.
-* Learn: one example per button in a fixed order with Play / Replay / Back / Next / Fine (and "Add another unit" / "Next monomer").
+* Three tabs (Addition, Condensation, Structure) as described in `POLYMER_STUDIO.md`. The Repeating Unit Explorer tab was removed on purpose (owner feedback: too much for the classroom); its job is now two toggles on the polymer itself.
+* Bond-level animation for addition (simplified pair model, optional radical mechanism with fishhook arrows) and condensation (two electron pairs, water / HCl leaves), triggered by a Polymerise button in Explore and by the big Next button in Learn; pause, replay, scrub, cancel.
+* Show repeating unit (bracket, highlight, formula) and Find monomer(s) (split back on the same structure, monomers named by provenance, water added at cut condensation links) as true on / off toggles.
+* Structure: linear / branched / cross-linked, labelled coarse-grained, qualitative caption each.
+* Explore starts blank on both construction tabs; collapsible tray (labels are never broken mid-word); per-molecule select / move / turn / bin; Undo / Redo / Clear; dark-theme toolbar fixed.
 * Camera: dragging empty space rotates, wheel / pinch zooms, one small Reset view. No Depth / Move / Spin buttons, no permanent Key Tools sidebar, no curriculum labels.
-* Registration: live, not featured, IB DP only, thumbnail, count 35 (all count assertions updated), `test:polymer` in `npm test`.
+* Registration unchanged: live, not featured, IB DP only, thumbnail, count 35, `test:polymer` in `npm test`.
 
 ## Existing components reused
 `MolStage` / `MolModel` (shared 3D molecule stage), shared-learn-explore panels (Tray, MoleculeTools, ResetView, ModeSwitch, BigCaption, LearnList), SimulationActions, pure `src/lib/functional-groups` helpers.
@@ -27,10 +29,9 @@ Bracket answers classified as smallest / conventional / multiple / incomplete wi
 The chemistry content is standard introductory and undergraduate polymer chemistry (addition polymerisation of alkenes; condensation polymerisation of diol / diacid, diamine / diacid, diamine / diacyl chloride and hydroxy-acid monomers; tacticity; thermoplastic / thermoset / elastomer classification; hydrogen bonding in nylon-6,6). **No external source was consulted during this build and none was checked online in this session. All of this is cited from memory of standard textbook treatment (for example IUPAC polymer nomenclature recommendations and general polymer chemistry texts), not from verified citations.** Because of that, no numerical material property is given anywhere in the simulation; a reviewer should check the qualitative statements in `data/text.js` and the property pictures against a trusted source before classroom use.
 
 ## Tests actually performed
-* `node scripts/test-polymer-engine.mjs`: 56 checks passed (graph, formula and mass, atom conservation, repeating-unit analysis, tacticity, geometry with no non-bonded overlaps, transition frames, hydrolysis reversal, counters, workspace, honest-text check).
-* `node scripts/test-polymer-ui.mjs`: 42 checks passed in jsdom (registration, independence, tabs, blank start, drag / tap flows via the UI hooks, Learn, Explore, brackets, properties, no console errors).
-* `node scripts/verify-polymer-studio.mjs`: 38 checks passed in headless Chromium with real mouse down / move / up on the built app: tile drags, drop on chain end, turn handle, bin, Undo / Redo / Clear, toggle rule, camera drag and wheel, six representations, Learn Play / Fine / Next / Back, tap-tap condensation join with water, bracket drag, 44 px measurement of every visible control on all four tabs, narrow viewport (820 px) without horizontal overflow, Present mode, no console errors. Screenshots were inspected by hand.
-* Full `npm test`: the run was cut off by the tool time limit inside `test:electrophilic` (no failure seen up to that point; every earlier script including all live-count assertions passed); `test:electrophilic`, `test:functional-groups` and `test:polymer` were then run separately and passed. A single uninterrupted `npm test` was NOT completed. `npm run build` succeeds. `oxlint` reports 0 errors (warnings only, including React-compiler style warnings in the Polymer Studio tabs).
+* `node scripts/test-polymer-engine.mjs`: 63 checks passed (electron ledger and atom conservation for every addition and condensation step, dimer step, repeating-unit and monomer finding for polyethene, PVC, PET and nylon-6,6, graph / formula / mass, tacticity, geometry, hydrolysis reversal in the engine, workspace, honest-text check).
+* `node scripts/test-polymer-ui.mjs`: 32 checks passed in jsdom (registration, independence, three tabs, no Repeating Unit Explorer, staging and Polymerise / Cancel, scrub, radical switch, both toggles on addition and PET condensation, Learn Next, Structure, no console errors).
+* `node scripts/verify-polymer-studio.mjs`: 36 checks passed in headless Chromium with real mouse input (tile drags, drag onto a monomer stages a join, Polymerise, growth with the radical view, toggles, representations, bin / Undo / Clear, Learn Next, condensation staging, PET toggles, Structure, dark toolbar, tray labels) and screenshots that were inspected by eye.
 
 ## Known limitations (verification)
 * Only software WebGL (SwiftShader, about 1 frame per second) in headless Chromium and jsdom. **Not verified:** a real GPU, real touch hardware or a smartboard, Safari / iPad, or a screen reader. The 44 px check measures element boxes only.
@@ -39,20 +40,14 @@ The chemistry content is standard introductory and undergraduate polymer chemist
 * At 1100 px wide the header tabs can wrap onto a second row.
 
 ## Known limitations (scope)
-* First dimerisation of two addition monomers is instantaneous; later additions are animated.
-* Hydrolysis is a non-animated net transformation.
-* Repeating Unit Explorer is 2D only.
-* Copolymers are not modelled.
-* Atomistic coils exist only up to 20 units; the bead chain is generic and not chemistry-specific.
-
-## Deferred / not built (absent from the UI)
-* Free-radical chain mechanism with fishhook arrows (stage 6).
-* Stretch-and-release and heating simulations: a coarse-grained network test did not separate none / light / high cross-linking reliably, so a simulation would have been misleading. Only static qualitative pictures are provided.
-* Tacticity as a separate teaching module beyond the Chain options and measured label, and a hydrolysis mechanism (stage 6 items).
-
-## Significant deviations and reasons
-* Stage 6 (radical mechanism, extended tacticity, hydrolysis mechanism) not attempted: the spec allows it only if the core is solid, and unfinished work had to be absent rather than stubbed.
-* The structure and properties tab has no dynamic physical simulation, for the reason above.
+* The electron pictures are teaching models: the addition default is a simplified pair picture; the radical view shows one propagation step and not the initiator (the model chain end group is hidden at the growing end); the condensation picture is a net transformation (two bond pairs), not a mechanism with intermediates.
+* While a step is staged or playing the camera frames the reacting groups; the surrounding chain is partly out of view by design (press Reset view or cancel for the whole chain).
+* Learn now has one step per example (no growing chain in Learn); growth over several units is in Explore.
+* Canvas share in Learn at 1366 x 768 is below the owner's 65 % target (see the numbers in the final report of this revision).
+* The unit toggles need at least two units (addition) or two repeats (condensation) and are disabled with an explanation for the coarse bead chain (more than 14 units).
+* Hydrolysis and the water tile are not part of the UI any more; the hydrolysis engine function remains and is tested.
+* Copolymers are not modelled. Atomistic coils exist only up to 20 units.
+* Stretch-and-release / heating simulations and a hydrolysis mechanism are not built.
 
 ## Open decisions for the owner
 * Whether to source and add any quantitative material data (it would need a cited, verified table).

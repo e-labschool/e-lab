@@ -11,7 +11,7 @@ import { stepClock } from "./lib/clock.js";
 import { findCategory } from "./ui/nav.js";
 import { LEARN_ITEMS, PENDING, itemIndex } from "./ui/learnItems.js";
 import Explore from "./ui/Explore.jsx";
-import { ModeSwitch, LearnList } from "../shared-learn-explore/index.js";
+import { ModeSwitch, LearnList, NextBar } from "../shared-learn-explore/index.js";
 import { Btn, Popover } from "./ui/parts.jsx";
 import { HELP, helpFor } from "./data/help.js";
 const HELP_HAS = (k) => k in HELP;
@@ -62,7 +62,12 @@ function Shell({ config }) {
       {learn ? (
         <div className={"iso-main has-list" + (present ? " is-present" : "")}>
           {!present && <LearnList title="Isomerism" subtitle="pick one investigation" items={LEARN_ITEMS} sel={sel} onPick={goItem} note={PENDING.length ? `Not yet available in this version: ${PENDING.join(", ")}.` : undefined} testId="le-learnlist" ariaLabel="Isomerism investigations: choose one" />}
-          <Suspense fallback={<p className="iso-loading">Loading…</p>}><Inv key={inv} ctx={ctx} /></Suspense>
+          <div className="iso-learncol">
+            <Suspense fallback={<p className="iso-loading">Loading…</p>}><Inv key={inv} ctx={ctx} /></Suspense>
+            {!present && <NextBar testId="iso-nextbar" index={sel} total={LEARN_ITEMS.length} title={LEARN_ITEMS[sel]?.label} caption={h.help?.[0]}
+              endHint="That was the last investigation. Try Explore: drag molecules onto a blank canvas and compare them yourself."
+              onNext={() => goItem(Math.min(LEARN_ITEMS.length - 1, sel + 1))} onBack={() => sel > 0 && goItem(sel - 1)} onFinish={() => changeMode("explore")} />}
+          </div>
         </div>) : (
         <div className="iso-main iso-main-explore"><Explore store={store.current} reduced={reduced} hooks={hooks} present={present} /></div>)}
     </div>);

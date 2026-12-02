@@ -43,7 +43,8 @@ function buildFrame({ id, title, note, keys, step, ports, prodPorts = {}, bends 
     else { const other = m.from.type === "bond" ? (m.from.a === m.to.atom ? m.from.b : m.from.a) : m.to.atom; const base = side(pos[other], pos[m.to.atom]); const c0 = (base + 40) % 360; const c1 = (base + 320) % 360; const up = Math.sin(c0 * Math.PI / 180) >= Math.sin(c1 * Math.PI / 180) ? c0 : c1; to = half ? { type: "atom", atom: m.to.atom, side: up } : { type: "lp", atom: m.to.atom, deg: up }; }
     return { id: `a${i + 1}`, kind: half ? "half" : "full", from, to, bend: bends?.[i] ?? (i % 2 ? -1 : 1), text: m.text, electrons: m.electrons };
   });
-  const f = { id, title, note, equation: eqOf(graph, groups, prod), rows, arrows, arrowRow: 0, graph, prod, step, groups, conserved: conservedR(graph, prod) };
+  const be = [...(step.breaking ?? []).map((b) => ({ a: b.a, b: b.b, mode: b.mode ?? "homolytic", to: b.to, kind: "break" })), ...(step.breaking?.length ? [] : (step.forming ?? []).map(([a, b]) => ({ a, b, mode: "homolytic", kind: "form" })))];
+  const f = { id, title, note, be, equation: eqOf(graph, groups, prod), rows, arrows, arrowRow: 0, graph, prod, step, groups, conserved: conservedR(graph, prod) };
   return finalise([f])[0];
 }
 

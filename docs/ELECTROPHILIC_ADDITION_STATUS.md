@@ -88,3 +88,14 @@ Chem core `src/lib/reactions/chem.js`; Isomerism Explorer (`parseSmiles`, `embed
 * Whether the five deferred extras should be scheduled (hydride shift is the most valuable next one: it explains why 3-methylbutan-2-yl does not stay secondary).
 * Whether Compare should become two live workspaces.
 * Whether the unbranched-chain cation names should say "primary / secondary / tertiary".
+
+## Global UX pass (smartboard)
+Done:
+* Learn: the big NEXT bar under the canvas steps through the lessons of the tab in order and plays each; one-line caption; at the end "Try Explore". The Learn list stays.
+* Pointer model (shared): press anywhere on a molecule and drag to move it; empty canvas orbits; wheel zoom; right / middle / Shift / two-finger pan; selecting or moving never advances a reaction.
+* Shared BondElectrons from the curly arrows that start on a bond (H-Br, Br-Br, bridge opening, proton transfer): the pair travels to the receiving atom. Options toggle (default on). The Mechanism drawer's frames carry `be` (break: bond to atom; form: lone pair to atom).
+* Compact chrome, canvas fills the height (62 % at 1366 x 768 in Learn, 72 % in Explore), sticky tray / list, dark toolbar.
+Limits: the two-line caption keeps Learn just under the 65 % target at 1366 x 768 (53 % at 1024 x 768).
+Tests: `test-electrophilic-ui.mjs` unchanged and passing; `test-organic-ux.mjs` (Next walk, drawer electrons).
+
+Shared behaviour, API and adoption notes: `docs/SHARED_ORGANIC_UX.md`. Tests: `npm run test:organic-ux`, `npm run verify:organic-ux`. Verified with software WebGL (SwiftShader) and a mouse only (no real touch hardware / GPU).

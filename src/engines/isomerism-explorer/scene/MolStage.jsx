@@ -7,7 +7,9 @@ import StudioLighting from "../../shared-3d/StudioLighting.jsx";
 import CameraKeyApi from "../../shared-3d/CameraKeyApi.jsx";
 import { NoWebGLNotice } from "../../shared-3d/StageShell.jsx";
 import { addTicker, ease } from "../lib/clock.js";
-import MolModel from "./MolModel.jsx";
+import MolModel, { BALL_R } from "./MolModel.jsx";
+import { ORBIT_PROPS, pickMolecule } from "../../shared-3d/pointerModel.js";
+import { attachMoleculeGestures } from "../../shared-3d/moleculeGestures.js";
 
 // The 3D stage: ONE <Canvas> with N molecule models, an orbit camera (camera movement is NOT molecule movement) and optional FIXED views
 // (Sawhorse / Newman / side / end-on) reached by a smooth camera blend.  view = { id, dir: [x,y,z] (from the target towards the camera), up, lock }.
@@ -38,12 +40,16 @@ function Rig({ view, radius, halfW, fitKey, reduced, apiRef, controls, models, o
     cameraBasis() { const f = new THREE.Vector3(); camera.getWorldDirection(f); const up = camera.up.clone().normalize(); const right = f.clone().cross(up).normalize(); const u2 = right.clone().cross(f).normalize(); return { forward: f.toArray(), right: right.toArray(), up: u2.toArray(), worldPerPixel: (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.length()) / size.height }; },
     pickModel(clientX, clientY) { const r = gl.domElement.getBoundingClientRect(); const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), camera); const hit = ray.intersectObjects(scene.children, true).find((h) => h.object.userData?.atom); return hit ? { model: hit.object.userData.model, atom: hit.object.userData.atom } : null; },
   }; apiRef.current = api; return () => { if (apiRef.current === api) apiRef.current = null; }; }, [apiRef, camera, gl, goTo, invalidate, models, scene, size.height, view]);
-  useEffect(() => { const el = gl.domElement; if (!onDragModel) return undefined;
-    const down = (e) => { if (e.button !== 0 && e.pointerType === "mouse") return; const pick = apiRef.current?.pickModel(e.clientX, e.clientY); if (!pick || !onDragModel.accepts(pick)) return; if (controls.current) controls.current.enabled = false; el.setPointerCapture?.(e.pointerId);
-      let lx = e.clientX; let ly = e.clientY; const mv = (ev) => { onDragModel.drag(pick, ev.clientX - lx, ev.clientY - ly, ev, apiRef.current.cameraBasis()); lx = ev.clientX; ly = ev.clientY; invalidate(); };
-      const up = () => { el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); if (controls.current) controls.current.enabled = !(state.current.off); onDragModel.end?.(); };
-      el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); };
-    el.addEventListener("pointerdown", down, true); return () => el.removeEventListener("pointerdown", down, true); }, [gl, onDragModel, apiRef, controls, invalidate]);
+  // POINTER MODEL (shared-3d/pointerModel.js + moleculeGestures.js): press ANY part of a molecule (atom, bond, silhouette) and drag -> onDragModel moves THAT molecule in the camera plane;
+  // press empty canvas and drag -> OrbitControls orbits the whole view; wheel / pinch zoom; right / middle / Shift drag or two fingers pan.  The camera never touches molecule state.
+  const live = useRef({ models, onDragModel }); live.current = { models, onDragModel }; // read through a ref: selecting a molecule re-renders the host (new `models` array) and must NOT detach the gesture that is in progress
+  const hasDrag = !!onDragModel;
+  useEffect(() => { if (!hasDrag) return undefined; const el = gl.domElement; const moleculesOf = () => live.current.models.map((m) => { const q = new THREE.Quaternion(...m.pose.quat); const P = new THREE.Vector3(...m.pose.pos); const ids = Object.keys(m.coords); const set = new Set(ids);
+      return { id: m.key, atoms: ids.map((id) => { const a = m.graph.atoms.find((x) => x.id === id); return { id, pos: new THREE.Vector3(...m.coords[id]).applyQuaternion(q).add(P).toArray(), r: (BALL_R[a?.el] ?? 0.4) + 0.05 }; }), bonds: m.graph.bonds.filter((b) => set.has(b.a) && set.has(b.b)).map((b) => [b.a, b.b]) }; });
+    return attachMoleculeGestures({ el, getControls: () => controls.current, invalidate, canEnableControls: () => !state.current.off,
+      pick: (cx, cy) => { const r = el.getBoundingClientRect(); const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
+        const h = pickMolecule({ origin: ray.ray.origin.toArray(), dir: ray.ray.direction.toArray() }, moleculesOf()); if (!h) return null; const pk = { model: h.molId, atom: h.atom, kind: h.kind }; return live.current.onDragModel.accepts(pk) ? pk : null; },
+      onDrag: (dx, dy, pk, ev) => live.current.onDragModel.drag(pk, dx, dy, ev, apiRef.current.cameraBasis()), onEnd: () => live.current.onDragModel.end?.() }); }, [gl, camera, hasDrag, apiRef, controls, invalidate]);
   return null;
 }
 
@@ -57,7 +63,7 @@ export default function MolStage({ models, styles = {}, view, radius = 4, halfW,
       render={({ canvasKey, aa, camRef }) => (
         <Canvas key={canvasKey} frameloop={animating ? "always" : "demand"} dpr={[1, 2]} gl={{ antialias: aa, alpha: true, powerPreference: "default" }} camera={{ fov: 32, position: [2, 3, 12] }} style={{ position: "absolute", inset: 0 }} onPointerMissed={() => onEmpty?.()}>
           <StudioLighting intensity={0.85} />
-          <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.14} rotateSpeed={0.85} zoomSpeed={0.9} screenSpacePanning />
+          <OrbitControls ref={controls} {...ORBIT_PROPS} />
           <CameraKeyApi apiRef={camRef} />
           <Rig view={view} radius={radius} halfW={halfW ?? radius} fitKey={fitKey} reduced={reduced} apiRef={inner} controls={controls} models={keyed} onDragModel={drag} />
           {keyed.map((m) => <MolModel key={m.key} desc={m} space={space} showH={showH} labels={labels} onAtom={onAtom} onBond={onBond} {...(styles[m.key] ?? {})} />)}

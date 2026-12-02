@@ -364,3 +364,55 @@
 .ps-legchip { display: inline-flex; align-items: center; gap: 6px; } .ps-legchip i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0,0,0,.25); }
 @media (max-width: 900px) { .ps-root .ps-tabs { flex-wrap: wrap; } .ps-root .ps-tab { white-space: normal; } }
 .ps-root .ps-center { display: flex; flex-direction: column; align-content: normal; } .ps-root .ps-center > * { flex: 0 0 auto; } .ps-root .ps-center > .ps-ws, .ps-root .ps-center > .ps-compare, .ps-root .ps-center > .ps-blankstage { flex: 1 1 0; min-height: 0; }
+
+/* ===== Polymer Studio rework: bond-level animation, repeating-unit toggles, simpler tabs ===================================================================================== */
+/* dark theme: the toolbar band itself is dark through the shared SimulationDashboard.css rule; only the buttons need the sim palette */
+.ps-root[data-theme="dark"] { --ps-paper: #1f2d4f; }
+.ps-root[data-theme="dark"] .ps-header { background: var(--ps-head); }
+.ps-root[data-theme="dark"] .ps-btn, .ps-root[data-theme="dark"] .ps-seg { background: rgba(30, 44, 78, 0.9); color: var(--ps-ink); }
+.ps-root[data-theme="dark"] .ps-segbtn { color: var(--ps-ink); }
+.ps-root[data-theme="dark"] .ps-segbtn.is-on, .ps-root[data-theme="dark"] .ps-btn.is-on { background: var(--ps-accent2); color: #fff; }
+.ps-root[data-theme="dark"] .ps-msg, .ps-root[data-theme="dark"] .ps-stepbar, .ps-root[data-theme="dark"] .ps-unitchip { background: rgba(26, 38, 66, 0.92); color: var(--ps-ink); }
+
+/* tray tiles: one column, picture on the left, the whole name on the right (never broken in the middle of a word) */
+.ps-root .le-tray-list { grid-template-columns: minmax(0, 1fr); }
+.ps-root .le-tile { grid-template-columns: 58px minmax(0, 1fr); grid-template-rows: auto auto; justify-items: start; align-items: center; text-align: left; column-gap: 10px; row-gap: 0; min-height: 66px; padding: 6px 10px 6px 6px; }
+.ps-root .le-tile-pic { grid-row: 1 / span 2; width: 58px; height: 54px; }
+.ps-root .le-tile-label { overflow-wrap: normal; word-break: normal; hyphens: manual; font-size: 15.5px; line-height: 1.15; align-self: end; }
+.ps-root .le-tile-name { overflow-wrap: normal; word-break: normal; align-self: start; }
+.ps-root .le-tile-pic:empty { display: none; }
+
+/* the step bar: one big button, pause, fine, cancel, one sentence */
+.ps-stepbar { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; border: 2px solid var(--ps-accent2); border-radius: 14px; background: var(--ps-card); }
+.ps-steprow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.ps-root .ps-gobtn { min-height: 56px; padding: 6px 26px; font-size: 19px; font-weight: 800; border-radius: 14px; }
+.ps-root .ps-gobtn:disabled { opacity: 0.6; }
+.ps-stepcap { margin: 0; font: 600 16px/1.35 "Literata", Georgia, serif; }
+.ps-stepnote { margin: 0; font-size: 12.5px; color: var(--ps-soft); }
+.ps-cancelbtn { margin-left: auto; }
+.ps-unitchip { position: absolute; left: 10px; right: 10px; top: 10px; z-index: 5; width: fit-content; max-width: calc(100% - 20px); padding: 6px 14px; border: 2px solid #7c3aed; border-radius: 12px; background: var(--ps-card); font-size: 14.5px; line-height: 1.35; pointer-events: none; }
+.ps-unitchip b { color: #7c3aed; }
+.ps-root[data-theme="dark"] .ps-unitchip b { color: #c4b5fd; }
+
+/* overlay: electrons, arrows, brackets, labels */
+.ps-bondsvg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; overflow: visible; }
+.ps-edots circle { stroke: #0b1220; stroke-width: 2.6; }
+.ps-olabel rect { fill: var(--ps-card, #fff); stroke-width: 2; opacity: 0.97; }
+.ps-olabel text { font: 700 14.5px "Inter", system-ui, sans-serif; fill: var(--ps-ink, #14233a); }
+.ps-bracket-n { font: italic 800 24px "Literata", Georgia, serif; fill: #0f8f86; paint-order: stroke; stroke: var(--ps-paper, #fff); stroke-width: 4px; }
+.ps-repcard.is-found { border-style: dashed; border-color: #0f8f86; }
+
+/* structure tab */
+.ps-phead { font: 800 22px/1.2 "Space Grotesk", "Inter", sans-serif; }
+.ps-ptext { font-size: 18px; }
+.ps-pfig .ps-netsvg { max-height: 50vh; }
+
+/* ===== shared UX pass (docs/SHARED_ORGANIC_UX.md): the centre column fills the height, the Next bar sits under the canvas ======================================================== */
+.ps-root .ps-center.le-center { display: flex; flex-direction: column; gap: 6px; overflow: hidden; min-height: 0; min-width: 0; }
+.ps-root .ps-center.le-center > .ps-ws.le-fill { flex: 1 1 0; min-height: 0; }
+.ps-root .ps-center.le-center .ps-stagewrap { min-height: 0; }
+.ps-root .ps-stage { min-height: 0; }
+.ps-root .ps-toolbar { flex-wrap: wrap; gap: 6px 10px; padding: 4px 12px; }
+.ps-root .ps-fine { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; } .ps-root .ps-fine input { width: 150px; }
+.ps-root .ps-icononly { min-width: 48px; padding-left: 10px; padding-right: 10px; }
+.ps-root .ps-center.le-center .ps-ws { grid-template-rows: minmax(0, 1fr) auto; }

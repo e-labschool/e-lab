@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { elementStyle } from "../../shared-3d/elementStyle.js";
+import BondElectrons from "../../shared-3d/BondElectrons.jsx";
+import { bondElectronBonds } from "../lib/bondElectrons.js";
 import { FILL, BALL_R } from "../../isomerism-explorer/scene/MolModel.jsx";
 import { planeNormalOf } from "../lib/geom.js";
 
@@ -54,6 +56,7 @@ export default function EaGroup({ scene, view }) {
   useEffect(() => { invalidate(); }, [view, invalidate]);
   return (
     <group>
+      <BondElectrons getBonds={() => (view.current.bondE === false ? [] : bondElectronBonds(scene))} max={3} />
       {Array.from({ length: MAXA }, (_, i) => (
         <group key={`a${i}`} ref={(el) => { atomRefs.current[i] = el; }} visible={false}>
           <mesh geometry={SPHERE} material={mats.C} userData={{ atom: null }} />

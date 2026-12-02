@@ -96,6 +96,16 @@ export function readTacticity(chain, coords = chain.coords) {
   const kind = !diads.length ? "undefined" : diads.every((d) => d === "m") ? "isotactic" : diads.every((d) => d === "r") ? "syndiotactic" : "atactic";
   return { signs: sig, diads, kind, centres: sc.map((s) => s.atom) };
 }
+/** A chain made of two EXISTING monomer molecules (their own atom ids and provenance): head of the first bonds to the tail of the second, both C=C become C–C, two end groups are added.
+ *  This is the first join of two free monomers; end groups (H or open ports) are the model's bookkeeping, so the only atoms that are new are those end-group atoms. */
+export function chainFromMonomers(mols, opts = {}) {
+  const end = opts.end ?? "H"; const b = new Builder(); const units = [];
+  for (const mol of mols) { for (const a of mol.graph.atoms) b.atoms.push({ ...a }); for (const x of mol.graph.bonds) b.bonds.push({ ...x }); b.setOrder(mol.cc, 1); units.push({ mono: mol.mono, atoms: mol.graph.atoms.map((a) => a.id), tail: mol.tail, head: mol.head, start: mol.tail, end: mol.head, sigma: mol.cc, flip: false }); }
+  for (let i = 0; i + 1 < units.length; i += 1) b.bond(units[i].end, units[i + 1].start, 1);
+  const capS = capAtom(b, end); b.bond(capS, units[0].start, 1); const capE = capAtom(b, end); b.bond(capE, units.at(-1).end, 1);
+  const graph = b.done(); const chain = { kind: "addition", monId: mols[0].mtype, n: mols.length, graph, units, capS, capE, end, arrangement: "head-to-tail", conf: "zigzag", tact: opts.tact ?? null, seed: opts.seed ?? 5, bb: bbOrder(units, capS, capE, graph.bonds) };
+  return { ...chain, coords: alignPCA(layout(chain, null)) };
+}
 /** Add one unit at the growing (head) end.  Every existing atom keeps its id and its coordinates; only the end group moves to the new end. */
 export function extend(chain, count = 1) {
   let c = chain; for (let k = 0; k < count && c.n < MAX_UNITS; k += 1) c = extend1(c); return c;

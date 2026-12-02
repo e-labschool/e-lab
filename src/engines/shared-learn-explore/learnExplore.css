@@ -46,3 +46,29 @@
 .le-moltools { position: absolute; z-index: 8; display: flex; gap: 6px; padding: 4px; margin: -62px 0 0 26px; border: 1px solid var(--le-line, #cbd5e1); border-radius: 999px; background: var(--le-card, #fff); box-shadow: 0 6px 16px rgba(15, 23, 42, 0.2); touch-action: none; }
 .le-molbtn { display: inline-grid; place-items: center; width: 48px; height: 48px; min-width: 44px; min-height: 44px; border: 2px solid var(--le-line, #cbd5e1); border-radius: 50%; background: #fff; color: #111827; cursor: pointer; touch-action: none; }
 .le-molturn { cursor: grab; border-color: #2563eb; color: #2563eb; } .le-molturn:active { cursor: grabbing; background: #eaf1ff; } .le-moltrash { color: #b91c1c; border-color: #e0584b; }
+
+/* ===== UX pass: NEXT bar, fill-the-space centre column, fixed panels, dark toolbar (docs/SHARED_ORGANIC_UX.md) ===================================================== */
+.le-nextbar { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 10px 6px; border: 1px solid var(--le-line, #cbd5e1); border-radius: 14px; background: var(--le-card, #fff); color: var(--le-ink, #111827); }
+.le-nextcap { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 10px; width: 100%; min-height: 22px; font-size: 16px; line-height: 1.25; text-align: center; font-family: var(--font-content, "Literata", Georgia, serif); }
+.le-nextstep { font: 800 12px/1 var(--font-ui, "Inter", system-ui, sans-serif); text-transform: uppercase; letter-spacing: 0.06em; padding: 3px 8px; border-radius: 999px; background: var(--le-accent, #2563eb); color: #fff; }
+.le-nexttitle { font: 800 18px/1.2 var(--font-ui, "Inter", system-ui, sans-serif); } .le-nexttext { font-size: 16px; }
+.le-nextrow { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.le-nextbar .le-btn { min-height: 48px; font-size: 16px; } .le-nextbar .le-backbtn, .le-nextbar .le-replaybtn { min-width: 104px; }
+.le-nextbar .le-nextbtn { min-height: 58px; min-width: 260px; padding: 6px 26px; gap: 10px; font-size: 24px; font-weight: 800; letter-spacing: 0.02em; border: 2px solid var(--le-accent-dark, #1d4ed8); background: var(--le-accent, #2563eb); color: #fff; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35); }
+.le-nextbar .le-nextbtn:hover:not(:disabled) { filter: brightness(1.08); } .le-nextbar .le-nextbtn:disabled { opacity: 0.45; box-shadow: none; }
+.le-nextbar .le-nextbtn.is-finish { background: #15803d; border-color: #166534; box-shadow: 0 4px 14px rgba(21, 128, 61, 0.35); }
+.le-nextbar:not([data-index="-1"]):not([data-end="1"]) .le-nextbtn:not(:disabled) { animation: le-pulse 2.4s ease-in-out infinite; }
+@keyframes le-pulse { 0%, 100% { box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35); } 50% { box-shadow: 0 4px 22px rgba(37, 99, 235, 0.7); } }
+@media (prefers-reduced-motion: reduce) { .le-nextbar .le-nextbtn { animation: none !important; } }
+@media (max-width: 900px) { .le-nextbar .le-nextbtn { min-width: 200px; font-size: 21px; } .le-nextcap, .le-nexttext { font-size: 14.5px; } }
+
+/* the centre column FILLS the space: stage (flex 1) | info line | next bar.  Hosts add class "le-center" to their centre column and "le-fill" to the stage wrapper. */
+.le-center { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
+.le-center > .le-fill { flex: 1 1 0; min-height: 0; }
+
+/* fixed panels: side panels never scroll away.  The panel itself is sticky inside the shell's scroll box and scrolls its OWN content only. */
+.le-tray, .le-learnlist { position: sticky; top: 0; max-height: 100%; }
+.le-learnlist { overflow: auto; overscroll-behavior: contain; }
+.le-tray .le-tray-scroll { overscroll-behavior: contain; }
+/* short screens (1366 x 768 laptops / smartboards): tighter caption so the canvas keeps the height */
+@media (max-height: 820px) { .le-nextbar { gap: 2px; padding: 3px 10px 5px; } .le-nextcap, .le-nexttext { font-size: 14.5px; line-height: 1.2; } .le-nexttitle { font-size: 16px; } }

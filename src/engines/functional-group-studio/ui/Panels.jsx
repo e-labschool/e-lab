@@ -23,11 +23,10 @@ export function Stepper({ label, value, onMinus, onPlus, canMinus, canPlus, test
       <button type="button" className="fg-stepbtn" onClick={onPlus} disabled={!canPlus} aria-label={`${label}: one more`} data-testid={`step-${testId}-plus`}><Plus size={20} aria-hidden="true" /></button>
     </div>);
 }
-const featureCounts = (fs) => { const m = new Map(); for (const f of fs ?? []) m.set(f.label, (m.get(f.label) ?? 0) + 1); return [...m]; };
 const Sec = ({ title, children, testId }) => (<section className="fg-dsec" data-testid={testId}><h4>{title}</h4>{children}</section>);
 
 /** Side details of ONE molecule: groups, classification, naming steps, priority, ester parts, structural features.  A flex sibling of the stage (never an overlay). */
-export default function Details({ d, extra = null, onClose, step, setStep, onFocus, focusAtoms, showFeatures, naming = true }) {
+export default function Details({ d, extra = null, onClose, step, setStep, onFocus, focusAtoms, naming = true }) {
   if (!d) return null; const n = d.naming; const steps = n.supported ? n.steps : [];
   return (
     <aside className="fg-details" data-testid="fg-details" aria-label="Details of the molecule">
@@ -62,7 +61,6 @@ export default function Details({ d, extra = null, onClose, step, setStep, onFoc
             {n.alternates?.length > 0 && <p className="fg-small">Also seen: {n.alternates.join("; ")}.</p>}
           </>) : <p data-testid="d-noname">{d.nameNote}</p>}
         </Sec>)}
-        {showFeatures && (<Sec title="Structural features" testId="d-features"><ul className="fg-flist">{featureCounts(d.features).map(([k, n]) => <li key={k}><button type="button" className="fg-gbtn" onClick={() => onFocus?.(d.features.filter((f) => f.label === k).flatMap((f) => f.atoms))}>{k}{n > 1 ? ` × ${n}` : ""}</button></li>)}</ul></Sec>)}
         {focusAtoms && <p className="fg-small">Highlighted atoms belong to the item you chose.</p>}
       </div>
     </aside>);

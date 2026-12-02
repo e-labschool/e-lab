@@ -11,20 +11,24 @@ export const ADDITION_LEARN = [
 ];
 export const CONSTRUCTION_NOTE = "Structural construction model: it shows what the product looks like and where every atom goes. It is not a spontaneous reaction and no initiator or mechanism is shown.";
 export const DISTRIBUTION_NOTE = "A real sample is a mixture of chains of many different lengths, so its molar mass is an average. The finite chain drawn here is one chain with a chosen number of units n.";
+export const STRUCTURE_TEXT = {
+  linear: { head: "Linear chains", text: "Long chains with no branches and no bonds between them. Separate chains can slide past each other and lie close together, so heating usually softens the material and it can be reshaped." },
+  branched: { head: "Branched chains", text: "Side chains stick out of the backbone and keep neighbouring chains further apart. The chains pack less closely, so the material is usually less dense and softer than the linear form." },
+  crosslinked: { head: "Cross-linked chains", text: "Covalent bonds join the chains into one network. The chains cannot slide past each other: the material is rigid (many links) or springy (few links), and it does not simply melt and re-shape." },
+};
 export const HELP = {
   use: [
-    "Choose a tab: Addition, Condensation, Repeating Unit Explorer or Structure & Properties. Learn and Explore are inside the first two.",
-    "Explore starts blank. Drag a tile from the tray onto the canvas (or tap it). Tap a molecule to select it: drag to move it, use the round handle to turn it, the bin removes it. Undo, Redo and Clear are always available.",
+    "Three tabs: Addition, Condensation and Structure. Addition and Condensation each have Learn and Explore.",
+    "Learn: pick an example on the left and press the big Next button. It plays one step: you see the bonds break and form and the electrons move. Pause stops it and Fine moves it back and forth by hand.",
+    "Explore starts blank. Drag a monomer from the tray onto the canvas (or tap it). Bring a second monomer to the first one, or to the end of a chain, then press Polymerise.",
+    "Tap a molecule to select it: drag to move it, use the round handle to turn it, the bin removes it. Undo, Redo and Clear are always available.",
+    "Repeating unit puts a bracket [ ]ₙ round one repeating unit of the polymer on the canvas. Find monomer takes that unit apart again into its monomer or monomers. Press the button again to go back.",
     "Drag empty space to turn the camera, use the wheel or pinch to zoom, and Reset view to start again.",
-    "Learn shows one example per button, in a fixed order. Play runs the step, Replay starts it again, Fine lets you scrub through it, Back and Next move through the examples.",
-    "The representation buttons show the same structure six ways. They are all drawn from one structure, so they always agree.",
-    "Opening or closing a panel or switching an option off never resets what you built.",
   ],
   about: [
-    "Everything shown (formulae, counts, masses, repeat units, names of monomers) is worked out from the structure on the canvas.",
-    "Addition and condensation building here is a structural construction model, not a spontaneous reaction. Condensation shows the net transformation (water or HCl is a real molecule made from atoms of the reactants), not the step-by-step mechanism.",
-    "The 3D geometry is an idealised teaching model. The coarse-grained pictures in Structure & Properties are qualitative: they show tendencies, not measured values.",
-    "Material properties are described qualitatively. No numbers are given where a verified source is not shown.",
+    "Everything shown (formulae, counts, repeating units, names of monomers) is worked out from the structure on the canvas.",
+    "Addition and condensation building here is a structural construction model, not a spontaneous reaction. The electron pictures show which bonds break and form. The radical mechanism picture is one step of a chain reaction; the initiator is not shown.",
+    "The 3D geometry is an idealised teaching model. The pictures in Structure are coarse-grained and qualitative: they show tendencies, not measured values.",
   ],
 };
 // Learn examples of the Condensation tab.  `ids` is the order in which monomers are joined; `k` of them are already joined when the example opens, the next one approaches.

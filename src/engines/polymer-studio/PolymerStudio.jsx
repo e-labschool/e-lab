@@ -11,20 +11,19 @@ import { Btn, Popover, Seg, Toggle } from "./ui/parts.jsx";
 import { REPS, REP_OK } from "./ui/common.jsx";
 import AdditionTab from "./ui/AdditionTab.jsx";
 import CondensationTab from "./ui/CondensationTab.jsx";
-import RepeatTab from "./ui/RepeatTab.jsx";
-import PropertiesTab from "./ui/PropertiesTab.jsx";
+import StructureTab from "./ui/StructureTab.jsx";
 import { HELP } from "./data/text.js";
 import "./PolymerStudio.css";
 
-// POLYMER STUDIO -- From Monomers to Materials.  Four tabs; each keeps its own workspace when you switch away and back (a kept store), panels never reset anything, and every
-// on/off control restores the exact previous state.  The chemistry lives in ./lib (pure, tested); this file is the shell.
-const TABS = [{ id: "addition", label: "Addition Polymerization" }, { id: "condensation", label: "Condensation Polymerization" }, { id: "repeat", label: "Repeating Unit Explorer" }, { id: "properties", label: "Structure & Properties" }];
+// POLYMER STUDIO -- From Monomers to Materials.  Three tabs (Addition, Condensation, Structure); each keeps its own workspace when you switch away and back (a kept store), panels never reset
+// anything, and every on/off control restores the exact previous state.  The chemistry lives in ./lib (pure, tested); this file is the shell.
+const TABS = [{ id: "addition", label: "Addition" }, { id: "condensation", label: "Condensation" }, { id: "structure", label: "Structure" }];
 const TAB_OK = (v) => TABS.some((t) => t.id === v);
 
 function Shell({ config }) {
   const { frameRef, simulationId, isViewport } = useSimulationPresentation(); const rootRef = useRef(null); const size = useElementSize(rootRef); const layout = layoutClass(size.width); const reduced = useReducedMotion(); const dark = useIsDark();
-  const [tab, setTab] = useSimulationSessionState("tab", config?.tab ?? "addition", TAB_OK); const [rep, setRep] = useSimulationSessionState("rep", "ball", REP_OK);
-  const [view, setViewState] = useState({ labels: false, colourMonomer: false }); const setView = (p) => setViewState((s) => ({ ...s, ...p }));
+  const [tab, setTab] = useSimulationSessionState("tab", config?.tab ?? "addition", TAB_OK); const [rep, setRep] = useSimulationSessionState("rep", "3d", REP_OK);
+  const [view, setViewState] = useState({ labels: false, colourMonomer: false, space: false }); const setView = (p) => setViewState((s) => ({ ...s, ...p }));
   const [pop, setPop] = useState(null); const [present, setPresent] = useState(false);
   const store = useRef({}).current; const test = useRef({}).current;
   useEffect(() => { globalThis.__PS_TEST = { tabs: test, state: () => ({ tab, rep, view, pop, present, layout }), setTab, setRep, setView, setPop, setPresent }; return () => { delete globalThis.__PS_TEST; }; });
@@ -35,13 +34,13 @@ function Shell({ config }) {
       <Btn icon={Settings2} onClick={() => setPop(pop === "options" ? null : "options")} on={pop === "options"} testId="options" label="Options" className="ps-big44">Options</Btn>
       {pop === "options" && (<Popover title="Options" onClose={() => setPop(null)} testId="options-menu" className="ps-optmenu">
         <fieldset><legend>View</legend>
+          <Toggle checked={view.space} onChange={(v) => setView({ space: v })} testId="opt-space">Space-filling (3D)</Toggle>
           <Toggle checked={view.labels} onChange={(v) => setView({ labels: v })} testId="opt-labels">Atom labels (3D)</Toggle>
           <Toggle checked={view.colourMonomer} onChange={(v) => setView({ colourMonomer: v })} testId="opt-colour">Color by monomer</Toggle></fieldset>
         <fieldset><legend>About</legend><div className="ps-row"><Btn icon={BookOpenCheck} onClick={() => setPop("about")} testId="about" label="About this model">About this model</Btn></div></fieldset>
       </Popover>)}
     </div>);
-  const ctx = { store, rep, reduced, present, test, view, dark, repSeg, optionsBtn };
-  const threeD = tab !== "properties" && tab !== "repeat";
+  const ctx = { store, rep, setRep, reduced, present, test, view, dark, repSeg, optionsBtn };
   const help = pop === "about" ? HELP.about : HELP.use;
   return (
     <div ref={rootRef} className="ps-root elab-sim" data-testid="polymer-studio" data-layout={layout} data-theme={dark ? "dark" : "light"} data-viewport={isViewport ? "1" : "0"} data-presenting={present ? "1" : "0"} data-tab={tab} data-rep={rep}>
@@ -58,17 +57,15 @@ function Shell({ config }) {
       <div className={"ps-body" + (present ? " is-present" : "")}>
         {tab === "addition" && <AdditionTab ctx={ctx} />}
         {tab === "condensation" && <CondensationTab ctx={ctx} />}
-        {tab === "repeat" && <RepeatTab ctx={ctx} />}
-        {tab === "properties" && <PropertiesTab ctx={ctx} />}
+        {tab === "structure" && <StructureTab ctx={ctx} />}
       </div>
-      {threeD && false && null}
     </div>);
 }
 
 // Registered under the id "polymer-studio"; the title MUST equal the catalogue label (InteractiveFrame resolves "Open in New Tab" from it).
 export default function PolymerStudio({ compact = false, standalone = false, config = null }) {
   return (
-    <InteractiveFrame title="Polymer Studio — From Monomers to Materials" subtitle="Build addition and condensation polymers, find repeating units and link structure to properties" compact={compact} standalone={standalone} dashboard>
+    <InteractiveFrame title="Polymer Studio — From Monomers to Materials" subtitle="Build addition and condensation polymers, see the bonds change, find repeating units and monomers" compact={compact} standalone={standalone} dashboard>
       <Shell config={config} />
     </InteractiveFrame>);
 }

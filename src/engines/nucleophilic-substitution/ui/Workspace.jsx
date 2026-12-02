@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { ChevronLeft, ChevronRight, Crosshair, Move3d, RotateCcw, Undo2, ZoomIn } from "lucide-react";
+import { ChevronLeft, ChevronRight, RotateCcw, Undo2, ZoomIn } from "lucide-react";
 import NucStage from "../scene/NucStage.jsx";
 import { MESSAGES } from "../lib/controller.js";
 import { equationText, substrateText, productText, tsNotation } from "../lib/text.js";
@@ -18,9 +18,9 @@ import { localT } from "../lib/geometry.js";
 // the drag all change ctl.xi; nothing in here keeps its own copy of the reaction.
 export const useCtl = (ctl) => useSyncExternalStore(useCallback((f) => ctl.subscribe(f), [ctl]), () => ctl.version);
 
-export default function Workspace({ ctl, view, stageApi, reduced, testId = "ns", mode = "interact", children, onAtom, present = false, onViewChange, hideInfo = false, showMeasure = true, extraStage, drawer = null, hideNu = false, hintOverride = null, selMol = null, onDeleteMol = null }) {
-  useCtl(ctl); const sys = ctl.sys; const path = ctl.path; const r = ctl.readout(); const stage = ctl.frame.stage; const [depth, setDepth] = useState(false); const [move, setMove] = useState(false); const [gesture, setGesture] = useState(null);
-  view.current.depthMode = depth; view.current.moveMode = move; view.current.hideNu = hideNu;
+export default function Workspace({ ctl, view, stageApi, reduced, testId = "ns", mode = "interact", children, onAtom, present = false, onViewChange, hideInfo = false, showMeasure = true, extraStage, drawer = null, hideNu = false, hintOverride = null, selMol = null, onDeleteMol = null, learn = false }) {
+  useCtl(ctl); const sys = ctl.sys; const path = ctl.path; const r = ctl.readout(); const stage = ctl.frame.stage; const [gesture, setGesture] = useState(null);
+  view.current.hideNu = hideNu;
   const keyExtra = useCallback((e) => {
     const b = stageApi.current?.basisAt(ctl.worldOf([0, 0, 0])); if (!b) return false;
     if (e.key === "[" || e.key === "]") { e.preventDefault(); ctl.setXi(ctl.xi + (e.key === "]" ? 0.02 : -0.02)); return true; }
@@ -37,7 +37,7 @@ export default function Workspace({ ctl, view, stageApi, reduced, testId = "ns",
   const canBack = !!ctl.stageNeighbour(-1); const canNext = !!ctl.stageNeighbour(1); const chiralSn1 = sys.mech === "sn1" && !!ctl.example.chiral;
   return (
     <div className="ns-ws" data-testid={`${testId}-workspace`} data-stage={stage.id} data-xi={ctl.xi.toFixed(3)} data-engaged={ctl.engaged ? "1" : "0"}>
-      <div className="ns-stagewrap" data-le-drop="1">
+      <div className="ns-stagewrap le-fill" data-le-drop="1">
         <NucStage ctl={ctl} view={view} apiRef={stageApi} testId={`${testId}-stage`} reduced={reduced} onAtom={onAtom} onGesture={setGesture} keyExtra={keyExtra}>
           {!hideNu && <div className="ns-stagebar" role="group" aria-label="Reaction stages: tap one to jump there, or drag" data-testid={`${testId}-stagebar`}>
             <ol className="ns-stepchips">{targets.map((tg, i) => (<li key={tg.id}><button type="button" className={"ns-stepchip" + (i === stage.index ? " is-on" : "") + (tg.ts ? " is-ts" : "")} aria-current={i === stage.index ? "step" : undefined} data-testid={`${testId}-step-${tg.id}`} onClick={() => ctl.tweenTo(tg.xi, { reduced })}><i>{i + 1}</i>{tg.label}{tg.ts ? " ‡" : ""}</button></li>))}</ol>
@@ -45,18 +45,19 @@ export default function Workspace({ ctl, view, stageApi, reduced, testId = "ns",
           </div>}
           <span className="ns-sr" role="status" data-testid={`${testId}-explain-live`}>{explain}</span>
           <div className="ns-tools" role="group" aria-label="Drag helpers">
-            {!hideNu && <Btn icon={Crosshair} on={depth} onClick={() => setDepth(!depth)} label="Depth: drag the nucleophile towards or away from you" testId={`${testId}-depth`} className="ns-mini">Depth</Btn>}
-            {!hideNu && <Btn icon={Move3d} on={move} onClick={() => setMove(!move)} label="Move: dragging a molecule moves it instead of rotating it" testId={`${testId}-move`} className="ns-mini">Move</Btn>}
             <Btn icon={ZoomIn} onClick={() => stageApi.current?.resetView()} label="Reset the camera view" testId={`${testId}-reset-view`} className="ns-mini">Reset view</Btn>
           </div>
-          {gesture?.phase === "start" && <span className="ns-sr" role="status">{gesture.kind === "nu" ? "Moving the nucleophile" : gesture.kind === "sub" ? "Rotating the molecule" : "Moving the reaction handle"}</span>}
+          {gesture?.phase === "start" && <span className="ns-sr" role="status">{gesture.kind === "nu" ? "Moving the nucleophile" : gesture.kind === "sub" ? "Moving the molecule" : "Moving the reaction handle"}</span>}
           {extraStage}
           {selMol && onDeleteMol && !present && !(selMol === "nu" && hideNu) && <MoleculeTools at={molAt()} name={selMol === "nu" ? "nucleophile" : "halogenoalkane"} onRotate={turnMol} onDelete={() => onDeleteMol(selMol)} />}
           {(view.current.lonePairs || view.current.arrows) && <ArrowLayer ctl={ctl} apiRef={stageApi} lonePairs={!!view.current.lonePairs} arrows={!!view.current.arrows} reduced={reduced} />}
           {!present && (view.current.kinetics || view.current.takeaways || view.current.mech2d || view.current.orbitals || view.current.tryit || view.current.faces || view.current.stability) && (<div className="ns-cards">{view.current.tryit && <TryIt ctl={ctl} onClose={() => onViewChange?.({ tryit: false })} />}{view.current.faces && sys.mech === "sn1" && <Faces ctl={ctl} onClose={() => onViewChange?.({ faces: false })} />}{view.current.stability && sys.mech === "sn1" && <Stability onClose={() => onViewChange?.({ stability: false })} />}{view.current.orbitals && <Orbitals ctl={ctl} view={view} onChange={(p) => onViewChange?.(p)} onClose={() => onViewChange?.({ orbitals: false })} />}{view.current.mech2d && <Mechanism2D ctl={ctl} onClose={() => onViewChange?.({ mech2d: false })} />}{view.current.kinetics && <Kinetics ctl={ctl} onClose={() => onViewChange?.({ kinetics: false })} />}{view.current.takeaways && <Takeaways ctl={ctl} onClose={() => onViewChange?.({ takeaways: false })} />}</div>)}
           {view.current.energy && !present && <EnergyProfile ctl={ctl} reduced={reduced} onClose={() => onViewChange?.({ energy: false })} />}
           {drawer}
-          {!hideNu && <div className="ns-ctl" data-testid={`${testId}-controls`}>
+          {learn && !present && <details className="ns-fine ns-fine-info" data-testid="ns-fine-info"><summary>Details</summary><InfoRow ctl={ctl} view={view} explain={explain} hint={message} hideNu={hideNu} measure={showMeasure && !hideNu && view.current.measure !== false ? r : null} ts={ts} /></details>}
+          {!hideNu && (learn
+            ? <details className="ns-fine ns-fine-ctl" data-testid="ns-fine"><summary>Fine control</summary>
+          <div className="ns-ctl" data-testid={`${testId}-controls`}>
             <Btn icon={ChevronLeft} onClick={() => advance(-1)} disabled={!canBack} label="Back one stage" testId={`${testId}-prev`} className="ns-big">Back one stage</Btn>
             <label className="ns-slider"><span className="ns-sr">Reaction progress (a controlled visualisation of the reaction coordinate)</span>
               <input type="range" min={0} max={path.N} step={0.005} value={ctl.xi} data-testid={`${testId}-xi`} aria-label="Reaction progress (controlled visualisation)" aria-valuetext={`${stage.label}`} onChange={(e) => { ctl.setXi(Number(e.target.value)); }} /></label>
@@ -64,7 +65,19 @@ export default function Workspace({ ctl, view, stageApi, reduced, testId = "ns",
             {ctl.canSave() && <Btn onClick={() => ctl.saveProduct()} label="Save this product to the comparison workspace" testId={`${testId}-save`} className="ns-big">Save product</Btn>}
             {ctl.nuStep > 0 && ctl.xi > ctl.nuStep + 1e-6 && <Btn icon={Undo2} onClick={() => ctl.returnToIntermediate()} label="Return to the carbocation intermediate and attack again" testId={`${testId}-return`} className="ns-big">Intermediate</Btn>}
             <Btn icon={RotateCcw} onClick={() => ctl.reset()} label="Reset the reaction" testId={`${testId}-reset`} className="ns-big ns-reset">Reset</Btn>
-          </div>}
+          </div>
+            </details>
+            : (
+          <div className="ns-ctl" data-testid={`${testId}-controls`}>
+            <Btn icon={ChevronLeft} onClick={() => advance(-1)} disabled={!canBack} label="Back one stage" testId={`${testId}-prev`} className="ns-big">Back one stage</Btn>
+            <label className="ns-slider"><span className="ns-sr">Reaction progress (a controlled visualisation of the reaction coordinate)</span>
+              <input type="range" min={0} max={path.N} step={0.005} value={ctl.xi} data-testid={`${testId}-xi`} aria-label="Reaction progress (controlled visualisation)" aria-valuetext={`${stage.label}`} onChange={(e) => { ctl.setXi(Number(e.target.value)); }} /></label>
+            <Btn icon={ChevronRight} onClick={() => advance(1)} disabled={!canNext} label="Next stage" testId={`${testId}-next`} className="ns-big">Next stage</Btn>
+            {ctl.canSave() && <Btn onClick={() => ctl.saveProduct()} label="Save this product to the comparison workspace" testId={`${testId}-save`} className="ns-big">Save product</Btn>}
+            {ctl.nuStep > 0 && ctl.xi > ctl.nuStep + 1e-6 && <Btn icon={Undo2} onClick={() => ctl.returnToIntermediate()} label="Return to the carbocation intermediate and attack again" testId={`${testId}-return`} className="ns-big">Intermediate</Btn>}
+            <Btn icon={RotateCcw} onClick={() => ctl.reset()} label="Reset the reaction" testId={`${testId}-reset`} className="ns-big ns-reset">Reset</Btn>
+          </div>
+            ))}
           {!hideNu && chiralSn1 && !present && ctl.xi >= ctl.nuStep - 1e-6 && ctl.xi < ctl.nuStep + 0.2 && (
             <div className="ns-facebar" role="group" aria-label="Face of the planar carbocation that the nucleophile attacks (racemisation investigation)" data-testid={`${testId}-facebar`}>
               <span>Attack face:</span>
@@ -79,7 +92,7 @@ export default function Workspace({ ctl, view, stageApi, reduced, testId = "ns",
           <p className="ns-steptext" data-testid={`${testId}-steptext`}>{stageHint(stage.id)}</p>
         </div>)}
       {ctl.saved.length > 0 && !present && <SavedProducts ctl={ctl} testId={testId} />}
-      {!hideInfo && !present && <InfoRow ctl={ctl} view={view} explain={explain} hint={message} hideNu={hideNu} measure={showMeasure && !hideNu && view.current.measure !== false ? r : null} ts={ts} />}
+      {!hideInfo && !learn && !present && <InfoRow ctl={ctl} view={view} explain={explain} hint={message} hideNu={hideNu} measure={showMeasure && !hideNu && view.current.measure !== false ? r : null} ts={ts} />}
       <span className="ns-sr" aria-live="polite" data-testid={`${testId}-live`}>{stage.label}. {nuPos ? "" : ""}</span>
       <span className="ns-sr" data-nu-pos={nuPos.map((v) => v.toFixed(3)).join(",")} data-substrate-pose={ctl.sub.quat.map((v) => v.toFixed(3)).join(",")} />
     </div>
@@ -100,6 +113,7 @@ export function InfoRow({ ctl, view, explain, hint = null, hideNu = false, measu
   return (
     <div className="ns-info" data-testid="ns-info">
       {explain ? <p className="ns-explain" data-testid="ns-explain">{explain}</p> : hint ? <p className="ns-explain ns-hintline" role="status" data-testid="ns-hint">{hint}</p> : null}
+      <details className="ns-more ns-details" data-testid="ns-details"><summary>Details: geometry, species, equation</summary><div className="ns-detailbody">
       {measure && <span className="ns-measure" data-testid="ns-measure"><i>Geometry</i> Nu–C–X {measure.angle.toFixed(0)}° · Nu···C {measure.rNuC.toFixed(2)} Å · C···X {measure.rCX.toFixed(2)} Å <span>(idealised)</span></span>}
       {ts && <span className="ns-tsnote" data-testid="ns-ts"><i>Transition state</i> {ts} <span>not an intermediate</span></span>}
       <span><i>Substrate</i> {ex.substrateName} <code>{substrateText(sys)}</code></span>
@@ -112,6 +126,7 @@ export function InfoRow({ ctl, view, explain, hint = null, hideNu = false, measu
       {(ex.steric || view?.current?.steric) && ctl.sys.mech !== "sn1" && <span className="ns-steric" data-testid="ns-steric"><i>Backside accessibility (model)</i><span className="ns-meter" role="meter" aria-valuemin={0} aria-valuemax={1} aria-valuenow={Number(ctl.stericsNow().toFixed(2))} aria-label="Relative backside accessibility from the model"><b style={{ width: `${Math.round(ctl.stericsNow() * 100)}%` }} /></span> {ctl.stericsNow().toFixed(2)}{ex.noPathway ? " · no pathway: the nucleophile cannot reach the carbon" : ""}</span>}
       {sys.mech === "sn1" && <span className="ns-sn1rule" data-testid="ns-sn1-rule"><i>SN1</i> No inversion rule: either face can be attacked; chiral substrates give a mixture.</span>}
       {!hideNu && <span className="ns-st" data-testid="ns-info-stage"><i>Stage</i> {stage.label}</span>}
+      </div></details>
     </div>);
 }
 

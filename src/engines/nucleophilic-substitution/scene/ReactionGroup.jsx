@@ -5,6 +5,8 @@ import * as THREE from "three";
 import { elementStyle } from "../../shared-3d/elementStyle.js";
 import { orbitalLobes, PHASE_COLORS } from "../lib/orbitals.js";
 import { BALL_R, fillOf } from "../../isomerism-explorer/scene/MolModel.jsx";
+import BondElectrons from "../../shared-3d/BondElectrons.jsx";
+import { bondElectronBonds } from "../lib/bondElectrons.js";
 
 // GENUINE 3D model of the reacting system.  Every frame it copies `ctl.frame` (computed by lib/geometry.js from the single reaction coordinate) into pre-allocated
 // meshes: atoms, ordinary bonds, and PARTIAL bonds drawn as dashes whose opacity follows the bond strength (qualitative: no bond-order numbers).  Nothing is rebuilt
@@ -62,6 +64,8 @@ export default function ReactionGroup({ ctl, view, onAtom, hitRef }) {
     const ax = axisRef.current; if (ax) { const on = !!v.axis; /* Explore/Learn: no guide line unless the teacher switches it on (Options > Approach axis guide) */ ax.visible = !!on; if (on) { const tipA = c[sys.X]; const nuP = c[sys.Nu]; const z0 = Math.min(-0.5, nuP[2] - 0.8); const z1 = Math.max(tipA[2] + 0.8, 1); ax.position.set(0, 0, (z0 + z1) / 2); ax.scale.set(0.012, z1 - z0, 0.012); ax.quaternion.setFromUnitVectors(Y, new THREE.Vector3(0, 0, 1)); } }
   });
   return (
+    <>
+    <BondElectrons getBonds={() => (view.current.bondE === false ? [] : bondElectronBonds(ctl, view.current.hideNu ? hiddenIds : null))} max={2} />
     <group ref={group}>
       {atoms.map((a) => (
         <group key={a.id} ref={(el) => { atomRefs.current[a.id] = el; }}>
@@ -84,5 +88,6 @@ export default function ReactionGroup({ ctl, view, onAtom, hitRef }) {
       <group ref={tsRef} visible={false}><Html position={[0.55, 0.75, 0.2]} center zIndexRange={[6, 0]} style={{ pointerEvents: "none" }}><span className="ns-ts" data-testid="ts-mark" ref={tsLabel} style={{ display: "none" }}>‡</span></Html></group>
       {view.current.extra?.(ctl, group)}
     </group>
+    </>
   );
 }

@@ -1,6 +1,6 @@
 // VIEW HELPERS: 3D model descriptors, colour-by-monomer maps, quaternion helpers, and the small per-tab state store.
 import { useCallback, useState } from "react";
-import { displayGraph, PORT } from "../lib/chem.js";
+import { displayGraph, PORT, subgraph } from "../lib/chem.js";
 import { centroidOf, radiusOf } from "../lib/embed3d.js";
 import { FILL, BALL_R } from "../../isomerism-explorer/scene/MolModel.jsx";
 
@@ -40,3 +40,7 @@ export function screenExtent(b) {
   }
   return [mx, my];
 }
+
+const dropCache = new WeakMap();
+/** The same graph without some atoms (and their bonds); cached per graph so the 3D stage gets a stable object.  Used to hide the end group while the radical mechanism is shown. */
+export function withoutAtoms(g, ids) { if (!ids?.length) return g; const key = ids.join("|"); let m = dropCache.get(g); if (!m) { m = new Map(); dropCache.set(g, m); } let r = m.get(key); if (!r) { const drop = new Set(ids); r = subgraph(g, g.atoms.filter((a) => !drop.has(a.id)).map((a) => a.id)); m.set(key, r); } return r; }

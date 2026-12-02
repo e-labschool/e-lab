@@ -67,8 +67,34 @@ try {
   console.log("Learn");
   { const { ctx, p } = await open({ tab: "learn" }); await shot(p, "10-learn-alcohols"); const sm = await small(p); check(sm.length === 0, `Learn: every visible control is at least 44 px (small: ${sm.join("; ") || "none"})`);
     await p.locator(T("learn-item-esters")).click(); await p.waitForTimeout(1500); await shot(p, "11-learn-esters"); await p.locator(T("details")).click(); await p.waitForTimeout(800); await shot(p, "12-learn-esters-details"); for (const r of ["skeletal", "condensed", "displayed"]) { await p.locator(T(`rep-${r}`)).click(); await p.waitForTimeout(600); await shot(p, `13-learn-esters-${r}`); } await p.locator(T("rep-3d")).click(); await p.locator(T("details")).click(); await p.locator(T("compare")).click(); await p.waitForTimeout(1500); await shot(p, "14-learn-compare"); await ctx.close(); }
-  console.log("Identify & Name");
-  { const { ctx, p } = await open({ tab: "identify" }); await shot(p, "20-identify"); const sm = await small(p); check(sm.length === 0, `Identify: every visible control is at least 44 px (small: ${sm.join("; ") || "none"})`); await ctx.close(); }
+  console.log("Identify & Name (one step per question, real pointer clicks)");
+  { const { ctx, p } = await open({ tab: "identify" }); await shot(p, "20-identify"); const sm = await small(p); check(sm.length === 0, `Identify: every visible control is at least 44 px (small: ${sm.join("; ") || "none"})`);
+    const qt = await p.locator(T("q-text")).innerText(); check(qt === "What functional group is this?", "Identify asks one plain question: " + qt);
+    check(await p.locator(T("check")).count() === 0 && await p.locator(T("sel-count")).count() === 0, "no Check button and no atom-selection step");
+    const hl = await ev(p, () => { const q = globalThis.__FG_TEST.question(); return q.target.atoms.length; }); check(hl >= 1, "the group to identify is highlighted on the molecule");
+    const choiceH = await p.locator(".fg-choice").first().boundingBox(); check(choiceH.height >= 56, `name buttons are big (${Math.round(choiceH.height)} px)`);
+    const right = await ev(p, () => globalThis.__FG_TEST.question().target.type); const wrong = await ev(p, () => { const q = globalThis.__FG_TEST.question(); return q.choices.find((c) => c !== q.target.type); });
+    await p.locator(T(`pick-${wrong.replace(/\s+/g, "-")}`)).click(); await p.waitForTimeout(600); await shot(p, "21-identify-wrong"); const fbw = await p.locator(T("fb")).innerText(); check(/highlighted/.test(fbw), "a wrong tap gets specific feedback at once: " + fbw.slice(0, 90));
+    await p.locator(T(`pick-${right.replace(/\s+/g, "-")}`)).click(); await p.waitForTimeout(800); await shot(p, "22-identify-right"); check((await p.locator(T("fb")).getAttribute("data-correct")) === "1", "the right tap is accepted");
+    const nb = await p.locator(T("next-q")).boundingBox(); check(nb.height >= 56 && nb.width >= 160, `Next is a big button (${Math.round(nb.width)} x ${Math.round(nb.height)})`);
+    await p.locator(T("next-q")).click(); await p.waitForTimeout(800); check(await p.locator(T("fb")).count() === 0, "Next gives a fresh question");
+    await p.locator(T("ch-level-advanced")).click(); await p.waitForTimeout(900); await shot(p, "23-identify-circled"); check((await p.locator(T("q-text")).innerText()) === "Which group is circled?", "harder level: Which group is circled?");
+    await p.locator(T("ch-type-classify")).click(); await p.waitForTimeout(900); await shot(p, "24-classify"); const cw = await ev(p, () => globalThis.__FG_TEST.question().examine.word); const cwr = ["primary", "secondary", "tertiary"].find((w) => w !== cw);
+    check(await p.locator(".fg-choice").count() === 3, "Classify offers three big buttons: primary, secondary, tertiary");
+    await p.locator(T(`word-${cwr}`)).click(); await p.waitForTimeout(500); check((await p.locator(T("fb")).getAttribute("data-correct")) === "0", "a wrong classification is refused at once"); await p.locator(T(`word-${cw}`)).click(); await p.waitForTimeout(600); await shot(p, "25-classify-right");
+    await p.locator(T("ch-type-name")).click(); await p.waitForTimeout(900); await shot(p, "26-name");
+    check(/Show hint/.test(await p.locator(T("hint")).innerText()), "Name Molecule has 'Show hint'"); await p.locator(T("hint")).click(); await p.waitForTimeout(300);
+    const nm = await ev(p, () => globalThis.__FG_TEST.question().graph && document.querySelector("[data-testid='name-input']") ? 1 : 0); check(nm === 1, "typed-name input present");
+    await p.locator(T("ch-type-build")).click(); await p.waitForTimeout(900); await shot(p, "27-build-from-name"); check(await p.locator(T("target-name")).count() === 1, "Build from Name shows the target name");
+    await ctx.close(); }
+  console.log("Tray labels and dark theme");
+  { const { ctx, p } = await open(); await p.locator(T("tile-skel-propane")).scrollIntoViewIfNeeded();
+    const labs = await ev(p, () => [...document.querySelectorAll(".le-tile-label")].map((e) => ({ t: e.textContent, ws: getComputedStyle(e).overflowWrap, fit: e.scrollWidth <= e.clientWidth + 1 })));
+    check(labs.length > 10 && labs.every((l) => l.ws === "normal" && l.fit), "tray labels are whole words (no mid-word breaks): " + labs.filter((l) => !l.fit).map((l) => l.t).join(", "));
+    const tray = p.locator(T("le-tray")); await tray.screenshot({ path: path.join(out, "40-tray.png") });
+    await ev(p, () => document.documentElement.classList.add("dark")); await p.waitForTimeout(600); await shot(p, "41-dark");
+    const band = await ev(p, () => getComputedStyle(document.querySelector("[data-testid='toolbar']")).backgroundColor.match(/[\d.]+/g).map(Number)); check(band[0] < 90 && band[1] < 90 && band[2] < 120, "dark theme: toolbar band is dark: " + band.join(","));
+    await ctx.close(); }
 } finally { await browser.close(); await stop(); }
 console.log(errors.length ? `\nconsole errors:\n${errors.join("\n")}` : "\nno console errors");
 if (problems.length) { console.log(`\n${problems.length} problem(s)`); process.exit(1); } console.log("\nall checks passed");

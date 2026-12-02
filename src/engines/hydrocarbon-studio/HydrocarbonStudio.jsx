@@ -7,7 +7,7 @@ import { useSimulationSessionState } from "../../components/interactive-shell/si
 import "../../components/simulation/SimulationDashboard.css"; // frame (.sd-frame*) rules shared by every dashboard-framed simulation
 import useReducedMotion from "../shared-3d/useReducedMotion.js";
 import { useElementSize, useIsDark, layoutClass } from "../mole-lab/ui/hooks.js";
-import LearnTab, { LearnLeft, useLearnMolecule } from "./ui/LearnTab.jsx";
+import LearnTab, { LearnLeft, LearnNext, useLearnMolecule } from "./ui/LearnTab.jsx";
 import { ModeSwitch } from "../shared-learn-explore/index.js";
 import BuildTab from "./ui/BuildTab.jsx";
 import ChallengeTab, { freshChallenge } from "./ui/ChallengeTab.jsx";
@@ -110,13 +110,14 @@ function Shell({ config }) {
         {presenting ? (
           <PresentationView {...pres} display={display} setDisplay={setDisplay} rep={rep} setRep={setRep} onExit={exitPresent} onPrev={libNav ? () => libNav(-1) : null} onNext={libNav ? () => libNav(1) : null} reducedMotion={reduced} viewerApi={viewerApi} />
         ) : tab === "learn" ? (
-          <LearnTab {...common} learnId={learnId} setLearnId={pickLearn} mol={mol} hasMine={!!custom} guide={learnGuide} selection={learnSel} setSelection={setLearnSel} onEdit={openInBuilder} />
+          <LearnTab {...common} learnId={learnId} setLearnId={pickLearn} mol={mol} hasMine={!!custom} guide={learnGuide} selection={learnSel} setSelection={setLearnSel} onEdit={openInBuilder} onExplore={() => setLmode("explore")} />
         ) : tab === "build" ? (
           <BuildTab {...common} studio={studio} guide={buildGuide} onOpenInLearn={openInLearn} onReturn={editRet ? returnToLearn : null} />
         ) : (
           <div className="hc-tab hc-tab-lm" data-testid="tab-challenge-wrap">
             <LearnLeft learnId={learnId} hasMine={!!custom} onPick={pickLearn} />
-            <ChallengeTab ch={ch} setCh={setCh} buildStudio={buildStudio} display={display} setDisplay={setDisplay} reps={reps} setReps={setReps} reducedMotion={reduced} viewerApi={viewerApi} />
+            <div className="hc-chwrap"><ChallengeTab ch={ch} setCh={setCh} buildStudio={buildStudio} display={display} setDisplay={setDisplay} reps={reps} setReps={setReps} reducedMotion={reduced} viewerApi={viewerApi} />
+              <LearnNext learnId={learnId} hasMine={!!custom} onPick={pickLearn} onExplore={() => setLmode("explore")} title="Naming challenge" caption="Name a molecule, or build one from its name." /></div>
           </div>
         )}
       </main>

@@ -51,3 +51,14 @@ Any pair not in the curated pathway set (hydrogen abstraction from a closed-shel
 2. Priority of the missing investigations (Chain Reaction View, Draw Arrows, practice).
 3. Whether the thumbnail (propagation 1 transition state, first version) should be regenerated to show the new tray / lamp look.
 4. Whether single-reaction Learn should also offer a short 'whole chain' sequence for revision (not built).
+
+## Global UX pass (smartboard)
+Done:
+* Learn is ONE fixed sequence over every stage (initiation, propagation 1, propagation 2, three terminations; Bond Fission: homolytic, heterolytic). The big NEXT bar sits under the canvas (Start / Next, Back, Replay; at the end "Try Explore"). Next switches the stage and plays the step. The per-reaction list stays; the stage chips are Explore-only.
+* Pointer model (shared): pressing any atom, bond or silhouette of a molecule and dragging moves that molecule (Explore); empty canvas orbits; wheel zoom; right / middle / Shift / two-finger pan. Camera moves never change reaction state. Learn molecules stay locked (a press falls through to the camera) because dropping one next to a partner would engage the reaction by hand.
+* Shared BondElectrons: the breaking bond of every engaged step (homolytic split, heterolytic pair to one atom, recombination reversed) shows two big amber / blue dots; on by default, Options toggle `opt-bond-electrons`. Mechanism drawer frames carry `be` so 2D and 3D agree.
+* Compact header / toolbar, canvas fills the height (66 % of a 1366 x 768 viewport in Learn), sticky Learn list / tray, dark toolbar fix.
+Not done / limits: `ui/LearnPanel.jsx` is unused and hidden by CSS (can be deleted). Canvas share is 57 % at 1024 x 768.
+Tests: `scripts/test-radical-ui.mjs` rewritten for the one-sequence Learn (Next walks all six steps), plus `test-organic-ux.mjs`.
+
+Shared behaviour, API and adoption notes: `docs/SHARED_ORGANIC_UX.md`. Tests: `npm run test:organic-ux`, `npm run verify:organic-ux`. Verified with software WebGL (SwiftShader) and a mouse only (no real touch hardware / GPU).

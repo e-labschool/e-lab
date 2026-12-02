@@ -129,3 +129,13 @@ Verification: **node** (`scripts/test-isomerism-optical.mjs`, `-conformers`), **
 | Toggle rule | DONE | the Explore canvas lives in the page, so Learn then Explore restores the molecules, places, orientations and selection exactly (jsdom + Chromium). The old nav-toggle / Further Exploration group toggles no longer exist; the rework test no longer exercises them. |
 | Tests updated | DONE | `test-isomerism-ui.mjs` and `test-isomerism-rework.mjs` mount in Learn mode and use `learn-item-*`; category-tab, nav-toggle and nav-further tests were replaced by Learn-list tests. |
 | Limits | | not verified on a real GPU or touch hardware; the mirror-image tiles (`tartaric-C`, the 2,3-dichlorobutane pair) rely on the existing library SMILES; investigations that were multi-tab inside one Learn button still show their own sub-controls (they were not split into separate one-example screens); the older `verify:isomerism*` Chromium scripts still use the removed `nav-*` / `cat-*` testids and were not updated. |
+
+## Global UX pass (smartboard)
+Done:
+* Learn: the big NEXT bar under the lab walks the investigations in list order (structural, further, conformational, geometrical, optical), caption = the lab's first help line, end button "Try Explore". Each lab opens ready; its own controls (Spin, Compare, Reveal ...) animate it, Next does not auto-play them.
+* Pointer model (shared) in `MolStage`: press anywhere on a molecule (atom, bond or silhouette) and drag to move that molecule; empty canvas orbits; wheel zoom; right / middle / Shift / two-finger pan; the turn handle and dustbin stay. Fixed a bug found while testing: re-subscribing the gesture during a drag cancelled it (now ref-based). The optical-activity (polar) stage uses the shared orbit settings.
+* Space: the comparison-table toggle moved into the question row (no blank strip), tighter toolbar and header, sticky list / tray, the lab area scrolls (Next stays) when a toolbar is tall, dark toolbar checked.
+Limits: canvas share is the lowest of the five sims: 53 % of a 1366 x 768 viewport on the first lab (300 to 410 px across the 21 labs; the Build a chiral centre toolbar has four rows), 55-62 % at 1920 x 1080 where the table opens. Below the 65 % target; a further gain would need the labs' toolbars redesigned.
+Tests: existing isomerism tests pass; `test-organic-ux.mjs` (Next walks all 21), `verify-organic-ux.mjs` (real-mouse body move, orbit, zoom, pan).
+
+Shared behaviour, API and adoption notes: `docs/SHARED_ORGANIC_UX.md`. Tests: `npm run test:organic-ux`, `npm run verify:organic-ux`. Verified with software WebGL (SwiftShader) and a mouse only (no real touch hardware / GPU).

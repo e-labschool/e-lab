@@ -7,7 +7,7 @@ import { useSimulationSessionState } from "../../components/interactive-shell/si
 import "../../components/simulation/SimulationDashboard.css";
 import useReducedMotion from "../shared-3d/useReducedMotion.js";
 import { useElementSize, useIsDark, layoutClass } from "../mole-lab/ui/hooks.js";
-import { Tray, LearnList, BigCaption, MiniPicture, MoleculeTools, ResetView } from "../shared-learn-explore/index.js";
+import { Tray, LearnList, NextBar, MiniPicture, MoleculeTools, ResetView } from "../shared-learn-explore/index.js";
 import MolStage from "../isomerism-explorer/scene/MolStage.jsx";
 import { Btn, Popover, Seg, Toggle } from "./ui/parts.jsx";
 import Details, { InfoStrip, Stepper } from "./ui/Panels.jsx";
@@ -15,7 +15,7 @@ import RepView from "./ui/RepView.jsx";
 import QuestionPanel, { BuildChallenge, TypeLevel } from "./ui/Identify.jsx";
 import { CLASSES, classById, classIndex, clampParams, controlMax, graphFor, step as stepParams, canStep, COMPARES, MULTI, SKELETONS } from "./lib/library.js";
 import { TOOLS, toolById, applyTool } from "./lib/build.js";
-import { describe } from "./lib/describe.js";
+import { describe, groupSummary } from "./lib/describe.js";
 import { parseSmiles, formulaUnicode, canonicalKey } from "./lib/mol.js";
 import { coordsFor } from "./lib/geometry.js";
 import * as W from "./lib/workspace.js";
@@ -33,13 +33,13 @@ const TOOL_SECTIONS = [["Groups", ["oh", "nh2", "f", "cl", "br", "i"]], ["Carbon
 const gcache = new Map(); const gOf = (s) => { if (!gcache.has(s)) gcache.set(s, parseSmiles(s)); return gcache.get(s); };
 const FIT_BUILD = { radius: 4.4, halfW: 8 };
 const pose0 = () => ({ pos: [0, 0, 0], quat: [0, 0, 0, 1] });
-const freshQ = () => ({ pick: null, word: null, text: "", answers: [], hints: [], result: null, revealed: false, counted: false, sel: [], buildRevealed: false });
+const freshQ = () => ({ wrong: [], wrongWords: [], text: "", hints: [], result: null, revealed: false, counted: false, buildRevealed: false });
 const idsFlat = (q) => q;
 
 function Shell({ config }) {
   const { frameRef, simulationId, isViewport } = useSimulationPresentation(); const rootRef = useRef(null); const size = useElementSize(rootRef); const layout = layoutClass(size.width); const reduced = useReducedMotion(); const dark = useIsDark();
   const [tab, setTab] = useSimulationSessionState("tab", config?.tab ?? "build", TAB_OK); const [rep, setRep] = useSimulationSessionState("rep", "3d", REP_OK);
-  const [view, setViewState] = useState({ space: false, labels: false, showH: true, groups: true, features: false }); const setView = (p) => setViewState((s) => ({ ...s, ...p }));
+  const [view, setViewState] = useState({ space: false, labels: false, showH: true, groups: true }); const setView = (p) => setViewState((s) => ({ ...s, ...p }));
   const [ws, setWsRaw] = useState(W.newWorkspace); const wsRef = useRef(ws); wsRef.current = ws; const [cws, setCwsRaw] = useState(W.newWorkspace); const cwsRef = useRef(cws); cwsRef.current = cws;
   const [learn, setLearn] = useState({ classId: "alcohols", params: {}, rel: null, compare: null, showCompare: false });
   const [ch, setCh] = useState({ type: "identify", level: "foundation", ix: 0 }); const [cst, setCst] = useState(freshQ); const [score, setScore] = useState({ right: 0, tried: 0 });
@@ -79,15 +79,13 @@ function Shell({ config }) {
     const g = gOf(smiles); const r = W.addMolecule(activeRef.current, g, pos); if (!r.ok) { say(r.message, "warn"); return r; } setActive(r.ws); setSelAtom(null); const dd = describe(g); say(`Added ${dd.name ?? dd.formulaUnicode} (${dd.formulaUnicode}).`, "ok"); return r;
   }, [activeRef, setActive]);
   const onAtom = useCallback((atomId, key) => {
-    if (idTab) {
-      const g = q.graph; const el = g.atoms.find((a) => a.id === atomId)?.el; if (el === "H") { say("Select the heavy atoms (C, N, O, halogens), not hydrogens: a group is named by its heavy atoms.", "info"); return; }
-      setCst((s) => ({ ...s, sel: ch.type === "classify" ? [atomId] : s.sel.includes(atomId) ? s.sel.filter((x) => x !== atomId) : [...s.sel, atomId], result: null })); return; }
+    if (idTab) return; // one-step questions: the molecule is only turned and looked at, never picked apart atom by atom
     if (canvasMode) { const body = activeRef.current.bodies.find((b) => b.id === key); if (!body) return; setActive(W.select(activeRef.current, key));
       if (armedTool) { applyTo(key, armedTool, { atom: atomId }); return; } }
     setSelAtom({ key, atom: atomId });
     const gg = (items.find((i) => i.key === key) ?? {}).graph; if (gg) { const dd = describe(gg); const gr = dd.groups.find((x) => x.atoms.includes(atomId) || x.core.includes(atomId)); const c = dd.classification.find((x) => x.group === gr && x.applicable);
       say(gr ? `This atom is part of the ${gr.type} group.${c ? ` ${c.explanation}` : ""}` : `This atom is not part of a recognised functional group (${gg.atoms.find((a) => a.id === atomId)?.el}).`); }
-  }, [idTab, q, ch.type, canvasMode, armedTool, applyTo, items, activeRef, setActive]);
+  }, [idTab, canvasMode, armedTool, applyTo, items, activeRef, setActive]);
   const onBond = useCallback((bondId, key) => {
     if (!canvasMode) return; setActive(W.select(activeRef.current, key)); if (armedTool?.kind === "bond") applyTo(key, armedTool, { bond: bondId }); else if (armedTool) say("Tap an atom for this tool (a bond tool needs a bond).", "info");
   }, [canvasMode, armedTool, applyTo, activeRef, setActive]);
@@ -152,35 +150,28 @@ function Shell({ config }) {
   const setType = (t) => { setCh((s) => ({ ...s, type: t, level: t === "classify" && s.level === "foundation" ? "intermediate" : s.level, ix: 0 })); setCst(freshQ()); setScore({ right: 0, tried: 0 }); setMsg(null); setCwsRaw(W.newWorkspace()); setArmed(null); };
   const setLevel = (l) => { setCh((s) => ({ ...s, level: l, ix: 0 })); setCst(freshQ()); setScore({ right: 0, tried: 0 }); setCwsRaw(W.newWorkspace()); };
   const finish = (res, extra = {}) => { setCst((s) => ({ ...s, result: res, counted: true, ...extra })); if (!cst.counted) setScore((s) => ({ right: s.right + (res.correct ? 1 : 0), tried: s.tried + 1 })); };
-  const onCheck = (kind) => {
-    if (!q) return; const g = q.graph;
-    if (ch.type === "identify") {
-      if (q.meta.all) { const answers = [...cst.answers]; if (cst.sel.length && cst.pick) answers.push({ atoms: cst.sel, type: cst.pick });
-        if (kind === "add") { if (!cst.sel.length || !cst.pick) return; setCst({ ...cst, answers, sel: [], pick: null, result: null }); return; }
-        if (!answers.length) { say("Select atoms and choose a group first.", "warn"); return; } const r = C.checkIdentifyAll(g, answers); finish(r, { answers, sel: [], pick: null, revealed: r.correct }); }
-      else { if (!cst.sel.length || !cst.pick) { say("Select the atoms of the group AND choose its name, then press Check.", "warn"); return; } const r = C.checkIdentifyMain(g, { atoms: cst.sel, type: cst.pick }); finish(r, { revealed: r.correct }); } }
-    else if (ch.type === "classify") { const r = C.checkClassify(g, { atom: cst.sel[0], word: cst.word }); finish(r, { revealed: r.correct }); }
-    else if (ch.type === "name") { const r = C.checkName(g, cst.text); finish(r); }
-  };
-  const onReveal = () => { if (!q) return; const dd = describe(q.graph); setCst((s) => ({ ...s, revealed: true })); if (ch.type === "name") say(`The name is ${dd.name ?? "not generated"}. ${dd.naming.supported ? "" : dd.nameNote}`, "ok"); else if (ch.type === "identify") say(`The groups are: ${dd.groups.map((x) => x.type).join(", ")}.`, "ok"); else say(dd.classification.filter((c) => c.applicable).map((c) => c.explanation).join(" "), "ok"); };
+  const onPick = (type) => { if (!q || ch.type !== "identify" || cst.result?.correct) return; const r = C.checkIdentifyPick(q.graph, q.target, type); finish(r, { wrong: r.correct ? cst.wrong : [...cst.wrong, type], revealed: r.correct }); };
+  const onWord = (word) => { if (!q || ch.type !== "classify" || cst.result?.correct) return; const r = C.checkClassifyPick(q.graph, word); finish(r, { wrongWords: r.correct ? cst.wrongWords : [...cst.wrongWords, word], revealed: r.correct }); };
+  const onCheckName = () => { if (!q || ch.type !== "name") return; const r = C.checkName(q.graph, cst.text); finish(r); };
+  const onReveal = () => { if (!q) return; const dd = describe(q.graph); setCst((s) => ({ ...s, revealed: true })); if (ch.type === "name") say(`The name is ${dd.name ?? "not generated"}. ${dd.naming.supported ? "" : dd.nameNote}`, "ok"); };
   const onHint = () => { if (!q) return; const hs = C.nameHints(q.graph); setCst((s) => ({ ...s, hints: hs.slice(0, Math.min(5, s.hints.length + 1)) })); };
   const chBodyGraph = () => { const b = W.selectedBody(cwsRef.current) ?? (cwsRef.current.bodies.length === 1 ? cwsRef.current.bodies[0] : null); return b; };
   const onCheckBuild = () => { const b = chBodyGraph(); if (!b) { say(cwsRef.current.bodies.length ? "Tap the molecule you want checked, then press Check." : "Build a molecule on the canvas first.", "warn"); return; } const r = C.checkBuild(b.graph, q); finish(r); };
   const onRevealBuild = () => { const t = gOf(q.smiles); const r = W.addMolecule(cwsRef.current, t, null); if (r.ok) setCwsRaw(r.ws); setCst((s) => ({ ...s, buildRevealed: true })); };
   const idHalo = idTab && cst.revealed;
   const extraFor = (key) => { const atoms = new Map(); const e = { atoms };
-    if (idTab && key === "q") { for (const a of cst.sel) atoms.set(a, SEL); for (const a of cst.answers.flatMap((x) => x.atoms)) atoms.set(a, SEL); }
+    if (idTab && key === "q" && q) { if (ch.type === "identify" && q.target) for (const a of q.target.atoms) atoms.set(a, REVEAL); if (ch.type === "classify" && q.examine) { for (const a of q.examine.atoms) atoms.set(a, REVEAL); atoms.set(q.examine.atom, SEL); } }
     if (selAtom && selAtom.key === key && !idTab) atoms.set(selAtom.atom, SEL);
     if (focusAtoms && key === curKey) for (const a of focusAtoms) atoms.set(a, REVEAL);
     if (dragTarget && dragTarget.bodyId === key) { if (dragTarget.target.atom) atoms.set(dragTarget.target.atom, dragTarget.ok ? OKC : NOC); else e.bonds = new Map([[dragTarget.target.bond, dragTarget.ok ? OKC : NOC]]); }
     return e; };
-  const styles = useMemo(() => { const o = {}; for (const it of items) o[it.key] = halosFor(it.graph, { groups: view.groups && (!idTab || idHalo), extra: extraFor(it.key) }); return o; }, [items, view.groups, idTab, idHalo, cst.sel, cst.answers, selAtom, focusAtoms, dragTarget, curKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const styles = useMemo(() => { const o = {}; for (const it of items) o[it.key] = halosFor(it.graph, { groups: view.groups && (!idTab || idHalo), extra: extraFor(it.key) }); return o; }, [items, view.groups, idTab, idHalo, q, ch.type, selAtom, focusAtoms, dragTarget, curKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- left panel -----------------------------------------------------------------------------------------------------------------------------------------------------
   const tray = (<Tray title="Tray" sections={sections} open={trayOpen} onToggle={() => setTrayOpen(!trayOpen)} onDrop={(tile) => tapTile(tile)} hostDrag={hostDrag} onClear={onClear} help="Drag a tile onto the canvas, or tap it. Tap a group, then tap an atom." />);
   const left = learnTab
     ? <LearnList title="Functional groups" subtitle="one class per button" items={CLASSES.map((c) => ({ id: c.id, label: c.label, sub: c.feature }))} sel={classIndex(learn.classId)} onPick={pickClass} />
-    : isBuildTab || isChBuild ? tray : q ? <QuestionPanel q={q} ix={ch.ix % Math.max(1, C.questions(ch.type, ch.level).length)} count={C.questions(ch.type, ch.level).length} score={score} type={ch.type} st={cst} setSt={setCst} onCheck={onCheck} onNext={nextQ} onReveal={onReveal} hints={cst.hints.length} onHint={onHint} onSelectAtoms={(a) => setCst((s) => ({ ...s, sel: a }))} selAtoms={cst.sel} lastResult={cst.result} /> : null;
+    : isBuildTab || isChBuild ? tray : q ? <QuestionPanel q={q} ix={ch.ix % Math.max(1, C.questions(ch.type, ch.level).length)} count={C.questions(ch.type, ch.level).length} score={score} type={ch.type} level={ch.level} st={cst} onPick={onPick} onWord={onWord} setText={(text) => setCst((x) => ({ ...x, text, result: null }))} onCheckName={onCheckName} onNext={nextQ} onReveal={onReveal} hints={cst.hints.length} onHint={onHint} result={cst.result} /> : null;
   const showTray = (isBuildTab || isChBuild) && trayOpen;
   void idsFlat;
   const learnBar = learnTab ? (
@@ -198,15 +189,17 @@ function Shell({ config }) {
       <tr><th>Name</th><td>{a.name ?? "—"}</td><td>{b.name ?? "—"}</td></tr><tr><th>Formula</th><td>{a.formulaUnicode}</td><td>{b.formulaUnicode}</td></tr><tr><th>Group</th><td>{a.groups.map((x) => x.type).join(", ") || "none"}</td><td>{b.groups.map((x) => x.type).join(", ") || "none"}</td></tr></tbody></table>
       <p data-testid="cmp-fact"><b>{same ? (sameMol ? "Same molecule." : "Same molecular formula, different molecules (isomers).") : "Different molecular formulae."}</b> {cmp.why}</p></div>); })() : null;
   const bottomMsg = msg?.text ?? (learnTab ? (cmp ? "Two molecules side by side: their groups and formulae are derived from the structures." : "Step the chain length or the position of the group, or tap any atom to see which group it belongs to.")
-    : idTab ? "Answers stay hidden until you press Check." : isChBuild ? "Build the molecule from the tray, then press Check." : (armedTool ? `${armedTool.name} selected: tap an ${armedTool.kind === "bond" ? "C–C bond" : "atom"} of a molecule.` : active.bodies.length ? "Drag a group tile onto an atom or bond. Tap a molecule to move, turn or remove it." : "Blank canvas: drag a skeleton from the tray (or tap it)."));
+    : idTab ? (ch.type === "name" ? "Type the name, then press Check. Use Show hint if you are stuck." : "Turn the molecule if you like, then tap one answer.") : isChBuild ? "Build the molecule from the tray, then press Check." : (armedTool ? `${armedTool.name} selected: tap an ${armedTool.kind === "bond" ? "C–C bond" : "atom"} of a molecule.` : active.bodies.length ? "Drag a group tile onto an atom or bond. Tap a molecule to move, turn or remove it." : "Blank canvas: drag a skeleton from the tray (or tap it)."));
   const strip = learnTab ? (cmp ? null : <InfoStrip d={d} />) : idTab ? null : <InfoStrip d={d} empty={active.bodies.length > 1 ? "Tap a molecule to see its details." : "Nothing on the canvas yet."} />;
   const buildTarget = isChBuild && q ? C.buildTarget(q) : null;
-  const caption = learnTab && !cmp && d ? <BigCaption inline title={d.display ?? d.formulaUnicode} caption={`${cls.label}: ${cls.feature} · ${d.formulaUnicode} · M = ${d.mass.toFixed(1)} g/mol`} /> : null;
+  const ci = classIndex(learn.classId);
+  const nextBar = learnTab ? <NextBar index={ci} total={CLASSES.length} title={cmp ? "Compare two molecules" : d ? (d.display ?? d.formulaUnicode) : cls.label} caption={cmp ? cmp.why : `${cls.label}: ${cls.feature}${d ? ` · ${d.formulaUnicode} · group: ${groupSummary(d)}` : ""}`} endHint="That was the last class. Try Build & Explore: drag a group onto a molecule and watch its name change."
+    onNext={() => pickClass(Math.min(CLASSES.length - 1, ci + 1))} onBack={() => pickClass(Math.max(0, ci - 1))} onFinish={() => { setTab("build"); setPop(null); }} testId="fg-nextbar" /> : null;
   const fit = learnTab ? { radius: fitRadius(items.map((i) => i.graph)) * (cmp ? 1 : 1), halfW: (cmp ? 7.4 : fitRadius(items.map((i) => i.graph)) * 1.35) } : idTab ? { radius: fitRadius(items.map((i) => i.graph)), halfW: fitRadius(items.map((i) => i.graph)) * 1.4 } : FIT_BUILD;
   const fitKey = learnTab ? `l-${learn.classId}-${learn.rel ?? "d"}-${cmp?.id ?? ""}-${Math.ceil(fit.radius)}` : idTab ? `q-${ch.type}-${ch.level}-${ch.ix}` : "build";
   const repItems = items.map((i) => ({ ...i, title: undefined }));
   useEffect(() => { globalThis.__FG_TEST = { api: () => apiRef.current, ws: () => wsRef.current, cws: () => cwsRef.current, state: () => ({ tab, rep, view, learn, ch, cst, score, armed, details, layout, msg: msg?.text, selAtom, present, pop, models: models.map((m) => m.key), selected: active.selected, bodies: active.bodies.map((b) => ({ id: b.id, smiles: describe(b.graph).formula, pos: [...b.pose.pos] })) }),
-    setTab, setRep, setLearn: setLP, setView, tools: TOOLS, applyTo: (bodyId, toolId, target) => applyTo(bodyId, toolById(toolId), target), addSkeleton: (s) => addSkeleton(s, null), dropTool: (toolId, cx, cy) => { const t = findTarget(toolById(toolId), cx, cy); if (!t) return null; return applyTo(t.bodyId, toolById(toolId), t.target); }, lastDrop: () => lastDrop.current, undo: onUndo, redo: onRedo, clear: onClear, rotate, setDetails, setCh, setType, setLevel, onCheck, onCheckBuild, nextQ, setCst, question: () => q, describeSel: () => d, setArmed, toolOf: toolById, MULTI, setNameStep, clickAtom: onAtom, ghostNow: () => ghost }; return () => { delete globalThis.__FG_TEST; }; });
+    setTab, setRep, setLearn: setLP, setView, tools: TOOLS, applyTo: (bodyId, toolId, target) => applyTo(bodyId, toolById(toolId), target), addSkeleton: (s) => addSkeleton(s, null), dropTool: (toolId, cx, cy) => { const t = findTarget(toolById(toolId), cx, cy); if (!t) return null; return applyTo(t.bodyId, toolById(toolId), t.target); }, lastDrop: () => lastDrop.current, undo: onUndo, redo: onRedo, clear: onClear, rotate, setDetails, setCh, setType, setLevel, onPick, onWord, onCheckName, onCheckBuild, nextQ, setCst, question: () => q, describeSel: () => d, setArmed, toolOf: toolById, MULTI, setNameStep, clickAtom: onAtom, ghostNow: () => ghost }; return () => { delete globalThis.__FG_TEST; }; });
   useEffect(() => { if (!present) return undefined; const esc = (e) => { if (e.key === "Escape") setPresent(false); }; document.addEventListener("keydown", esc, true); return () => document.removeEventListener("keydown", esc, true); }, [present]);
   const showDetails = details && !!d && !present && !cmp && !(idTab && !cst.revealed);
   const detailBlocked = (idTab && !cst.revealed) || !!cmp || !d;
@@ -239,33 +232,33 @@ function Shell({ config }) {
                 <Toggle checked={view.space} onChange={(v) => setView({ space: v })} testId="opt-space">Space-filling</Toggle>
                 <Toggle checked={view.labels} onChange={(v) => setView({ labels: v })} testId="opt-labels">Atom labels</Toggle>
                 <Toggle checked={view.showH} onChange={(v) => setView({ showH: v })} testId="opt-h">Show hydrogens</Toggle></fieldset>
-              <fieldset><legend>Details</legend><Toggle checked={view.features} onChange={(v) => setView({ features: v })} testId="opt-features">Show structural features</Toggle>
-                <div className="fg-row"><Btn icon={BookOpenCheck} onClick={() => setPop("about")} testId="about" label="About this model">About this model</Btn></div></fieldset>
+              <fieldset><legend>Help</legend><div className="fg-row"><Btn icon={BookOpenCheck} onClick={() => setPop("about")} testId="about" label="About this model">About this model</Btn></div></fieldset>
             </Popover>)}
           </div>
         </div>)}
       <main className={"fg-main has-left" + (showTray || !(isBuildTab || isChBuild) ? "" : " tray-closed") + (present ? " is-present" : "") + (showDetails ? " has-details" : "")} data-testid="fg-main">
         {!present && left}
-        <div className="fg-center">
-          {caption}{learnBar}
-          <div className="fg-ws" data-testid="fg-workspace">
+        <div className="fg-center le-center">
+          {learnBar}
+          <div className="fg-ws le-fill" data-testid="fg-workspace">
             <div className="fg-stagewrap" ref={boxRef} data-le-drop="1" data-testid="fg-stagewrap">
               <MolStage models={models} styles={styles} radius={fit.radius} halfW={fit.halfW} fitKey={fitKey} reduced={reduced} apiRef={apiRef} testId="fg-stage" className="fg-stage" ariaLabel="3D molecular model" product="Functional Group Studio"
                 onAtom={rep === "3d" ? onAtom : undefined} onBond={rep === "3d" && canvasMode ? onBond : undefined} onEmpty={onEmpty} drag={rep === "3d" ? dragProp : undefined} space={view.space} labels={view.labels} showH={view.showH} />
-              {rep !== "3d" && items.length > 0 && <RepView items={repItems} rep={rep} groups={view.groups && (!idTab || idHalo)} selKey={curKey} onSelect={canvasMode ? (k) => setActive(W.select(activeRef.current, k)) : undefined} onAtom={(a, k) => onAtom(a, k)} onDelete={canvasMode ? del : undefined} selAtoms={idTab ? { key: "q", ids: cst.sel } : selAtom ? { key: selAtom.key, ids: [selAtom.atom] } : null} />}
+              {rep !== "3d" && items.length > 0 && <RepView items={repItems} rep={rep} groups={view.groups && (!idTab || idHalo)} selKey={curKey} onSelect={canvasMode ? (k) => setActive(W.select(activeRef.current, k)) : undefined} onAtom={(a, k) => onAtom(a, k)} onDelete={canvasMode ? del : undefined} selAtoms={idTab ? { key: "q", ids: q?.target ? q.target.atoms : q?.examine ? [...q.examine.atoms, q.examine.atom] : [] } : selAtom ? { key: selAtom.key, ids: [selAtom.atom] } : null} />}
               {canvasMode && active.bodies.length === 0 && <p className="le-blankmsg fg-blankmsg" data-testid="fg-blank">{isChBuild ? "Build the molecule from the tray" : "Blank canvas: drag a tile from the tray"}</p>}
               {rep === "3d" && selBody && <MoleculeTools at={at} name="molecule" onRotate={rotate} onDelete={() => del(selBody.id)} />}
               {rep === "3d" && <ResetView onClick={() => apiRef.current?.reset?.()} />}
             </div>
             <div className="fg-bottom">
-              {strip}
-              <div className={"fg-msg" + (msg?.tone ? ` is-${msg.tone}` : "")} role="status" aria-live="polite" data-testid="fg-msg">{bottomMsg}</div>
+              {!learnTab && strip}
+              {(!learnTab || msg) && <div className={"fg-msg" + (msg?.tone ? ` is-${msg.tone}` : "")} role="status" aria-live="polite" data-testid="fg-msg">{bottomMsg}</div>}
               {compareCard}
               {isChBuild && q && <BuildChallenge q={q} target={buildTarget} result={cst.result} onCheck={onCheckBuild} onNext={nextQ} onReveal={onRevealBuild} ix={ch.ix % Math.max(1, C.questions(ch.type, ch.level).length)} count={C.questions(ch.type, ch.level).length} score={score} revealed={cst.buildRevealed} canCheck={!!active.bodies.length} />}
             </div>
           </div>
+          {nextBar}
         </div>
-        {showDetails && <Details d={d} extra={learnExtra} onClose={() => setDetails(false)} step={nameStep} setStep={setNameStep} onFocus={(a) => setFocusAtoms(a?.length ? a : null)} focusAtoms={focusAtoms} showFeatures={view.features} />}
+        {showDetails && <Details d={d} extra={learnExtra} onClose={() => setDetails(false)} step={nameStep} setStep={setNameStep} onFocus={(a) => setFocusAtoms(a?.length ? a : null)} focusAtoms={focusAtoms} />}
       </main>
       {ghost && (<div className={"le-ghost" + (ghost.over ? " is-over" : "")} style={{ left: ghost.x, top: ghost.y }} data-testid="tray-ghost" aria-hidden="true"><span className="le-ghost-pic">{ghost.tile.picture}</span><span>{ghost.tile.label}</span></div>)}
     </div>);

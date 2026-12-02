@@ -300,3 +300,35 @@
 .fg-qpanel .fg-qrow:last-of-type, .fg-qpanel .fg-qrow:has([data-testid="check"]) { position: sticky; bottom: -10px; background: var(--fg-card); padding: 6px 0; z-index: 2; }
 .fg-root .le-tile-pic:empty { display: none; } .fg-root .le-tile { min-height: 84px; }
 .fg-repview { align-content: stretch; align-items: stretch; } .fg-repcard { margin: auto; min-height: 0; max-height: 100%; } .fg-2d { flex: 1 1 auto; min-height: 120px; max-height: 300px; }
+
+/* ===== Functional Group Studio rework: one-step questions, calm dark toolbar, whole-word tray labels ===================================================================== */
+.fg-root[data-theme="dark"] .fg-btn, .fg-root[data-theme="dark"] .fg-seg { background: rgba(30, 44, 78, 0.9); color: var(--fg-ink); }
+.fg-root[data-theme="dark"] .fg-segbtn { color: var(--fg-ink); }
+.fg-root[data-theme="dark"] .fg-segbtn.is-on, .fg-root[data-theme="dark"] .fg-btn.is-on { background: var(--fg-accent2); color: #fff; }
+
+/* tray tiles: picture left, the WHOLE name right; a word is never broken in the middle ("Cyclohexan e", "2-Methylpropa ne") */
+.fg-root .le-tray-list { grid-template-columns: minmax(0, 1fr); }
+.fg-root .le-tile { grid-template-columns: 58px minmax(0, 1fr); grid-template-rows: auto auto; justify-items: start; align-items: center; text-align: left; column-gap: 10px; row-gap: 0; min-height: 66px; padding: 6px 10px 6px 6px; }
+.fg-root .le-tile-pic { grid-row: 1 / span 2; width: 58px; height: 54px; }
+.fg-root .le-tile-label { overflow-wrap: normal; word-break: normal; hyphens: manual; font-size: 15.5px; line-height: 1.15; align-self: end; }
+.fg-root .le-tile-name { overflow-wrap: normal; word-break: normal; align-self: start; }
+.fg-root .le-tile:not(:has(.le-tile-pic > *)) { grid-template-columns: minmax(0, 1fr); } .fg-root .le-tile:not(:has(.le-tile-pic > *)) .le-tile-label, .fg-root .le-tile:not(:has(.le-tile-pic > *)) .le-tile-name { grid-column: 1; }
+
+/* one-step questions: big answer buttons, immediate feedback, a big Next */
+.fg-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.fg-choice { min-height: 60px; padding: 6px 12px; border: 2px solid var(--fg-line); border-radius: 14px; background: var(--fg-card); color: var(--fg-ink); font-family: inherit; font-weight: 700; font-size: 19px; line-height: 1.2; cursor: pointer; }
+.fg-choice::first-letter { text-transform: uppercase; }
+.fg-choice:hover:not(:disabled) { border-color: var(--fg-accent2); }
+.fg-choice.is-ok { background: #15803d; border-color: #166534; color: #fff; opacity: 1; }
+.fg-choice.is-bad { background: #fde8e8; border-color: #dc2626; color: #7f1d1d; text-decoration: line-through; }
+.fg-root[data-theme="dark"] .fg-choice.is-bad { background: #4a1d1d; color: #fecaca; }
+.fg-choice:disabled:not(.is-ok):not(.is-bad) { opacity: 0.55; cursor: default; }
+.fg-root .fg-nextbtn { min-height: 58px; margin-top: auto; padding: 6px 24px; font-size: 22px; font-weight: 800; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.fg-root .fg-qpanel .fg-qtext { font-size: 20px; font-weight: 700; }
+
+/* ===== shared UX pass (docs/SHARED_ORGANIC_UX.md): the centre column fills the height, the Next bar sits under the canvas ======================================================== */
+.fg-root .fg-center.le-center { display: flex; flex-direction: column; gap: 6px; overflow: hidden; min-height: 0; min-width: 0; }
+.fg-root .fg-center.le-center > .fg-ws.le-fill { flex: 1 1 0; min-height: 0; }
+.fg-root .fg-center.le-center .fg-stagewrap, .fg-root .fg-center.le-center .fg-stage { min-height: 0; }
+.fg-root .fg-toolbar { padding: 4px 12px; gap: 6px 10px; }
+.fg-root .fg-center.le-center .fg-ws { grid-template-rows: minmax(0, 1fr) auto auto; }

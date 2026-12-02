@@ -7,7 +7,7 @@ import { useSimulationSessionState } from "../../components/interactive-shell/si
 import "../../components/simulation/SimulationDashboard.css";
 import useReducedMotion from "../shared-3d/useReducedMotion.js";
 import { useElementSize, useIsDark, layoutClass } from "../mole-lab/ui/hooks.js";
-import { ModeSwitch, Tray, LearnList, BigCaption, MiniPicture } from "../shared-learn-explore/index.js";
+import { ModeSwitch, Tray, LearnList, NextBar, MiniPicture } from "../shared-learn-explore/index.js";
 import MechanismPanel from "../shared-mechanism/MechanismPanel.jsx";
 import { stepClock } from "./lib/anim.js";
 import { Scene, KIND_LABEL } from "./lib/scene.js";
@@ -31,10 +31,10 @@ const TABS = [{ id: "pi", label: "π Bond" }, { id: "add", label: "Electrophilic
 const CTX = [{ id: "hx", label: "Hydrogen halide" }, { id: "x2", label: "Halogen" }, { id: "hyd", label: "Hydration" }];
 const REAG = { hx: ["HBr", "HCl", "HI"], x2: ["Br2", "Cl2"], hyd: ["H3O+", "H2O"] };
 const UNSYM = ["propene", "but-1-ene", "2-methylpropene", "2-methylbut-2-ene"];
-const DEFAULT_VIEW = { space: false, labels: true, orbitals: false, pi: false, partials: true, arrows: false, ts: true, energy: false, fine: false, stereo: false, compare: false, discover: false, stability: false, bromine: false };
+const DEFAULT_VIEW = { space: false, labels: true, orbitals: false, pi: false, partials: true, arrows: false, ts: true, energy: false, fine: false, stereo: false, compare: false, discover: false, stability: false, bromine: false, bondE: true };
 const MODES_OK = (v) => v === "learn" || v === "explore"; const TABS_OK = (v) => TABS.some((t) => t.id === v); const CTX_OK = (v) => CTX.some((t) => t.id === v);
 const pic = (key) => { const t = template(key); const ids = t.graph.atoms.map((a) => a.id); return { atoms: t.graph.atoms.map((a) => ({ el: a.el, x: t.coords[a.id][0], y: t.coords[a.id][2], z: t.coords[a.id][1] })), bonds: t.graph.bonds.map((b) => [ids.indexOf(b.a), ids.indexOf(b.b)]) }; };
-const FIT_TIGHT = { radius: 2.5, halfW: 5 }; const FIT_WIDE = { radius: 3.8, halfW: 6.4 }; // module constants: a new object every render would re-run the camera effect
+const FIT_TIGHT = { radius: 2.5, halfW: 5 }; const FIT_WIDE = { radius: 3.2, halfW: 5.6 }; // module constants: a new object every render would re-run the camera effect
 const clampPos = (p) => [Math.max(-8, Math.min(8, p[0])), Math.max(-4.6, Math.min(4.6, p[1])), 0];
 
 function Shell({ config }) {
@@ -82,7 +82,9 @@ function Shell({ config }) {
   const left = learn
     ? <LearnList title="Reactions" subtitle="one reaction per button" items={list.map((l) => ({ id: l.id, label: l.label, group: l.group }))} sel={learnIx} onPick={pickLearn} busy={!!scene.playing} />
     : <Tray title="Tray" sections={sections} open={trayOpen} onToggle={() => setTrayOpen(!trayOpen)} onDrop={onTile} onClear={clearAll} help="Drag a tile onto the canvas, or tap it." />;
-  const lead = learn && lesson ? <BigCaption inline title={lesson.title} caption={lesson.caption} onReplay={lesson.steps.length ? () => play(lesson) : null} /> : null;
+  const goNext = () => pickLearn(Math.min(list.length - 1, learnIx + 1)); const goBack = () => pickLearn(Math.max(0, learnIx - 1));
+  const nextbar = learn ? <NextBar index={learnIx} total={list.length} busy={!!scene.playing} title={lesson?.title} caption={scene.hint?.text ?? note ?? lesson?.caption} onNext={goNext} onBack={goBack} onReplay={lesson?.steps.length ? () => play(lesson) : null} replayDisabled={!lesson}
+    onFinish={() => { setLmode("explore"); setPop(null); }} endHint="That was every reaction of this type. Choose another type above, or press Try Explore to run one yourself." testId="ea-nextbar" /> : null;
   const help = pop === "help" ? HELP.interact : HELP.info;
   const below = (<>
     {viewState.fine && <FineControl scene={scene} onClose={() => setView({ fine: false })} />}
@@ -121,6 +123,7 @@ function Shell({ config }) {
                   <Toggle checked={viewState.partials} onChange={(v) => setView({ partials: v })} testId="opt-partials">Partial charges (δ+ / δ−) during a step</Toggle>
                 </fieldset>
                 <fieldset><legend>Electrons</legend>
+                  <Toggle checked={viewState.bondE} onChange={(v) => setView({ bondE: v })} testId="opt-bond-electrons">Bond electrons: the two electrons of a bond that breaks</Toggle>
                   <Toggle checked={viewState.orbitals} onChange={(v) => setView({ orbitals: v })} testId="opt-orbitals">p orbitals (qualitative sketch)</Toggle>
                   <Toggle checked={viewState.pi} onChange={(v) => setView({ pi: v })} testId="opt-pi">π electron density above and below the C=C</Toggle>
                   <Toggle checked={viewState.arrows} onChange={(v) => setView({ arrows: v })} testId="opt-arrows">Curly arrows (electron-pair movement)</Toggle>
@@ -141,9 +144,8 @@ function Shell({ config }) {
         </div>)}
       <main className={"ea-main has-left" + (learn || trayOpen ? "" : " tray-closed")} data-testid="ea-main">
         {!present && left}
-        <div className="ea-center">
-          {lead}
-          <Workspace key={learn ? "learn" : "explore"} scene={scene} view={view} apiRef={apiRef} reduced={reduced} fit={learn && lesson && !lesson.steps.length ? FIT_TIGHT : FIT_WIDE} tools={!learn} message={msgText} drawer={drawerNode} below={below} present={present} />
+        <div className="ea-center le-center">
+          <Workspace key={learn ? "learn" : "explore"} scene={scene} view={view} apiRef={apiRef} reduced={reduced} fit={learn && lesson && !lesson.steps.length ? FIT_TIGHT : FIT_WIDE} tools={!learn} message={learn ? null : msgText} nextbar={nextbar} drawer={drawerNode} below={below} present={present} />
         </div>
       </main>
     </div>);

@@ -1,6 +1,7 @@
 import { labelRadius, DEG } from "./frame.js";
+import { BE_COLORS, BE_NAMES, bondElectronState } from "../shared-3d/bondElectrons.js";
 
-// SHARED (see frame.js for the frame schema).  ONE frame of the 2D mechanism as a large SVG (fully displayed formulas, curly arrows, lone pairs, charges, delta labels, bracket with the double dagger).
+// SHARED (see frame.js for the frame schema; `frame.be` = [{ a, b, mode, to?, kind: "break" | "form" }] draws the two bonding electrons of a bond that breaks / forms: on the bond in the row where it exists, as amber / blue dots on the atoms in the other row).  ONE frame of the 2D mechanism as a large SVG (fully displayed formulas, curly arrows, lone pairs, charges, delta labels, bracket with the double dagger).
 // Pure function of the frame produced by lib/mechanism2d.js: it draws exactly what the model says and decides nothing chemical.
 const S = 100; const EL_COLOR = { C: "#1f2937", H: "#475569", O: "#c0261b", N: "#1d4ed8", Br: "#8a4b08", Cl: "#15803d", I: "#7c3aed", F: "#0f766e" };
 const P = ([x, y]) => [x * S, -y * S]; const f1 = (v) => v.toFixed(1);
@@ -17,13 +18,13 @@ function Bond({ b, a, c, ink }) {
   return <g data-bond="plain">{offs.map((o) => <line key={o} x1={f1(p[0] + nx * o)} y1={f1(p[1] + ny * o)} x2={f1(q[0] + nx * o)} y2={f1(q[1] + ny * o)} stroke={ink} strokeWidth="5" strokeLinecap="round" />)}</g>;
 }
 
-function Atom({ a, ink }) {
+function Atom({ a, ink, tint }) {
   const [x, y] = P([a.x, a.y]); const r = a.noLabel ? 0 : labelRadius(a.el) * S; const fs = 50;
   return (<g data-atom={a.id}>
     {!a.noLabel && <circle cx={f1(x)} cy={f1(y)} r={f1(r + 3)} fill="#fff" />}
     {!a.noLabel && <text x={f1(x)} y={f1(y + 17)} textAnchor="middle" fontSize={fs} fontWeight="700" fill={EL_COLOR[a.el] ?? ink} fontFamily="Inter, system-ui, sans-serif">{a.el}</text>}
-    {a.lp.map((deg, i) => { const d = dir(deg); const c = [x + d[0] * (r + 22), y - d[1] * (r + 22)]; const px = d[1] * 9; const py = d[0] * 9; return <g key={i} data-lp={a.id}><circle cx={f1(c[0] - px)} cy={f1(c[1] - py)} r="5.5" fill="#111827" /><circle cx={f1(c[0] + px)} cy={f1(c[1] + py)} r="5.5" fill="#111827" /></g>; })}
-    {(a.dots ?? []).map((deg, i) => { const d = dir(deg); const c = [x + d[0] * (r + 22), y - d[1] * (r + 22)]; return <circle key={`d${i}`} cx={f1(c[0])} cy={f1(c[1])} r="7.5" fill="#e11d48" data-dot={a.id} />; })}
+    {a.lp.map((deg, i) => { const d = dir(deg); const hot = tint?.lp === i; const c = [x + d[0] * (r + (hot ? 26 : 22)), y - d[1] * (r + (hot ? 26 : 22))]; const px = d[1] * (hot ? 13 : 9); const py = d[0] * (hot ? 13 : 9); return <g key={i} data-lp={a.id} data-be={hot ? "pair" : undefined}><circle cx={f1(c[0] - px)} cy={f1(c[1] - py)} r={hot ? 10.5 : 5.5} fill={hot ? BE_COLORS[0] : "#111827"} stroke={hot ? "#0f172a" : undefined} strokeWidth={hot ? 2.5 : undefined} /><circle cx={f1(c[0] + px)} cy={f1(c[1] + py)} r={hot ? 10.5 : 5.5} fill={hot ? BE_COLORS[1] : "#111827"} stroke={hot ? "#0f172a" : undefined} strokeWidth={hot ? 2.5 : undefined} /></g>; })}
+    {(a.dots ?? []).map((deg, i) => { const d = dir(deg); const hot = tint?.dot != null && i === 0; const c = [x + d[0] * (r + (hot ? 26 : 22)), y - d[1] * (r + (hot ? 26 : 22))]; return <circle key={`d${i}`} cx={f1(c[0])} cy={f1(c[1])} r={hot ? 11 : 7.5} fill={hot ? BE_COLORS[tint.dot] : "#e11d48"} stroke={hot ? "#0f172a" : undefined} strokeWidth={hot ? 2.5 : undefined} data-dot={a.id} data-be={hot ? BE_NAMES[tint.dot] : undefined} />; })}
     {a.charge !== 0 && a.cDeg != null && (() => { const d = dir(a.cDeg); const c = [x + d[0] * (r + 30), y - d[1] * (r + 30)]; return <g data-charge={a.id} aria-label={a.charge > 0 ? "positive charge" : "negative charge"}><circle cx={f1(c[0])} cy={f1(c[1])} r="15" fill="#fff" stroke="#111827" strokeWidth="3" /><path d={`M${f1(c[0] - 8)},${f1(c[1])} H${f1(c[0] + 8)}${a.charge > 0 ? ` M${f1(c[0])},${f1(c[1] - 8)} V${f1(c[1] + 8)}` : ""}`} stroke="#111827" strokeWidth="3.4" fill="none" /></g>; })()}
     {a.partial && (() => { const d = dir(a.partial.deg ?? 60); const c = [x + d[0] * (r + 40), y - d[1] * (r + 40)]; return <text x={f1(c[0])} y={f1(c[1] + 12)} textAnchor="middle" fontSize="42" fontWeight="800" fontStyle="italic" fill="#b45309" data-partial={a.id}>{a.partial.text}</text>; })()}
   </g>);
@@ -44,6 +45,19 @@ function Curly({ ar, frame, color }) {
   return <path d={`M${f1(x1)},${f1(y1)} Q${f1(cx)},${f1(cy)} ${f1(x2)},${f1(y2)}`} fill="none" stroke={color} strokeWidth="6.5" strokeLinecap="round" markerEnd={ar.kind === "half" ? "url(#mech-half)" : "url(#mech-ah)"} data-testid={`mech-arrow-${ar.id}`} data-arrow={ar.id} data-kind={ar.kind === "half" ? "half" : "full"} />;
 }
 
+/** The two bonding electrons ON a bond (same maths as the 3D <BondElectrons/>): two big dots, amber and blue, side by side along the bond (t = 0), or the pair arriving at one atom (t = 1). */
+function BondDots({ be, A, B, ra, rb, ink }) {
+  const st = bondElectronState({ A: [A[0], A[1], 0], B: [B[0], B[1], 0], mode: be.mode, to: be.to === be.a ? "a" : "b", t: 0, rA: ra, rB: rb });
+  return (<g data-be-bond={`${be.a}|${be.b}`} data-be-mode={be.mode} data-be-state="intact">{st.dots.map((d) => <circle key={d.id} cx={f1(d.pos[0])} cy={f1(d.pos[1])} r="10.5" fill={d.color} stroke={ink === "#fff" ? "#fff" : "#0f172a"} strokeWidth="2.5" data-be={BE_NAMES[d.id]} />)}</g>);
+}
+/** Per-atom tints for ONE row: which atoms hold the bonding electrons of a bond that has broken (after) / is about to form (before). */
+function tintsFor(frame, ri, atomsOfRow) {
+  const out = {}; const at = Object.fromEntries(atomsOfRow.map((a) => [a.id, a]));
+  for (const be of frame.be ?? []) { const after = be.kind === "form" ? ri === 0 : ri === 1; if (!after) continue; const A = at[be.a]; const B = at[be.b];
+    if (be.mode === "heterolytic" && be.to) { const T = at[be.to]; const O = at[be.to === be.a ? be.b : be.a]; if (T?.lp?.length) { const want = O ? ((Math.atan2(O.y - T.y, O.x - T.x) * 180) / Math.PI + 360) % 360 : 0; let best = 0; let bd = 1e9; T.lp.forEach((deg, i) => { const dd = Math.abs((((deg - want) % 360) + 540) % 360 - 180); if (dd < bd) { bd = dd; best = i; } }); out[T.id] = { ...(out[T.id] ?? {}), lp: best }; } }
+    else { if (A) out[A.id] = { ...(out[A.id] ?? {}), dot: 0 }; if (B) out[B.id] = { ...(out[B.id] ?? {}), dot: 1 }; } }
+  return out;
+}
 export default function MechanismFigure({ frame, ink = "#111827", arrowColor = "#c0261b", label, className = "mech-svg", phase = null }) {
   const pad = 0.5; const W = frame.width; const H = frame.height; const x0 = -pad * S; const y0 = -pad * S; const vw = (W + pad * 2) * S; const vh = (H + pad * 2) * S;
   const rows = frame.rows;
@@ -53,11 +67,12 @@ export default function MechanismFigure({ frame, ink = "#111827", arrowColor = "
       {rows.map((row, ri) => (<g key={ri} data-row={ri}>
         {row.map((it, i) => {
           if (it.type === "plus") { const [x, y] = P([(it.x0 + it.x1) / 2, it.y]); return <text key={i} x={f1(x)} y={f1(y + 16)} textAnchor="middle" fontSize="54" fontWeight="700" fill={ink}>+</text>; }
-          const d = it.d; const idx = Object.fromEntries(d.atoms.map((a) => [a.id, a]));
+          const d = it.d; const idx = Object.fromEntries(d.atoms.map((a) => [a.id, a])); const rowAtoms = row.flatMap((x) => x.d?.atoms ?? []); const tints = tintsFor(frame, ri, rowAtoms);
           return (<g key={i} data-species={it.role} data-testid={`mech-${it.role}`}>
             {it.lobes && (() => { const c = d.atoms.find((a) => a.id === d.root); const [x, y] = P([c.x, c.y]); return <g data-lobes="1" aria-label="empty p orbital"><ellipse cx={f1(x - 62)} cy={f1(y)} rx="54" ry="30" fill="#a78bfa" fillOpacity="0.28" stroke="#7c3aed" strokeDasharray="7 6" strokeWidth="3" /><ellipse cx={f1(x + 62)} cy={f1(y)} rx="54" ry="30" fill="#a78bfa" fillOpacity="0.28" stroke="#7c3aed" strokeDasharray="7 6" strokeWidth="3" /></g>; })()}
             {d.bonds.map((b, bi) => <Bond key={bi} b={b} a={idx[b.a]} c={idx[b.b]} ink={ink} />)}
-            {d.atoms.map((a) => <Atom key={a.id} a={a} ink={ink} />)}
+            {d.atoms.map((a) => <Atom key={a.id} a={a} ink={ink} tint={tints[a.id]} />)}
+            {(frame.be ?? []).filter((be) => (be.kind === "form" ? ri === 1 : ri === 0) && idx[be.a] && idx[be.b]).map((be) => <BondDots key={`${be.a}${be.b}`} be={be} A={P([idx[be.a].x, idx[be.a].y])} B={P([idx[be.b].x, idx[be.b].y])} ra={lr(idx[be.a])} rb={lr(idx[be.b])} ink={ink} />)}
             {it.type === "ts" && (() => { const [bx0, by0] = P([it.bb.x0 - 0.25, it.bb.y1 + 0.1]); const [bx1, by1] = P([it.bb.x1 + 0.35, it.bb.y0 - 0.1]); const q = it.charge; return (<g data-testid="mech-ts-bracket"><path d={`M${f1(bx0 + 26)},${f1(by0)} H${f1(bx0)} V${f1(by1)} H${f1(bx0 + 26)}`} fill="none" stroke={ink} strokeWidth="6" /><path d={`M${f1(bx1 - 26)},${f1(by0)} H${f1(bx1)} V${f1(by1)} H${f1(bx1 - 26)}`} fill="none" stroke={ink} strokeWidth="6" /><text x={f1(bx1 + 10)} y={f1(by0 + 14)} fontSize="56" fontWeight="800" fill={ink} data-testid="mech-ts-dagger">‡{q ? (q < 0 ? (q < -1 ? `${-q}−` : "−") : (q > 1 ? `${q}+` : "+")) : ""}</text></g>); })()}
           </g>);
         })}

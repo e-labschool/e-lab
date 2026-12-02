@@ -1,4 +1,7 @@
 # e-Lab.school — Polymer Studio
+
+> **Revision (UX rework).** Sections of this spec that describe the Repeating Unit Explorer tab, the six-way representation control, the properties activities (packing, forces between chains, material classes) and "instantaneous first dimerisation" are superseded by `POLYMER_STUDIO.md` and `POLYMER_STUDIO_STATUS.md`. The simulation now has three tabs (Addition, Condensation, Structure), bond-level electron animation behind a Polymerise button, and two toggles (Show repeating unit, Find monomer(s)).
+
 ## From Monomers to Materials
 
 ## 1. Project objective

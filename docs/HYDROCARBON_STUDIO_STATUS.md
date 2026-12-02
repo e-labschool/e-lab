@@ -60,3 +60,14 @@ line by line beyond its pass / fail run.
 - **Whole-molecule tools**: tap empty space (it also clears any atom / bond selection) to select the molecule; a round turn handle (drag = rigid rotation of the model about its centre, bond lengths and the graph unchanged, camera untouched) and a dustbin (removes the molecule; Undo brings it back). Both 48 px. Atom / bond delete is kept. Tested: `spinCoords` is pure and tested in `scripts/test-hydrocarbon-builder.mjs`; real mouse events in `scripts/verify-learn-explore.mjs hydro` (turn is rigid, graph and camera unchanged, delete empties the canvas).
 - **Not done / limits**: library molecules are not tiles in the Explore tray (they remain under More); a molecule is turned about the model axes with the camera fixed, so the structure is rotated, not re-drawn; one molecule at a time in Smart mode, so "each molecule" means that molecule (Manual mode separate fragments share one selection). jsdom has no 3D projection, so the tool buttons are verified in Chromium only.
 - **Moved / removed**: LibraryPanel (its MINE constant moved to `ui/learnItems.js`); old tab testids replaced by `le-mode-*` / `learn-item-*`. The older `verify:hydrocarbon` scripts were not re-audited for these testids.
+
+## Global UX pass (smartboard)
+Done:
+* Learn: the big NEXT bar under the 3D canvas walks every molecule in list order (grouped by class, as in the list; then the naming challenge as the last step); the caption gives the name, class and molecular formula; the end button is "Try Explore". "Edit in Explore" is a button over the canvas corner. Nothing is shown before the first press except a blank canvas with the instruction.
+* The canvas fills the stage column (73 % of a 1366 x 768 viewport, 81 % at 1920 x 1080); the idealised-model note stays in the canvas corner.
+* Pointer: OrbitControls with the shared settings (drag orbits, wheel zoom, right / middle / Shift / two-finger pan); tap selects an atom or bond as before. HS shows ONE molecule, so there is no separate "move this molecule" gesture (panning moves it).
+* Sticky Learn list and analysis panel, flex-column root with a sticky header on medium / narrow screens (the page scrolls under it), standalone small windows no longer clip the bottom of the sim, dark toolbar.
+Not applicable: BondElectrons (no reactions). Limits: canvas 62 % at 1024 x 768 (the analysis panel moves below on narrow layouts).
+Tests: `test-organic-ux.mjs` (Next walks all molecules plus the challenge, Back, end button).
+
+Shared behaviour, API and adoption notes: `docs/SHARED_ORGANIC_UX.md`. Tests: `npm run test:organic-ux`, `npm run verify:organic-ux`. Verified with software WebGL (SwiftShader) and a mouse only (no real touch hardware / GPU).

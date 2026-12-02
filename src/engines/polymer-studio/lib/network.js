@@ -1,7 +1,6 @@
-// COARSE-GRAINED POLYMER MODELS (qualitative, NOT atom-resolved).  A 2D bead-spring picture: each bead stands for a stretch of chain, springs keep neighbours near their rest length, soft
-// repulsion stops chains overlapping, covalent cross-links are extra springs between chains.  The numbers inside (spring constants, noise) are arbitrary units of the drawing: they are never
-// shown as forces, stresses or temperatures.  What it shows is qualitative: chains uncoil and align when pulled, cross-links stop chains sliding past one another and let a network
-// recover, heating lets free chains diffuse while cross-linked ones stay tied.
+// COARSE-GRAINED POLYMER PICTURE (qualitative, NOT atom-resolved), used by the Structure tab.  A 2D bead-spring drawing: each bead stands for a stretch of chain, springs keep neighbours near
+// their rest length, soft repulsion stops chains overlapping, covalent cross-links are extra springs between chains.  The numbers inside are arbitrary units of the drawing: never shown as
+// forces, stresses or temperatures.
 const mulberry = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 export const W = 40; export const H = 24; const REST = 1.0; const RMIN = 0.85;
 export const LEVELS = { none: 0, light: 1, high: 4 }; // cross-links per chain (drawing parameter)
@@ -40,23 +39,4 @@ export function relax(net, steps = 10, init = false) {
     for (let i = 0; i < B.length; i += 1) for (let j = i + 1; j < B.length; j += 1) { const dx = B[j].x - B[i].x; const dy = B[j].y - B[i].y; if (Math.abs(dx) > RMIN || Math.abs(dy) > RMIN) continue; const d = Math.hypot(dx, dy) || 1e-6; if (d < RMIN) { const f = 3.0 * (RMIN - d) / d; fx[i] -= f * dx; fy[i] -= f * dy; fx[j] += f * dx; fy[j] += f * dy; } }
     for (let i = 0; i < B.length; i += 1) { const b = B[i]; if (b.grip && !init) continue; if (noise) { fx[i] += (net.rnd() - 0.5) * noise * 12; fy[i] += (net.rnd() - 0.5) * noise * 12; } b.x += dt * fx[i]; b.y += dt * fy[i]; const wx = W + (b.grip ? 0 : 0); b.x = Math.max(0.5, Math.min(wx * 3 - 0.5, b.x)); b.y = Math.max(0.5, Math.min(H - 0.5, b.y)); }
   }
-}
-/** Pull the grips: strain s >= 0 moves the right grip by s * W to the right (left grip fixed).  Then relax. */
-export function pull(net, strain, steps = 14) {
-  net.strain = strain; for (const b of net.beads) if (b.grip === "R") { b.x = b.x0 + strain * W; b.y = b.y0; } else if (b.grip === "L") { b.x = b.x0; b.y = b.y0; }
-  relax(net, steps);
-}
-export const orient = (net) => { let s = 0; let n = 0; for (const [i, j] of net.bonds) { const dx = net.beads[j].x - net.beads[i].x; const dy = net.beads[j].y - net.beads[i].y; const l = Math.hypot(dx, dy) || 1; s += (dx * dx - dy * dy) / (l * l); n += 1; } return n ? s / n : 0; }; // 1 = all bonds along the pull, 0 = random
-export const extent = (net) => { const xs = net.beads.map((b) => b.x); return Math.max(...xs) - Math.min(...xs); };
-export const displacement = (net) => net.beads.reduce((s, b) => s + Math.hypot(b.x - b.x0, b.y - b.y0), 0) / net.beads.length;
-/** Drift of the chain centres from their start (for the heating demonstration): free chains diffuse, cross-linked ones stay tied. */
-export const drift = (net) => { const cs = new Map(); for (const b of net.beads) { const e = cs.get(b.c) ?? { x: 0, y: 0, x0: 0, y0: 0, n: 0 }; e.x += b.x; e.y += b.y; e.x0 += b.x0; e.y0 += b.y0; e.n += 1; cs.set(b.c, e); } return [...cs.values()].reduce((s, e) => s + Math.hypot((e.x - e.x0) / e.n, (e.y - e.y0) / e.n), 0) / cs.size; };
-/** Linear vs branched packing picture (HDPE-like vs LDPE-like): parallel chains whose side branches push neighbours apart.  Returns the lines and a per-segment "ordered" flag measured from the spacing. */
-export function packing({ branches = 0, chains = 9, length = 34, seed = 5 } = {}) {
-  const rnd = mulberry(seed); const SP = 1.0; const lines = []; const bumps = [];
-  const total = Math.round(branches * chains); const spots = []; for (let k = 0; k < total; k += 1) spots.push({ c: Math.floor(rnd() * chains), x: 2 + rnd() * (length - 4), up: rnd() < 0.5 ? 1 : -1, len: 1.6 + Math.floor(rnd() * 3) * 0.5 });
-  const dy = (c, x) => { let d = 0; for (const s of spots) { const own = s.c === c; const near = s.c === c + (s.up > 0 ? 1 : -1); const w = Math.exp(-((x - s.x) ** 2) / 3.5); if (near) d += s.up * s.len * 0.38 * w; if (own) d -= s.up * 0.04 * w; } return d; };
-  for (let c = 0; c < chains; c += 1) { const pts = []; for (let k = 0; k <= length; k += 1) pts.push([k, c * SP * 1.5 + dy(c, k)]); lines.push({ c, pts }); }
-  const ordered = []; for (let c = 0; c + 1 < chains; c += 1) for (let k = 0; k < length; k += 1) { const gap = lines[c + 1].pts[k][1] - lines[c].pts[k][1]; ordered.push({ c, k, ok: Math.abs(gap - SP * 1.5) < 0.18 }); }
-  return { lines, branches: spots, ordered, orderedShare: ordered.filter((o) => o.ok).length / ordered.length, length, chains };
 }

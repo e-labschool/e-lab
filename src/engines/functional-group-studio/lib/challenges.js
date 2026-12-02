@@ -30,7 +30,15 @@ export const BANK = {
   ],
 };
 const graphs = new Map(); const gOf = (s) => { if (!graphs.has(s)) graphs.set(s, parseSmiles(s)); return graphs.get(s); };
-export function questions(type, level) { return BANK[type].filter((q) => q.level === level).map((q, i) => ({ type, level, index: i, smiles: q.smiles, graph: gOf(q.smiles), meta: q })); }
+export function questions(type, level) {
+  const out = []; for (const q of BANK[type].filter((x) => x.level === level)) {
+    const graph = gOf(q.smiles);
+    if (type === "identify") { for (const target of identifyTargets(graph, q)) out.push({ type, level, index: out.length, smiles: q.smiles, graph, meta: q, target, choices: identifyChoices(graph, target, q, level) }); }
+    else if (type === "classify") out.push({ type, level, index: out.length, smiles: q.smiles, graph, meta: q, examine: classifyTarget(graph) });
+    else out.push({ type, level, index: out.length, smiles: q.smiles, graph, meta: q });
+  }
+  return out;
+}
 export const questionAt = (type, level, i) => { const qs = questions(type, level); return qs.length ? qs[((i % qs.length) + qs.length) % qs.length] : null; };
 
 // ---- Identify Group ---------------------------------------------------------------------------------------------------------------------------------------
@@ -124,3 +132,39 @@ export function checkIdentifyMain(g, answer) {
   if (r.correct && want.length && !want.includes(r.group.type)) return { ...r, correct: false, feedback: `That is a genuine group (${r.group.type}), but this question asks for the principal functional group of the molecule: look for ${[...new Set(want)].join(" / ")}.` };
   return r;
 }
+
+
+// ---- ONE-STEP Identify and Classify (no atom picking) --------------------------------------------------------------------------------------------------------
+// The molecule is shown with the target group highlighted; the student answers with ONE tap on a big name button and gets specific feedback at once.
+const PRIORITY = ["carboxylic acid", "ester", "acyl chloride", "amide", "nitrile", "aldehyde", "ketone", "phenol", "alcohol", "amine", "ether", "halogenoalkane", "alkyne", "alkene", "aromatic ring"];
+const rank = (t) => { const i = PRIORITY.indexOf(t); return i < 0 ? 99 : i; };
+const article = (t) => (/^[aeiou]/.test(t) ? `an ${t}` : `a ${t}`);
+/** The group(s) a question is about.  Ordinary question: the principal group.  "all" molecules (several groups, harder levels): one question per group, each asking "which group is circled?". */
+export function identifyTargets(g, meta = {}) {
+  const groups = recogniseGroups(g); if (!groups.length) return [];
+  const seen = new Set(); const uniq = groups.filter((x) => (seen.has(x.type) ? false : (seen.add(x.type), true))).sort((a, b) => rank(a.type) - rank(b.type));
+  const main = describe(g).analysis.principal?.groups?.[0]; const first = main ? (groups.find((x) => x.id === main.id) ?? uniq[0]) : uniq[0];
+  if (!meta.all) return [first];
+  return uniq.filter((x) => x.type !== "aromatic ring" || uniq.length === 1);
+}
+const CONFUSED = { alcohol: ["ether", "phenol", "carboxylic acid"], ether: ["alcohol", "ester", "ketone"], ketone: ["aldehyde", "ester", "alcohol"], aldehyde: ["ketone", "carboxylic acid", "alcohol"], "carboxylic acid": ["ester", "alcohol", "aldehyde"], ester: ["carboxylic acid", "ether", "ketone"], amine: ["amide", "nitrile", "alcohol"], amide: ["amine", "ester", "nitrile"], nitrile: ["alkyne", "amine", "amide"], alkene: ["alkyne", "aromatic ring", "alkane"], alkyne: ["nitrile", "alkene", "aromatic ring"], halogenoalkane: ["acyl chloride", "alcohol", "amine"], "acyl chloride": ["halogenoalkane", "carboxylic acid", "ester"], phenol: ["alcohol", "aromatic ring", "ether"], "aromatic ring": ["alkene", "phenol", "alkyne"] };
+/** Name buttons for one question: the right group, the group it is most easily confused with (`versus`), the other groups present, then plausible look-alikes.  Alphabetical, so the answer is never in a fixed position. */
+export function identifyChoices(g, target, meta = {}, level = "foundation") {
+  const want = level === "foundation" ? 4 : level === "intermediate" ? 5 : 6; const out = [target.type]; const add = (t) => { if (t && GROUP_CHOICES.includes(t) && !out.includes(t) && out.length < want) out.push(t); };
+  add(meta.versus); for (const x of recogniseGroups(g)) add(x.type); for (const t of CONFUSED[target.type] ?? []) add(t); for (const t of GROUP_CHOICES) add(t);
+  return out.sort((a, b) => a.localeCompare(b));
+}
+/** Check ONE tap.  Returns { correct, feedback } with feedback that names what the student chose and why it is or is not this group. */
+export function checkIdentifyPick(g, target, pick) {
+  const groups = recogniseGroups(g); const is = (t) => WHY[t]?.is ?? ""; const not = WHY[target.type]?.notThis;
+  if (pick === target.type) return { correct: true, group: target, feedback: `Yes: ${is(target.type)}${not ? ` (${not})` : ""}`.trim() };
+  const elsewhere = groups.find((x) => x.type === pick);
+  if (elsewhere) return { correct: false, pickPresent: true, feedback: `This molecule does contain ${article(pick)}, but it is not the highlighted group. The highlighted atoms are ${article(target.type)}: ${is(target.type)}` };
+  return { correct: false, pickPresent: false, feedback: `There is no ${pick} here (${pick[0].toUpperCase()}${pick.slice(1)}: ${is(pick)}) The highlighted atoms are ${article(target.type)}: ${is(target.type)}${not ? ` ${not}` : ""}`.replace(/\s+/g, " ").trim() };
+}
+/** Classify: which atom to examine (auto-highlighted) and what it is.  { atom, atoms, group, kind, word, explanation }. */
+export function classifyTarget(g) {
+  const cls = describe(g).classification.find((c) => c.applicable && c.kind && c.kind !== "special"); if (!cls) return null;
+  return { atom: cls.atom, atoms: [...cls.group.atoms], group: cls.group.type, word: cls.kind, explanation: cls.explanation, on: cls.group.type === "amine" || cls.group.type === "amide" ? "nitrogen" : "carbon" };
+}
+export const checkClassifyPick = (g, word) => { const t = classifyTarget(g); if (!t) return { correct: false, feedback: "This molecule has nothing to classify here." }; return checkClassify(g, { atom: t.atom, word }); };

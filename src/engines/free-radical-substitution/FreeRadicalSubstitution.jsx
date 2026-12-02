@@ -27,7 +27,7 @@ import "./FreeRadicalSubstitution.css";
 // FREE RADICAL SUBSTITUTION -- Reactions & Mechanisms.  Two tabs: Bond Fission | Free Radical Substitution.  The chemistry, the geometry and the drag maths live in ./lib
 // (pure, tested); this file only presents them.  No curriculum labels appear anywhere in the UI (checked by the tests).
 const TABS = [{ id: "fission", label: "Bond Fission" }, { id: "frs", label: "Free Radical Substitution" }];
-const DEFAULT_VIEW = { space: false, electrons: false, arrows: false, labels: true, charges: true, orbitals: false, orbOpacity: 0.45, tsMark: true, mode: "move", depth: false, reduced: false, locked: false };
+const DEFAULT_VIEW = { space: false, electrons: false, arrows: false, labels: true, charges: true, orbitals: false, orbOpacity: 0.45, tsMark: true, bondE: true, mode: "move", depth: false, reduced: false, locked: false };
 const MODES = [{ id: "learn", label: "Learn" }, { id: "explore", label: "Explore" }];
 const hasCH = (smiles) => envsOf2(smiles).length > 0;
 const envsOf2 = (smiles) => { try { return envsOfSmiles(smiles); } catch { return []; } };
@@ -80,7 +80,8 @@ function Shell({ config }) {
                   {tab === "frs" && <Toggle checked={viewState.tsMark} onChange={(v) => setView({ tsMark: v })} testId="opt-ts">Mark the transition state ‡</Toggle>}
                 </fieldset>
                 <fieldset><legend>Electrons</legend>
-                  <Toggle checked={tab === "fission" ? fisEl : viewState.electrons} onChange={(v) => (tab === "fission" ? setFisEl(v) : setView({ electrons: v }))} testId="opt-electrons">Electrons (conceptual markers)</Toggle>
+                  <Toggle checked={viewState.bondE} onChange={(v) => setView({ bondE: v })} testId="opt-bond-electrons">Bond electrons: the two electrons of a bond that breaks or forms</Toggle>
+                  <Toggle checked={tab === "fission" ? fisEl : viewState.electrons} onChange={(v) => (tab === "fission" ? setFisEl(v) : setView({ electrons: v }))} testId="opt-electrons">All electrons (bonding pairs, lone pairs, radical electrons)</Toggle>
                   <Toggle checked={viewState.arrows} onChange={(v) => setView({ arrows: v })} testId="opt-arrows">Curly arrows (fishhook = one electron)</Toggle>
                   <Toggle checked={viewState.orbitals} onChange={(v) => setView({ orbitals: v })} testId="opt-orbitals">Orbitals (qualitative sketch)</Toggle>
                 </fieldset>
@@ -113,8 +114,8 @@ function Shell({ config }) {
           <Btn icon={BookOpen} on={mech} onClick={() => setMech((m) => !m)} testId="mechanism" label="Mechanism: show the 2D mechanism with electron arrows" className="fr-big">Mechanism</Btn>
         </div>)}
       <main className="fr-main">
-        {tab === "fission" && <FissionWorkspace key="fission" scene={fis.current} view={view} apiRef={apiRef} reduced={reduced} fmode={fmode} molecule={molecule} present={present} mode={mode} mech={mech} onMech={() => setMech(false)} fine={fine} onFine={() => setFine((v) => !v)} trayOpen={trayOpen} onTray={() => setTrayOpen((v) => !v)} />}
-        {tab === "frs" && (<Workspace key="frs" scene={scene} view={view} apiRef={apiRef} reduced={reduced} stage={stage} X={X} opts={opts} substrateLabel={label} mode={mode} onStage={onStage} onBlank={() => blank(scene, stage)}
+        {tab === "fission" && <FissionWorkspace key="fission" scene={fis.current} view={view} apiRef={apiRef} reduced={reduced} fmode={fmode} molecule={molecule} present={present} mode={mode} onExplore={() => { setMode("explore"); setPop(null); }} mech={mech} onMech={() => setMech(false)} fine={fine} onFine={() => setFine((v) => !v)} trayOpen={trayOpen} onTray={() => setTrayOpen((v) => !v)} />}
+        {tab === "frs" && (<Workspace key="frs" scene={scene} view={view} apiRef={apiRef} reduced={reduced} stage={stage} X={X} opts={opts} substrateLabel={label} mode={mode} onStage={onStage} onExplore={() => { setMode("explore"); setPop(null); }} onBlank={() => blank(scene, stage)}
           present={present} energy={panel.energy} onEnergy={(v) => setPanel((p) => ({ ...p, energy: v }))} mech={mech} onMech={() => setMech(false)} fine={fine} onFine={() => setFine((v) => !v)} trayOpen={trayOpen} onTray={() => setTrayOpen((v) => !v)}
           panels={panel.selectivity && !present && envs.length > 0 ? <Selectivity substrateId={substrate} smiles={smiles} X={X} envKey={key} onPick={(k) => setEnvKey(k)} onClose={() => setPanel((p) => ({ ...p, selectivity: false }))} /> : null}>
           {noCH && <p className="fr-unsupported" role="status" data-testid="fr-noch">{label}: this molecule has no C–H bond, so a halogen radical has nothing to abstract: the series stops here. The molecule and the radical can still be moved, but no reaction is offered.</p>}
