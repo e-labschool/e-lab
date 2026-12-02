@@ -174,3 +174,20 @@
 .iso-root[data-layout="narrow"] [data-testid="polar-read"], .iso-root[data-layout="narrow"] [data-testid="polar-note"] { height: auto; white-space: normal; }
 .iso-root .iso-malus-i b small { font-size: 14px; font-weight: 700; color: var(--iso-soft); } .iso-root .iso-malus-row { font-size: 12px; white-space: nowrap; } .iso-root .iso-malus-i b { font-size: 26px; }
 .iso-root .iso-dialcard .iso-dial { width: min(5rem, 100%); }
+
+/* ---- Learn | Explore shell (shared-learn-explore) ---- */
+.iso-root { --le-card: var(--iso-card); --le-line: var(--iso-line); --le-ink: var(--iso-ink); --le-soft: var(--iso-soft); --le-accent: var(--iso-accent2); --le-bigink: var(--iso-ink); --le-bigink2: var(--iso-ink); }
+.iso-modewrap { flex: 1 1 200px; display: flex; justify-content: center; }
+.iso-main.has-list { grid-template-columns: 250px minmax(0, 1fr); } .iso-main.has-list.is-present, .iso-root[data-presenting="1"] .iso-main.has-list { grid-template-columns: minmax(0, 1fr); }
+.iso-main .le-learnlist { overflow: auto; } .iso-main .le-exbtn { font-size: 15px; min-height: 50px; padding: 6px 10px; }
+.iso-main-explore { grid-template-columns: minmax(0, 1fr); }
+.iso-explore { min-height: 0; min-width: 0; display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 8px; } .iso-explore.tray-closed { grid-template-columns: 56px minmax(0, 1fr); }
+.iso-root[data-presenting="1"] .iso-explore { grid-template-columns: minmax(0, 1fr); }
+.iso-excol { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.iso-exstage { position: relative; flex: 1 1 0; min-height: 300px; border: 1px solid var(--iso-line); border-radius: 14px; background: var(--iso-stagebg); overflow: hidden; }
+.iso-exstage > .iso-stage { position: absolute; inset: 0; } .iso-exstage .le-blank { position: absolute; inset: 0; }
+.iso-root[data-theme="dark"] .le-blankmsg { color: #e2e8f0; }
+.iso-exinfo { margin: 0; padding: 8px 12px; min-height: 44px; display: flex; align-items: center; background: var(--iso-card); border: 1px solid var(--iso-line); border-radius: 10px; font-size: 15px; font-weight: 600; line-height: 1.35; }
+@media (max-width: 760px) { .iso-explore, .iso-explore.tray-closed, .iso-main.has-list { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; } .iso-explore .le-tray-scroll { flex-direction: row; overflow-x: auto; } .iso-explore .le-tile { min-width: 190px; } }
+.iso-root[data-layout="narrow"] .iso-explore, .iso-root[data-layout="narrow"] .iso-explore.tray-closed, .iso-root[data-layout="narrow"] .iso-main.has-list { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
+.iso-root .s3d-keyhint { display: none !important; } /* hints live in Help and the bottom info line only */

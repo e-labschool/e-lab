@@ -9,7 +9,7 @@ import useReducedMotion from "../shared-3d/useReducedMotion.js";
 import { useElementSize, useIsDark, layoutClass } from "../mole-lab/ui/hooks.js";
 import { stepClock } from "./lib/clock.js";
 import { Scene } from "./lib/scene.js";
-import { buildStage, continueChain, envsOf, STAGES } from "./lib/presets.js";
+import { buildStage, blank, STAGES } from "./lib/presets.js";
 import { SUBSTRATES, SERIES, getSubstrate, exampleLabel } from "./data/examples.js";
 import { HALOGENS } from "./data/chemdata.js";
 import { HELP, MORE_INFO, MODEL_NOTE } from "./data/text.js";
@@ -27,7 +27,7 @@ import "./FreeRadicalSubstitution.css";
 // FREE RADICAL SUBSTITUTION -- Reactions & Mechanisms.  Two tabs: Bond Fission | Free Radical Substitution.  The chemistry, the geometry and the drag maths live in ./lib
 // (pure, tested); this file only presents them.  No curriculum labels appear anywhere in the UI (checked by the tests).
 const TABS = [{ id: "fission", label: "Bond Fission" }, { id: "frs", label: "Free Radical Substitution" }];
-const DEFAULT_VIEW = { space: false, electrons: false, arrows: false, labels: true, charges: true, orbitals: false, orbOpacity: 0.45, guide: true, tsMark: true, mode: "move", depth: false, reduced: false, locked: false };
+const DEFAULT_VIEW = { space: false, electrons: false, arrows: false, labels: true, charges: true, orbitals: false, orbOpacity: 0.45, tsMark: true, mode: "move", depth: false, reduced: false, locked: false };
 const MODES = [{ id: "learn", label: "Learn" }, { id: "explore", label: "Explore" }];
 const hasCH = (smiles) => envsOf2(smiles).length > 0;
 const envsOf2 = (smiles) => { try { return envsOfSmiles(smiles); } catch { return []; } };
@@ -49,10 +49,10 @@ function Shell({ config }) {
   const envs = useMemo(() => (noCH ? [] : envsOfSmiles(smiles, X)), [smiles, X, noCH]); const env = envs.find((e) => e.key === envKey) ?? envs[0]; const key = env?.key ?? null;
   const opts = { smiles, X, envKey: key }; const scene = frs.current;
   const label = series > 0 ? `${SERIES(X)[series].name} + ${HALOGENS[X].name}` : exampleLabel(substrate, X);
-  const build = useCallback((st = stage) => { if (!hasCH(smiles)) { scene.reset(); scene.stage = st; scene.addSpecies(smiles, [-2.4, 0, 0]); scene.addSpecies(`${X}•`, [3.6, 0.4, 0]); scene.notify(); return; } buildStage(scene, st, { smiles, X, envKey: key }); }, [scene, stage, smiles, X, key]);
+  const build = useCallback((st = stage) => { blank(scene, st); }, [scene, stage]); // the canvas is BLANK on every stage and tab: species come only from the tray (Explore) or from one reaction button (Learn)
   const built = useRef(""); const sig = `${smiles}|${X}|${key}`;
-  useEffect(() => { if (built.current !== sig) { built.current = sig; if (mode !== "learn") build(); } }, [sig, build, mode]); // Learn restarts its own lesson from the first step
-  const onStage = (st) => { setStage(st); build(st); bump((n) => n + 1); }; // each stage starts clean (a jump never leaves earlier clutter in view); Continue Chain is what keeps products and radicals
+  useEffect(() => { if (built.current !== sig) { built.current = sig; build(); } }, [sig, build]);
+  const onStage = (st) => { setStage(st); blank(scene, st); bump((n) => n + 1); }; // each stage starts clean (a jump never leaves earlier clutter in view); Continue Chain is what keeps products and radicals
   useEffect(() => { globalThis.__FRS_TEST = { markers: (which) => electronMarkers(which === "fission" ? fis.current : scene), scene: () => scene, fission: () => fis.current, api: () => apiRef.current, advance: (ms) => stepClock(ms), state: () => ({ tab, mode, mech, fine, trayOpen, stage, substrate, X, series, envKey: key, present, layout, pop, panel, view: { ...viewState } }), setTab, setMode, setMech, setStage: onStage, setSubstrate, setX, setSeries, setEnv: setEnvKey, setView: (v) => setViewState((s) => ({ ...s, ...v })), rebuild: () => build() }; return () => { delete globalThis.__FRS_TEST; }; });
   useEffect(() => { if (!present) return undefined; const esc = (e) => { if (e.key === "Escape") setPresent(false); }; document.addEventListener("keydown", esc, true); return () => document.removeEventListener("keydown", esc, true); }, [present]);
   const setView = (patch) => setViewState((s) => ({ ...s, ...patch })); const flip = (k) => setPanel((p) => ({ ...p, [k]: !p[k] }));
@@ -77,7 +77,6 @@ function Shell({ config }) {
                   <Toggle checked={viewState.space} onChange={(v) => setView({ space: v })} testId="opt-space">Space-filling</Toggle>
                   <Toggle checked={viewState.labels} onChange={(v) => setView({ labels: v })} testId="opt-labels">Atom labels</Toggle>
                   <Toggle checked={viewState.charges} onChange={(v) => setView({ charges: v })} testId="opt-charges">Charges and radical dots</Toggle>
-                  {tab === "frs" && <Toggle checked={viewState.guide} onChange={(v) => setView({ guide: v })} testId="opt-guide">Approach guide line</Toggle>}
                   {tab === "frs" && <Toggle checked={viewState.tsMark} onChange={(v) => setView({ tsMark: v })} testId="opt-ts">Mark the transition state ‡</Toggle>}
                 </fieldset>
                 <fieldset><legend>Electrons</legend>
@@ -98,8 +97,8 @@ function Shell({ config }) {
       {!present && (
         <div className="fr-toolbar" data-testid="toolbar">
           {tab === "fission" && (<>
-            {mode !== "learn" && <Seg value={fmode} onChange={setFmode} label="Type of bond fission" testId="fr-fmode" options={[{ id: "homolytic", label: "Homolytic" }, { id: "heterolytic", label: "Heterolytic" }, { id: "compare", label: "Compare" }]} />}
-            {(mode === "learn" || fmode === "compare") ? (<>{bondSel("homolytic", molecule.homolytic, (v) => setMolecule({ ...molecule, homolytic: v }), "fr-mol-h", "Homolytic bond")}{bondSel("heterolytic", molecule.second, (v) => setMolecule({ ...molecule, second: v }), "fr-mol-het", "Heterolytic bond")}</>) : bondSel(fmode, molecule[fmode], (v) => setMolecule({ ...molecule, [fmode]: v }), "fr-mol", "Bond")}
+            {mode !== "learn" && <Seg value={fmode} onChange={setFmode} label="Type of bond fission" testId="fr-fmode" options={[{ id: "homolytic", label: "Homolytic" }, { id: "heterolytic", label: "Heterolytic" }]} />}
+            {mode === "learn" ? (<>{bondSel("homolytic", molecule.homolytic, (v) => setMolecule({ ...molecule, homolytic: v }), "fr-mol-h", "Homolytic bond")}{bondSel("heterolytic", molecule.second, (v) => setMolecule({ ...molecule, second: v }), "fr-mol-het", "Heterolytic bond")}</>) : null}
           </>)}
           {tab === "frs" && (<>
             <label className="fr-select"><span>Alkane</span><select value={substrate} onChange={(e) => pickSub(e.target.value)} data-testid="substrate" aria-label="Alkane">{SUBSTRATES.map((s) => <option key={s.id} value={s.id}>{s.label} ({s.formula})</option>)}</select></label>
@@ -114,8 +113,8 @@ function Shell({ config }) {
           <Btn icon={BookOpen} on={mech} onClick={() => setMech((m) => !m)} testId="mechanism" label="Mechanism: show the 2D mechanism with electron arrows" className="fr-big">Mechanism</Btn>
         </div>)}
       <main className="fr-main">
-        {tab === "fission" && <FissionWorkspace key="fission" scene={fis.current} view={view} apiRef={apiRef} reduced={reduced} fmode={fmode} molecule={molecule} present={present} mode={mode} mech={mech} onMech={() => setMech(false)} fine={fine} onFine={() => setFine((v) => !v)} />}
-        {tab === "frs" && (<Workspace key="frs" scene={scene} view={view} apiRef={apiRef} reduced={reduced} stage={stage} X={X} opts={opts} substrateLabel={label} mode={mode} onStage={onStage} setStageOnly={setStage} onRebuild={() => { build(); }}
+        {tab === "fission" && <FissionWorkspace key="fission" scene={fis.current} view={view} apiRef={apiRef} reduced={reduced} fmode={fmode} molecule={molecule} present={present} mode={mode} mech={mech} onMech={() => setMech(false)} fine={fine} onFine={() => setFine((v) => !v)} trayOpen={trayOpen} onTray={() => setTrayOpen((v) => !v)} />}
+        {tab === "frs" && (<Workspace key="frs" scene={scene} view={view} apiRef={apiRef} reduced={reduced} stage={stage} X={X} opts={opts} substrateLabel={label} mode={mode} onStage={onStage} onBlank={() => blank(scene, stage)}
           present={present} energy={panel.energy} onEnergy={(v) => setPanel((p) => ({ ...p, energy: v }))} mech={mech} onMech={() => setMech(false)} fine={fine} onFine={() => setFine((v) => !v)} trayOpen={trayOpen} onTray={() => setTrayOpen((v) => !v)}
           panels={panel.selectivity && !present && envs.length > 0 ? <Selectivity substrateId={substrate} smiles={smiles} X={X} envKey={key} onPick={(k) => setEnvKey(k)} onClose={() => setPanel((p) => ({ ...p, selectivity: false }))} /> : null}>
           {noCH && <p className="fr-unsupported" role="status" data-testid="fr-noch">{label}: this molecule has no C–H bond, so a halogen radical has nothing to abstract: the series stops here. The molecule and the radical can still be moved, but no reaction is offered.</p>}

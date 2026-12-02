@@ -23,6 +23,8 @@ export default function useWorkspace(initial, onChange) {
   const replace = useCallback((ws, text = "") => { const s = ref.current; commit({ ...s, ws, history: pushHistory(s.history, s.ws), selection: NONE, message: text ? { text, kind: "ok", n: (s.message?.n ?? 0) + 1 } : null, rev: s.rev + 1, epoch: s.epoch + 1 }); }, [commit]);
   const undo = useCallback(() => { const s = ref.current; const r = hUndo(s.history, s.ws); if (!r) return; commit({ ...s, ws: r.snap, history: r.history, selection: NONE, message: { text: "Undone.", kind: "info", n: (s.message?.n ?? 0) + 1 }, rev: s.rev + 1, epoch: s.epoch + 1 }); }, [commit]);
   const redo = useCallback(() => { const s = ref.current; const r = hRedo(s.history, s.ws); if (!r) return; commit({ ...s, ws: r.snap, history: r.history, selection: NONE, message: { text: "Redone.", kind: "info", n: (s.message?.n ?? 0) + 1 }, rev: s.rev + 1, epoch: s.epoch + 1 }); }, [commit]);
+  /** A pose change of the whole molecule (turn): not an edit, so no undo step and no new revision; the graph and the identity are unchanged. */
+  const turn = useCallback((f) => { const s = ref.current; commit({ ...s, ws: { ...s.ws, coords: f(s.ws.coords) } }); }, [commit]);
   const select = useCallback((sel) => { const s = ref.current; ref.current = { ...s, selection: sel ? { atom: sel.atom ?? null, bond: sel.bond ?? null } : NONE }; setState(ref.current); }, []);
-  return { ws: state.ws, selection: state.selection, message: state.message, rev: state.rev, epoch: state.epoch, canUndo: canUndo(state.history), canRedo: canRedo(state.history), run, replace, undo, redo, select, say, get: () => ref.current };
+  return { ws: state.ws, selection: state.selection, message: state.message, rev: state.rev, epoch: state.epoch, canUndo: canUndo(state.history), canRedo: canRedo(state.history), run, replace, turn, undo, redo, select, say, get: () => ref.current };
 }

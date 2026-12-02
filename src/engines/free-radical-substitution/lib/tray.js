@@ -2,6 +2,7 @@
 // that puts the real species (the same templates the engine uses) into the scene.
 import { template, radicalTemplate, identify } from "./molecules.js";
 import { hydrogenEnvironments } from "./hydrogens.js";
+import { addFissionItem } from "./presets.js";
 import { HALOGENS } from "../data/chemdata.js";
 import { getSubstrate } from "../data/examples.js";
 
@@ -28,3 +29,9 @@ export function trayItems(stage, { smiles = "C", X = "Cl", envKey = null } = {})
 }
 export const trayTitle = { initiation: "Molecules", prop1: "Species", prop2: "Species", termination: "Radicals and products" };
 export { HALOGENS, getSubstrate };
+
+/** Bond Fission tray: molecules whose bond can be dropped on the canvas and broken.  heteroOk: the bond is polar, so a heterolytic fission is offered for it. */
+export function fissionTiles() {
+  return [["Cl2", false], ["Br2", false], ["H2", false], ["HCl", true], ["HBr", true], ["CC(C)(C)Br", true]].map(([key, heteroOk]) => { const t = template(key); const info = idOf(t.graph);
+    return { id: key === "CC(C)(C)Br" ? "tBuBr" : key, key, label: key === "CC(C)(C)Br" ? "(CH₃)₃CBr" : info.display, name: key === "CC(C)(C)Br" ? "2-bromo-2-methylpropane" : info.name ?? "", graph: t.graph, coords: t.coords, radicals: 0, heteroOk, spawn: (sc, p, { mode = "homolytic" } = {}) => addFissionItem(sc, { key, mode }, p) }; });
+}

@@ -134,6 +134,36 @@ const resources = [
     component: () => import("../engines/free-radical-substitution/FreeRadicalSubstitution.jsx"),
   },
   {
+    id: "electrophilic-addition",
+    title: "Electrophilic Addition — Reactions & Mechanisms",
+    resourceType: "simulation",
+    categories: ["simulate","visualize","explore","teach"],
+    status: "live", // live | in-development | planned
+    description: "Drag H–Br, Br₂ or an acid catalyst onto an alkene and watch the π bond react: carbocations and Markovnikov's rule, bridged halonium ions and anti addition, and acid-catalysed hydration, with curly arrows, orbitals, a qualitative energy profile and the stereochemistry of the products on demand.",
+    conceptIds: ["addition-reactions","electrophiles-and-nucleophiles","reaction-mechanism-representation"],
+    component: () => import("../engines/electrophilic-addition/ElectrophilicAddition.jsx"),
+  },
+  {
+    id: "functional-group-studio",
+    title: "Functional Group Studio — Explore, Build & Identify",
+    resourceType: "simulation",
+    categories: ["simulate","visualize","explore","teach"],
+    status: "live", // live | in-development | planned
+    description: "Build, explore and identify the functional groups of organic molecules: 16 classes with graph-driven group highlighting, 3D / displayed / skeletal / condensed formulae, a blank canvas with a tray of groups to drag onto atoms and bonds, primary / secondary / tertiary classification, step-by-step IUPAC naming, and Identify, Classify, Name and Build-from-Name challenges.",
+    conceptIds: ["homologous-series","naming-organic-compounds","structural-isomerism"],
+    component: () => import("../engines/functional-group-studio/FunctionalGroupStudio.jsx"),
+  },
+  {
+    id: "polymer-studio",
+    title: "Polymer Studio — From Monomers to Materials",
+    resourceType: "simulation",
+    categories: ["simulate","visualize","explore","teach"],
+    status: "live", // live | in-development | planned
+    description: "Build addition and condensation polymers from monomers on a blank canvas and watch the bonds change: C=C opening in addition polymerisation, ester and amide links with real water or HCl released in condensation, chain length, end groups and six linked representations; find and validate repeating units with draggable brackets, and link chain structure to properties on a clearly labelled, qualitative coarse-grained model.",
+    conceptIds: ["addition-reactions","condensation","functional-groups","intermolecular-forces"],
+    component: () => import("../engines/polymer-studio/PolymerStudio.jsx"),
+  },
+  {
     id: "equilibrium-lab",
     title: "Equilibrium Lab — Dynamic Balance",
     resourceType: "simulation",

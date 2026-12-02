@@ -15,11 +15,14 @@ import { rotorInfo, rotateFragment } from "./rotation.js";
 export const hybOf = (g, id) => {
   const el = elementOf(g, id); if (el === "H" || ["F", "Cl", "Br", "I"].includes(el)) return "s";
   const bs = neighbours(g, id).map((n) => n.bond);
-  if (bs.some((b) => b.order === 3) || bs.filter((b) => b.order === 2).length >= 2) return "sp";
-  if (bs.some((b) => b.order === 2)) return "sp2"; return "sp3";
+  if (bs.some((b) => b.order === 3) || bs.filter((b) => b.order === 2 && !b.aromatic).length >= 2) return "sp";
+  if (bs.some((b) => b.order === 2 || b.aromatic)) return "sp2"; // a benzene ring drawn with aromatic bonds (order 1.5, aromatic: true) is planar sp2
+  // an AMIDE nitrogen (bonded to a C=O carbon) is planar because its lone pair is delocalised into the carbonyl: trigonal planar, not pyramidal
+  if (el === "N" && neighbours(g, id).some((n) => elementOf(g, n.other) === "C" && neighbours(g, n.other).some((m) => m.bond.order === 2 && elementOf(g, m.other) === "O"))) return "sp2";
+  return "sp3";
 };
 const nDomains = (hyb) => (hyb === "sp" ? 2 : hyb === "sp2" ? 3 : 4);
-export function lengthOf(g, bond) { const A = getAtom(g, bond.a).el; const B = getAtom(g, bond.b).el; const ha = hybOf(g, bond.a); const hb = hybOf(g, bond.b); return bondLengthFor(A, B, bond.order, { sp2: ha === "sp2" || hb === "sp2", sp: ha === "sp" || hb === "sp" }); }
+export function lengthOf(g, bond) { if (bond.aromatic) return 1.40; const A = getAtom(g, bond.a).el; const B = getAtom(g, bond.b).el; const ha = hybOf(g, bond.a); const hb = hybOf(g, bond.b); return bondLengthFor(A, B, bond.order, { sp2: ha === "sp2" || hb === "sp2", sp: ha === "sp" || hb === "sp" }); }
 
 /** Cremer-Pople ring: heights z_j for an N-ring (N = 5 or 6) and the in-plane polar angles giving EQUAL bond lengths L.  theta / phi in degrees. */
 export function ringCP(n, L, theta, phi, Q = 0.57) {

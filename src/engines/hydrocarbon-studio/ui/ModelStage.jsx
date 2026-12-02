@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { Maximize2, Presentation, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { Presentation, RotateCcw, SlidersHorizontal } from "lucide-react";
 import MolecularViewer from "../components/MolecularViewer.jsx";
 
 export const DEFAULT_DISPLAY = Object.freeze({ model: "ball", showH: true, labels: false, autoRotate: false });
@@ -14,8 +14,7 @@ export default function ModelStage({ graph, coords, display, setDisplay, overlay
         overlay={overlay} selection={selection} ghosts={ghosts} hoverSlot={hoverSlot} onAtom={onAtom} onBond={onBond} onSlot={onSlot} onEmpty={onEmpty}
         fitKey={fitKey} onView={onView} previewEl={previewEl} autoRotate={display.autoRotate} apiRef={apiRef} reducedMotion={reducedMotion} onReset={onReset} />
       <div className="hc-stagebar" role="toolbar" aria-label="Model view">
-        {showFit && <button type="button" className="hc-iconbtn" onClick={() => apiRef.current?.fit()} title="Fit molecule to view" aria-label="Fit molecule to view" data-testid="view-fit"><Maximize2 size={18} aria-hidden="true" /></button>}
-        {showFit && <button type="button" className="hc-iconbtn" onClick={() => apiRef.current?.reset()} title="Reset view" aria-label="Reset view" data-testid="view-reset"><RotateCcw size={18} aria-hidden="true" /></button>}
+        {showFit && <button type="button" className="hc-btn hc-resetview" onClick={() => apiRef.current?.reset()} title="Reset the view" aria-label="Reset the view" data-testid="view-reset"><RotateCcw size={16} aria-hidden="true" /><span>Reset view</span></button>}
         <details className="hc-opts" data-testid="display-options">
           <summary className="hc-iconbtn" aria-label="Display options" title="Display options"><SlidersHorizontal size={18} aria-hidden="true" /></summary>
           <div className="hc-optsbody" role="group" aria-label="Display options">

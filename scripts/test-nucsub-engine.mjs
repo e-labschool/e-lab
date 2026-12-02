@@ -253,4 +253,12 @@ await test("validation accepts the correct arrows and rejects: a tail on carbon 
   const bad3 = validateArrow(s, p, 0, { from: { type: "atom", atom: "n1" }, to: { type: "atom", atom: s.C } }); assert.ok(!bad3.ok); assert.match(bad3.message, /lone pair or a bond/); const bad4 = validateArrow(s, p, 0, { from: { type: "bond", a: s.C, b: s.retained[0].id }, to: { type: "atom", atom: s.retained[0].id } }); assert.ok(!bad4.ok); });
 await test("validateSet: complete only when every expected arrow is drawn and nothing wrong was drawn; works for every step of every example", () => {
   for (const ex of ALL_EXAMPLES) { const s = buildSystem(ex); const p = buildPathway(s); for (let k = 0; k < p.N; k += 1) { const exp = expectedArrows(s, p, k); assert.ok(exp.length >= 1, `${ex.id} ${k}`); assert.ok(validateSet(s, p, k, exp.map((e) => ({ from: e.from, to: e.to }))).complete, `${ex.id} step ${k}`); assert.equal(validateSet(s, p, k, exp.slice(1).map((e) => ({ from: e.from, to: e.to }))).complete, exp.length === 1 ? false : false); } } });
+await test("per-molecule turn: rotating the substrate or the free nucleophile moves ONLY that molecule, never xi, and the nucleophile cannot be turned once engaged", () => {
+  const c = new Controller(getExample("sn2-bromomethane-hydroxide")); const basis = { right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1], worldPerPixel: 0.02 };
+  const nu0 = c.free.quat.slice(); const sub0 = c.sub.quat.slice(); const xi0 = c.xi;
+  const wn = (() => c.worldOf(c.frame.coords[c.sys.Nu]))(); c.rotateSub(30, 12, basis); const wn2 = c.worldOf(c.frame.coords[c.sys.Nu]);
+  assert.ok(d3(wn, wn2) < 1e-6, "turning the substrate leaves the free nucleophile where it is in the world"); assert.notDeepEqual(c.sub.quat, sub0); assert.equal(c.xi, xi0);
+  const s1 = c.sub.quat.slice(); const pos1 = c.free.pos.slice(); const wa = c.worldOf(c.frame.coords[c.sys.Nu]); assert.equal(c.rotateNu(40, -10, basis), true);
+  assert.notDeepEqual(c.free.quat, nu0); assert.deepEqual(c.sub.quat, s1, "substrate untouched"); assert.deepEqual(c.free.pos, pos1, "turns about its own atom"); assert.ok(d3(wa, c.worldOf(c.frame.coords[c.sys.Nu])) < 1e-6); assert.equal(c.xi, xi0);
+  c.setXi(0.3); assert.ok(c.engaged); const q = c.free.quat.slice(); assert.equal(c.rotateNu(40, 10, basis), false); assert.deepEqual(c.free.quat, q); });
 console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

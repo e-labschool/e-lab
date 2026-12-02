@@ -4,7 +4,7 @@
 // preserved atom identity), hydrogen classification and names, no abstraction from a molecule without C-H (CCl4), the full chain by plan-and-drive, undo, electron markers and arrows.
 import assert from "node:assert/strict";
 import { Scene } from "../src/engines/free-radical-substitution/lib/scene.js";
-import { buildStage, buildFission, continueChain, envsOf, STAGES } from "../src/engines/free-radical-substitution/lib/presets.js";
+import { buildStage, buildFission, blank, addFissionItem, continueChain, envsOf, STAGES } from "../src/engines/free-radical-substitution/lib/presets.js";
 import { template, identify, speciesOf, condensed } from "../src/engines/free-radical-substitution/lib/molecules.js";
 import { hydrogenEnvironments, classifyHydrogen } from "../src/engines/free-radical-substitution/lib/hydrogens.js";
 import { nameSpecies } from "../src/engines/free-radical-substitution/lib/naming.js";
@@ -16,8 +16,8 @@ import { BOND_ENTHALPY, HALOGENS } from "../src/engines/free-radical-substitutio
 import { stageEquation } from "../src/engines/free-radical-substitution/lib/equations.js";
 import { stepEstimate } from "../src/engines/free-radical-substitution/lib/energy.js";
 import { frsFrames, fissionFrames, frameAccounts, frameClasses } from "../src/engines/free-radical-substitution/lib/mechanism2d.js";
-import { frsLesson, fissionLesson, seek } from "../src/engines/free-radical-substitution/lib/lesson.js";
-import { trayItems } from "../src/engines/free-radical-substitution/lib/tray.js";
+import { reactionsFor, fissionReactions, runReaction } from "../src/engines/free-radical-substitution/lib/lesson.js";
+import { trayItems, fissionTiles } from "../src/engines/free-radical-substitution/lib/tray.js";
 import { Tween } from "../src/engines/free-radical-substitution/lib/anim.js";
 import { validateMoleculeR, radicalCount, conservationR } from "../src/lib/reactions/radical.js";
 
@@ -109,24 +109,52 @@ await test("stage equations use the right species and halogens", () => { assert.
 
 console.log("Rework: Learn lesson, drop-to-connect, tray, 2D mechanism");
 const snap = (sc) => JSON.stringify({ sp: sc.species().map((x) => x.display).sort(), ev: sc.events.map((e) => [e.kind, e.reactants.map((r) => r.display), e.products.map((r) => r.display)]), rad: sc.radicalPopulation(), n: sc.bodies.size, uv: sc.uv.on });
-await test("Learn lesson (methane + Cl2): 10 ordered steps run through the real engine; every committed event conserves atoms, charge, electrons; radical count follows 0 -> 2 -> 2 -> 2 -> 2 -> 0", async () => {
-  const sc = new Scene(); sc.uvAuto = false; const steps = frsLesson({ smiles: "C", X: "Cl" }); assert.equal(steps.length, 10); assert.deepEqual([...new Set(steps.map((x) => x.stage))], ["initiation", "prop1", "prop2", "termination"]); assert.ok(steps.every((x) => x.caption.length > 20));
-  for (let i = 0; i < steps.length; i += 1) await seek(sc, steps, i - 1, i, { animate: false });
-  assert.equal(sc.events.length, 6); assert.deepEqual(sc.events.map((e) => e.kind), ["fission", "hat", "transfer", "recombine", "recombine", "recombine"]); assert.ok(sc.events.every((e) => e.conserved), "all conserved");
-  assert.deepEqual(sc.events.map((e) => e.radicalDelta), [2, 0, 0, -2, -2, -2]); assert.equal(sc.radicalPopulation(), 0); const bad = validateMoleculeR(sc.displayGraph()); assert.ok(bad === true || bad.ok !== false || !bad.errors?.length); });
-await test("Learn Back is deterministic: seeking to step k from any later step gives exactly the state reached going forward; step 1 is the untouched Cl2 + CH4", async () => {
-  const steps = frsLesson({ smiles: "C", X: "Cl" }); const fwd = new Scene(); fwd.uvAuto = false; const seen = [];
-  for (let i = 0; i < steps.length; i += 1) { await seek(fwd, steps, i - 1, i, { animate: false }); seen.push(snap(fwd)); }
-  const sc = new Scene(); sc.uvAuto = false; let cur = -1; for (const k of [9, 4, 7, 2, 0, 5, 1]) { cur = await seek(sc, steps, cur, k, { animate: false }); assert.equal(snap(sc), seen[k], `step ${k + 1}`); }
-  cur = await seek(sc, steps, cur, 0, { animate: false }); assert.match(snap(sc), /"Cl₂"/); assert.equal(sc.events.length, 0); });
-await test("Learn for propane + Br2 (a different halogen and a choice of hydrogen) also plays all steps and conserves", async () => {
-  const sc = new Scene(); sc.uvAuto = false; const steps = frsLesson({ smiles: "CCC", X: "Br" }); for (let i = 0; i < steps.length; i += 1) await seek(sc, steps, i - 1, i, { animate: false }); assert.ok(sc.events.length >= 6 && sc.events.every((e) => e.conserved)); });
-await test("Bond Fission lesson: homolytic then heterolytic; electrons go one each (two radicals) then both to one atom (two ions)", async () => {
-  const sc = new Scene(); const steps = fissionLesson({}); assert.equal(steps.length, 4); const out = [];
-  for (let i = 0; i < 4; i += 1) { await seek(sc, steps, i - 1, i, { animate: false }); out.push(sc.species().map((x) => x.display).join(" ")); }
-  assert.match(out[0], /Cl₂/); assert.match(out[1], /Cl•\s*Cl•/); assert.match(out[2], /HCl/); assert.match(out[3], /H⁺/); assert.match(out[3], /Cl⁻/);
-  const m = electronMarkers(sc); const lone = m.filter((x) => x.kind === "lone" && x.c != null); assert.deepEqual(lone.map((x) => x.c).sort(), [0, 1], "heterolysis: the two bonding electrons (two colours) are both on the one atom");
-  await seek(sc, steps, 3, 1, { animate: false }); const m2 = electronMarkers(sc).filter((x) => x.kind === "unpaired"); assert.deepEqual(m2.map((x) => x.c).sort(), [0, 1], "homolysis: one electron of each colour, one on each atom"); assert.equal(new Set(m2.map((x) => x.atom)).size, 2); });
+const STAGE_IDS = ["initiation", "prop1", "prop2", "termination"];
+await test("Learn: ONE reaction per button for each stage (initiation 1, propagation 1 and 2: 1 each, termination 3) in a fixed order, labelled as equations; only the engine's supported reactions", () => {
+  const lab = (st, o) => reactionsFor(st, o).map((r) => r.label);
+  assert.deepEqual(lab("initiation", { smiles: "C", X: "Cl" }), ["Cl₂ + UV → 2 Cl•"]); assert.deepEqual(lab("initiation", { smiles: "C", X: "Br" }), ["Br₂ + UV → 2 Br•"]); assert.deepEqual(lab("prop1", { smiles: "C", X: "Cl" }), ["Cl• + CH₄ → CH₃• + HCl"]); assert.deepEqual(lab("prop2", { smiles: "C", X: "Cl" }), ["CH₃• + Cl₂ → CH₃Cl + Cl•"]);
+  assert.deepEqual(lab("termination", { smiles: "C", X: "Cl" }), ["Cl• + Cl• → Cl₂", "CH₃• + Cl• → CH₃Cl", "CH₃• + CH₃• → CH₃CH₃"]); assert.equal(lab("termination", { smiles: "CCC", X: "Br" }).length, 3); assert.deepEqual(reactionsFor("termination", { smiles: "C", X: "Cl" }).map((r) => r.id), ["term-xx", "term-rx", "term-rr"]); });
+await test("Learn: every reaction button puts ONLY that reaction's species on a fresh canvas, plays it through the engine and ends in the right products (all conserved), for several alkanes and both halogens", async () => {
+  const expect = { init: [/^X•$/, 2], prop1: [/HX|H[BC]/, 1], prop2: [/X•/, 1] };
+  for (const [sm, X] of [["C", "Cl"], ["CC", "Br"], ["CCC", "Cl"], ["CC(C)C", "Br"]]) for (const st of STAGE_IDS) for (const rx of reactionsFor(st, { smiles: sm, X })) {
+    const sc = new Scene(); rx.build(sc); const start = sc.species().map((x) => x.display).sort().join("|"); const n0 = sc.species().length; assert.ok(sc.events.length === 0);
+    const wanted = { init: 1, prop1: 2, prop2: 2, "term-xx": 2, "term-rx": 2, "term-rr": 2 }[rx.id]; assert.equal(n0, wanted, `${rx.id} starts with only its ${wanted} species (${start})`); await runReaction(sc, rx, { instant: true });
+    assert.equal(sc.events.length, 1, `${rx.label}`); assert.ok(sc.events[0].conserved); assert.equal(sc.events[0].kind, { init: "fission", prop1: "hat", prop2: "transfer" }[rx.id] ?? "recombine"); assert.equal(sc.mechFrame, rx.frame); assert.equal(sc.cxs.length, 0); void expect;
+    const ends = sc.species().map((x) => x.display); const prods = sc.events[0].products.map((x) => x.display); assert.deepEqual(ends.slice().sort(), prods.slice().sort(), `${rx.label}: the canvas holds exactly the products`); } });
+await test("Learn products are the right ones: Cl2 -> 2 Cl•; Cl• + CH4 -> HCl + CH3•; CH3• + Cl2 -> CH3Cl + Cl•; Cl•+Cl• -> Cl2; CH3•+Cl• -> CH3Cl; CH3•+CH3• -> C2H6", async () => {
+  const out = {}; for (const st of STAGE_IDS) for (const rx of reactionsFor(st, { smiles: "C", X: "Cl" })) { const sc = new Scene(); await runReaction(sc, rx, { instant: true }); out[rx.id] = sc.species().map((x) => x.display).sort().join(" + "); }
+  assert.deepEqual(out, { init: "Cl• + Cl•", prop1: "CH₃• + HCl", prop2: "CH₃Cl + Cl•", "term-xx": "Cl₂", "term-rx": "CH₃Cl", "term-rr": "CH₃CH₃" }); });
+await test("Learn replay is deterministic (the same reaction played twice gives the same end state); a skip (tween.fast) finishes at once", async () => {
+  const rx = reactionsFor("prop1", { smiles: "C", X: "Cl" })[0]; const a = new Scene(); await runReaction(a, rx, { instant: true }); const b = new Scene(); await runReaction(b, rx, { instant: true }); await runReaction(b, rx, { instant: true }); assert.equal(snap(a), snap(b));
+  const c = new Scene(); c.tween.fast = true; const t0 = Date.now(); await runReaction(c, rx, { instant: false }); assert.ok(Date.now() - t0 < 1500); assert.equal(c.events.length, 1); });
+await test("Bond Fission Learn: two buttons (homolytic, heterolytic), each alone on the canvas; electrons go one each (two radicals) or both to one atom (two ions), colours kept", async () => {
+  const rs = fissionReactions({}); assert.deepEqual(rs.map((r) => r.label), ["Cl₂ → Cl• + Cl• (homolytic)", "HCl → H⁺ + Cl⁻ (heterolytic)"]);
+  const h = new Scene(); await runReaction(h, rs[0], { instant: true }); assert.equal(h.species().map((x) => x.display).join(" "), "Cl• Cl•"); const m = electronMarkers(h).filter((x) => x.kind === "unpaired"); assert.deepEqual(m.map((x) => x.c).sort(), [0, 1]); assert.equal(new Set(m.map((x) => x.atom)).size, 2);
+  const e = new Scene(); await runReaction(e, rs[1], { instant: true }); assert.match(e.species().map((x) => x.display).join(" "), /H⁺/); const lone = electronMarkers(e).filter((x) => x.kind === "lone" && x.c != null); assert.deepEqual(lone.map((x) => x.c).sort(), [0, 1]); assert.equal(new Set(lone.map((x) => x.atom)).size, 1); });
+await test("Explore is blank: blank() leaves nothing on the canvas for every stage; fission tiles drop a molecule with its engaged bond (mode per drop); heterolytic is refused for non-polar bonds", async () => {
+  for (const st of ["initiation", "prop1", "prop2", "termination", "fission"]) { const sc = new Scene(); buildStage(sc, "prop1", {}); blank(sc, st); assert.equal(sc.bodies.size + sc.cxs.length, 0); assert.equal(sc.species().length, 0); assert.equal(sc.uvPose(), null); }
+  const names = fissionTiles().map((t) => t.label); assert.deepEqual(names, ["Cl₂", "Br₂", "H₂", "HCl", "HBr", "(CH₃)₃CBr"]); const sc = new Scene(); const t = fissionTiles().find((x) => x.key === "HBr"); t.spawn(sc, [0, 0, 0], { mode: "heterolytic" }); assert.equal(sc.cxs.length, 1); assert.equal(sc.lastFission, "heterolytic"); sc.setXi(0, 1); assert.match(sc.species().map((x) => x.display).join(" "), /Br⁻/);
+  assert.equal(fissionTiles().filter((x) => !x.heteroOk).map((x) => x.key).join(), "Cl2,Br2,H2"); for (const k of ["H2", "Br2", "HBr", "CC(C)(C)Br"]) { const fr = fissionFrames({ homolytic: k, heterolytic: k === "H2" || k === "Br2" ? "HCl" : k }); assert.ok(fr.length === 2); } });
+const BASIS = { right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1], worldPerPixel: 0.02 };
+const poseOf = (sc, id) => JSON.stringify([sc.bodies.get(id).pos, sc.bodies.get(id).quat]);
+await test("one molecule at a time: selecting does nothing chemically; turning one molecule changes ONLY its orientation (not its position, the other molecules, any reaction coordinate or the events)", () => {
+  const sc = new Scene(); const a = sc.addSpecies("C", [-3, 0, 0]); const b = sc.addSpecies("Cl•", [3.2, 0, 0]); const ids = (x) => sc.bodies.get(x).atoms[0]; const gBefore = JSON.stringify(sc.graph); const bBefore = poseOf(sc, b); const posA = JSON.stringify(sc.bodies.get(a).pos);
+  sc.selectMol(ids(a)); assert.equal(sc.selectedMol().kind, "free"); assert.equal(sc.cxs.length, 0, "selection never engages a reaction"); assert.equal(sc.events.length, 0); assert.equal(sc.selectedMol().label, "CH₄");
+  const q0 = JSON.stringify(sc.bodies.get(a).quat); assert.ok(sc.rotateMol(ids(a), 40, 25, BASIS)); assert.notEqual(JSON.stringify(sc.bodies.get(a).quat), q0); assert.equal(JSON.stringify(sc.bodies.get(a).pos), posA, "turned about its own centre"); assert.equal(poseOf(sc, b), bBefore, "the other molecule is untouched");
+  assert.equal(JSON.stringify(sc.graph), gBefore, "no bond or atom changed"); assert.equal(sc.cxs.length, 0, "turning never engages or advances a reaction"); assert.equal(sc.events.length, 0); const n = sc.bodies.get(a).quat.reduce((m, x) => m + x * x, 0); assert.ok(Math.abs(n - 1) < 1e-9, "still a unit quaternion");
+  sc.selectMol(ids(b)); assert.equal(sc.selectedMol().rotatable, false, "a single atom has no orientation to turn"); assert.equal(sc.rotateMol(ids(b), 10, 10, BASIS), false); });
+await test("deleting removes ONLY the selected molecule: the others keep their atoms, bonds and poses (conserved per remaining species); Back restores it; Clear still empties everything", () => {
+  const sc = new Scene(); const a = sc.addSpecies("C", [-3, 0, 0]); const b = sc.addSpecies("ClCl", [3, 0, 0]); const c = sc.addSpecies("Br•", [0, 3, 0]); const keepB = poseOf(sc, b); const bAtoms = sc.bodies.get(b).atoms.slice(); const total = sc.graph.atoms.length;
+  sc.selectMol(sc.bodies.get(a).atoms[0]); const r = sc.deleteMol(); assert.ok(r.ok); assert.equal(sc.bodies.size, 2); assert.ok(!sc.bodies.has(a)); assert.equal(poseOf(sc, b), keepB); assert.deepEqual(sc.bodies.get(b).atoms, bAtoms); assert.equal(sc.graph.atoms.length, total - 5); assert.equal(sc.graph.bonds.length, 1, "only Cl–Cl's bond remains");
+  assert.deepEqual(sc.species().map((x) => x.display).sort(), ["Br•", "Cl₂"].sort()); assert.equal(sc.selMol, null); assert.equal(sc.selectedMol(), null); assert.ok(sc.validate().ok ?? true);
+  assert.equal(sc.undo(), "undone"); assert.equal(sc.bodies.size, 3); assert.deepEqual(sc.species().map((x) => x.display).sort(), ["Br•", "CH₄", "Cl₂"].sort());
+  sc.selectMol(sc.bodies.get(b).atoms[0]); assert.ok(sc.uvPose()); sc.deleteMol(); assert.equal(sc.uvPose(), null, "no halogen molecule left: the lamp goes with it"); assert.equal(sc.uv.on, false); void c;
+  const sc2 = new Scene(); sc2.addSpecies("C"); sc2.addSpecies("ClCl", [4, 0, 0]); sc2.reset(); assert.equal(sc2.bodies.size, 0); assert.equal(sc2.selMol, null); });
+await test("an unbroken Bond Fission molecule can be turned (bond stays engaged at xi = 0, other molecules untouched) and deleted alone; a broken one asks to be rejoined first; a molecule in a running reaction is refused", () => {
+  const sc = new Scene(); addFissionItem(sc, { key: "Cl2", mode: "homolytic" }, [-4, 0, 0]); addFissionItem(sc, { key: "HCl", mode: "heterolytic" }, [4, 0, 0]); assert.equal(sc.cxs.length, 2); const first = sc.cxs[0].cx.atoms[0]; const second = sc.cxs[1].cx.atoms[0]; const pose2 = JSON.stringify(sc.frame.coords[second]);
+  sc.selectMol(first); assert.equal(sc.selectedMol().kind, "fission"); const c0 = JSON.stringify(sc.frame.coords[first]); assert.ok(sc.rotateMol(first, 30, 12, BASIS)); assert.equal(sc.cxs.length, 2); assert.equal(sc.cxs[0].xi, 0); assert.equal(sc.cxs[0].cx.spec.mode, "homolytic"); assert.equal(sc.cxs[1].cx.spec.mode, "heterolytic"); assert.equal(JSON.stringify(sc.frame.coords[second]), pose2, "the other molecule is untouched"); assert.equal(sc.events.length, 0);
+  void c0; sc.setXi(1, 1); sc.selectMol(second); assert.equal(sc.selectedMol().deletable, false); assert.match(sc.deleteMol().reason, /Rejoin the bond first/); sc.setXi(1, 0); assert.ok(sc.deleteMol(second).ok); assert.equal(sc.cxs.length, 1); assert.deepEqual(sc.species().map((x) => x.display), ["Cl₂"]);
+  const hat = new Scene(); hat.addSpecies("C", [-2, 0, 0]); hat.addSpecies("Cl•", [2.6, 0.3, 0]); const gg = hat.displayGraph(); hat.applyPlan(hat.planBring(gg.atoms.find((a) => a.el === "Cl").id, gg.atoms.find((a) => a.el === "H").id), 0.4); assert.equal(hat.cxs.length, 1); hat.selectMol(hat.cxs[0].cx.atoms[0]); assert.equal(hat.selectedMol().kind, "busy"); assert.equal(hat.deleteMol().ok, false); assert.equal(hat.rotateMol(hat.cxs[0].cx.atoms[0], 5, 5, BASIS), false); });
 await test("fission markers at the start: TWO bonding electrons at the bond midpoint in two distinct colours; during homolysis they separate to the two atoms", async () => {
   const sc = new Scene(); buildFission(sc, [{ key: "Cl2", mode: "homolytic" }]); const m0 = electronMarkers(sc).filter((x) => x.kind === "bond"); assert.equal(m0.length, 2); assert.deepEqual(m0.map((x) => x.c).sort(), [0, 1]);
   const [a, b] = sc.cxs[0].cx.sites; const mid = (co) => co[a].map((v, i) => (v + co[b][i]) / 2); const d0 = Math.max(...m0.map((x) => Math.hypot(...x.pos.map((v, i) => v - mid(sc.frame.coords)[i]))));
@@ -156,7 +184,7 @@ await test("tray: per stage the right tiles with a graph for the mini picture, a
   assert.deepEqual(names("termination", { smiles: "C", X: "Cl" }), ["Cl•", "CH₃•", "Cl₂", "CH₃Cl", "CH₃CH₃", "HCl"]); assert.deepEqual(names("initiation", { smiles: "C", X: "Br" }), ["Br₂", "Cl₂", "CH₄"]);
   for (const st of STAGES.map((s) => s.id)) for (const tl of trayItems(st, { smiles: "CCC", X: "Cl" })) { const sc = new Scene(); const id = tl.spawn(sc, [0, 0, 0]); assert.ok(sc.bodies.has(id), tl.label); assert.equal(tl.graph.atoms.length, sc.bodies.get(id).atoms.length); assert.ok(Object.keys(tl.coords).length === tl.graph.atoms.length); } });
 await test("2D mechanism frames: half-headed fishhook arrows for every radical step (initiation 2, propagation 3 each, termination 2 each); heterolysis has ONE full-headed arrow; homolysis never uses a full head", () => {
-  for (const [sm, X] of [["C", "Cl"], ["CC", "Br"], ["CCC", "Cl"], ["CC(C)C", "Br"]]) { const fr = frsLesson && frsFrames({ smiles: sm, X }); assert.deepEqual(fr.map((f) => f.id), ["initiation", "prop1", "prop2", "term-xx", "term-rx", "term-rr"]);
+  for (const [sm, X] of [["C", "Cl"], ["CC", "Br"], ["CCC", "Cl"], ["CC(C)C", "Br"]]) { const fr = frsFrames({ smiles: sm, X }); assert.deepEqual(fr.map((f) => f.id), ["initiation", "prop1", "prop2", "term-xx", "term-rx", "term-rr"]);
     assert.deepEqual(fr.map((f) => frameClasses(f).length), [2, 3, 3, 2, 2, 2], `${sm}/${X} arrows per step`); assert.ok(fr.every((f) => frameClasses(f).every((k) => k === "half")), "only half-headed arrows in the radical mechanism"); }
   const fis = fissionFrames({}); assert.deepEqual(fis.map((f) => f.id), ["homolytic", "heterolytic"]); assert.deepEqual(frameClasses(fis[0]), ["half", "half"]); assert.deepEqual(frameClasses(fis[1]), ["full"]); });
 await test("2D mechanism frames: atoms, charge and electrons are conserved between the drawn reactant and product rows of EVERY step; radicals change by +2 (initiation), 0 (propagation), -2 (termination)", () => {

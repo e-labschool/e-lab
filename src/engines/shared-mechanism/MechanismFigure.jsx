@@ -6,10 +6,10 @@ const S = 100; const EL_COLOR = { C: "#1f2937", H: "#475569", O: "#c0261b", N: "
 const P = ([x, y]) => [x * S, -y * S]; const f1 = (v) => v.toFixed(1);
 const rad = (deg) => deg * DEG; const dir = (deg) => [Math.cos(rad(deg)), Math.sin(rad(deg))];
 const shorten = (a, b, ra, rb) => { const dx = b[0] - a[0]; const dy = b[1] - a[1]; const L = Math.hypot(dx, dy) || 1; return [[a[0] + (dx / L) * ra, a[1] + (dy / L) * ra], [b[0] - (dx / L) * rb, b[1] - (dy / L) * rb]]; };
-const lr = (el) => labelRadius(el) * S + 6;
+const lr = (a) => (a.noLabel ? 4 : labelRadius(a.el) * S + 6); // noLabel = a skeletal ring vertex (no symbol drawn)
 
 function Bond({ b, a, c, ink }) {
-  const A = P([a.x, a.y]); const B = P([c.x, c.y]); const [p, q] = shorten(A, B, lr(a.el), lr(c.el)); const dx = q[0] - p[0]; const dy = q[1] - p[1]; const L = Math.hypot(dx, dy) || 1; const nx = -dy / L; const ny = dx / L;
+  const A = P([a.x, a.y]); const B = P([c.x, c.y]); const [p, q] = shorten(A, B, lr(a), lr(c)); const dx = q[0] - p[0]; const dy = q[1] - p[1]; const L = Math.hypot(dx, dy) || 1; const nx = -dy / L; const ny = dx / L;
   if (b.style === "wedge") { const w = 13; return <polygon points={`${f1(p[0])},${f1(p[1])} ${f1(q[0] + nx * w)},${f1(q[1] + ny * w)} ${f1(q[0] - nx * w)},${f1(q[1] - ny * w)}`} fill={ink} data-bond="wedge" />; }
   if (b.style === "hash") { const n = 7; const out = []; for (let i = 1; i <= n; i += 1) { const t = i / (n + 0.5); const cx = p[0] + dx * t; const cy = p[1] + dy * t; const w = 2 + 12 * t; out.push(<line key={i} x1={f1(cx + nx * w)} y1={f1(cy + ny * w)} x2={f1(cx - nx * w)} y2={f1(cy - ny * w)} stroke={ink} strokeWidth="4" />); } return <g data-bond="hash">{out}</g>; }
   if (b.style === "partial") return <line x1={f1(p[0])} y1={f1(p[1])} x2={f1(q[0])} y2={f1(q[1])} stroke={ink} strokeWidth="5" strokeDasharray="12 10" strokeLinecap="round" data-bond="partial" />;
@@ -18,10 +18,10 @@ function Bond({ b, a, c, ink }) {
 }
 
 function Atom({ a, ink }) {
-  const [x, y] = P([a.x, a.y]); const r = labelRadius(a.el) * S; const fs = 50;
+  const [x, y] = P([a.x, a.y]); const r = a.noLabel ? 0 : labelRadius(a.el) * S; const fs = 50;
   return (<g data-atom={a.id}>
-    <circle cx={f1(x)} cy={f1(y)} r={f1(r + 3)} fill="#fff" />
-    <text x={f1(x)} y={f1(y + 17)} textAnchor="middle" fontSize={fs} fontWeight="700" fill={EL_COLOR[a.el] ?? ink} fontFamily="Inter, system-ui, sans-serif">{a.el}</text>
+    {!a.noLabel && <circle cx={f1(x)} cy={f1(y)} r={f1(r + 3)} fill="#fff" />}
+    {!a.noLabel && <text x={f1(x)} y={f1(y + 17)} textAnchor="middle" fontSize={fs} fontWeight="700" fill={EL_COLOR[a.el] ?? ink} fontFamily="Inter, system-ui, sans-serif">{a.el}</text>}
     {a.lp.map((deg, i) => { const d = dir(deg); const c = [x + d[0] * (r + 22), y - d[1] * (r + 22)]; const px = d[1] * 9; const py = d[0] * 9; return <g key={i} data-lp={a.id}><circle cx={f1(c[0] - px)} cy={f1(c[1] - py)} r="5.5" fill="#111827" /><circle cx={f1(c[0] + px)} cy={f1(c[1] + py)} r="5.5" fill="#111827" /></g>; })}
     {(a.dots ?? []).map((deg, i) => { const d = dir(deg); const c = [x + d[0] * (r + 22), y - d[1] * (r + 22)]; return <circle key={`d${i}`} cx={f1(c[0])} cy={f1(c[1])} r="7.5" fill="#e11d48" data-dot={a.id} />; })}
     {a.charge !== 0 && a.cDeg != null && (() => { const d = dir(a.cDeg); const c = [x + d[0] * (r + 30), y - d[1] * (r + 30)]; return <g data-charge={a.id} aria-label={a.charge > 0 ? "positive charge" : "negative charge"}><circle cx={f1(c[0])} cy={f1(c[1])} r="15" fill="#fff" stroke="#111827" strokeWidth="3" /><path d={`M${f1(c[0] - 8)},${f1(c[1])} H${f1(c[0] + 8)}${a.charge > 0 ? ` M${f1(c[0])},${f1(c[1] - 8)} V${f1(c[1] + 8)}` : ""}`} stroke="#111827" strokeWidth="3.4" fill="none" /></g>; })()}

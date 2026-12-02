@@ -1,7 +1,9 @@
-import { useCallback, useMemo, useRef, useState } from "react";
-import { Maximize2, MoreHorizontal, Redo2, RotateCcw, Sparkles, Undo2, Wand2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MoreHorizontal, Redo2, Sparkles, Undo2, Wand2 } from "lucide-react";
 import ModelStage from "./ModelStage.jsx";
-import BuilderPalette, { TileArt } from "./BuilderPalette.jsx";
+import { TileArt } from "./BuilderPalette.jsx";
+import { Tray, MoleculeTools } from "../../shared-learn-explore/index.js";
+import { spinCoords } from "../lib/vec3.js";
 import FloatingTools from "./FloatingTools.jsx";
 import useTileDrag from "./useTileDrag.js";
 import { TILES, tilesFor } from "./builderTiles.js";
@@ -20,12 +22,15 @@ const dist = (p, x, y) => Math.hypot(p.clientX - x, p.clientY - y);
  *  Dragging on empty space only orbits.  Every edit goes through builderOps, so the graph stays the single source of truth. */
 export default function BuilderWorkbench({ studio, display, setDisplay, overlay, onPresent, presenting, allowLibrary = true, reducedMotion, viewerApi, testId, notes }) {
   const { ws, selection } = studio; const own = useRef(null); const apiRef = viewerApi ?? own; const colRef = useRef(null);
-  const [armedId, setArmedId] = useState("c1"); const [connectFrom, setConnectFrom] = useState(null); const [confirm, setConfirm] = useState(null); const [more, setMore] = useState(false);
+  const [armedId, setArmedId] = useState("c1"); const [trayOpen, setTrayOpen] = useState(true); const [molSel, setMolSel] = useState(false); const [, tickCam] = useState(0); const [connectFrom, setConnectFrom] = useState(null); const [confirm, setConfirm] = useState(null); const [more, setMore] = useState(false);
   const subs = useRef(new Set()); const subscribe = useCallback((fn) => { subs.current.add(fn); return () => subs.current.delete(fn); }, []);
   const onView = useCallback(() => { subs.current.forEach((f) => f()); }, []);
   const empty = !ws.graph.atoms.length; const nC = countElement(ws.graph, "C"); const smart = ws.mode === "smart";
   const tiles = tilesFor(ws.mode); const armed = tiles.find((t) => t.id === armedId) ?? TILES[0];
   const selEl = selection.atom ? elementOf(ws.graph, selection.atom) : null;
+  // a kit piece is "ticked" when that kind of piece is already in the molecule (C-C single / double / triple bond, any hydrogen in Manual mode)
+  const ccOrders = useMemo(() => { const o = new Set(); for (const b of ws.graph.bonds) if (elementOf(ws.graph, b.a) === "C" && elementOf(ws.graph, b.b) === "C") o.add(b.aromatic ? 1 : b.order); return o; }, [ws.graph]);
+  const hasH = ws.graph.atoms.some((a) => a.el === "H");
 
   // ---- where would a dropped tile land?  Nearest valid bonding position within SNAP px; otherwise a friendly reason. ----
   const resolve = (x, y, tile) => {
@@ -64,6 +69,7 @@ export default function BuilderWorkbench({ studio, display, setDisplay, overlay,
     place(tile, s);
   };
   const { drag, start } = useTileDrag({ resolve, onDrop, onTap });
+  const sections = [{ id: "kit", title: "Pieces", tiles: tiles.map((t) => ({ id: t.id, data: t, label: t.caption, name: t.sub, picture: <TileArt el={t.el} order={t.order} width={64} />, armed: armed.id === t.id, used: t.el === "C" ? ccOrders.has(t.order) : hasH, note: `${t.label}. Drag it onto a blue bonding position (or tap it to add to the selected carbon).` })) }];
 
   const dragTile = drag?.tile ?? null;
   const ghosts = useMemo(() => {
@@ -77,10 +83,10 @@ export default function BuilderWorkbench({ studio, display, setDisplay, overlay,
   const onAtom = (id) => {
     if (connectFrom) { const from = connectFrom; setConnectFrom(null); if (id === from) { studio.say("Join cancelled.", "info"); return; } studio.run((w) => connectAtoms(w, from, id, 1)); return; }
     const target = smart && elementOf(ws.graph, id) === "H" ? neighbours(ws.graph, id)[0]?.other ?? id : id; // Smart mode owns hydrogens: tapping one selects its carbon
-    studio.select({ atom: target });
+    setMolSel(false); studio.select({ atom: target });
   };
-  const onBond = (id) => { if (connectFrom) setConnectFrom(null); studio.select({ bond: id }); };
-  const onEmpty = () => { if (connectFrom) { setConnectFrom(null); studio.say("Join cancelled.", "info"); } studio.select(null); };
+  const onBond = (id) => { if (connectFrom) setConnectFrom(null); setMolSel(false); studio.select({ bond: id }); };
+  const onEmpty = () => { if (connectFrom) { setConnectFrom(null); studio.say("Join cancelled.", "info"); } studio.select(null); const on = !connectFrom && !empty ? !molSel : false; setMolSel(on); if (on) studio.say("Whole molecule selected: drag the round handle to turn it, or use the bin to remove it. Tap empty space again to deselect.", "info"); }; // tap empty space: select the whole molecule (tap again to deselect); it also clears any atom / bond selection
   const onSlot = (s) => {
     const c = canPlace(ws, s.atom, armed.el, armed.order); if (!c.ok) { studio.say(c.message, "error"); return; }
     place(armed, s);
@@ -90,28 +96,24 @@ export default function BuilderWorkbench({ studio, display, setDisplay, overlay,
   const ask = (text, action) => { if (empty) action(); else setConfirm({ text, action }); };
   const reset = () => ask("Clear the whole workspace? You can still undo this.", () => { setConnectFrom(null); studio.replace(newWorkspace(ws.mode), "Workspace cleared."); });
   const load = (id) => ask("Replace the current structure with the library molecule? You can still undo this.", () => { const g = libraryGraph(id); const r = loadGraph(ws, g, "Library molecule opened. Edit it, then compare names."); studio.replace(r.ws, r.message); setMore(false); });
+  const showMol = molSel && !empty && !dragTile;
+  useEffect(() => { if (!showMol) return undefined; const t = setInterval(() => tickCam((n) => n + 1), 250); return () => clearInterval(t); }, [showMol]);
+  const molAt = () => { const api = apiRef.current; if (!api?.screenOf || empty) return null; const ids = Object.keys(ws.coords); const c = ids.reduce((a, id) => [a[0] + ws.coords[id][0], a[1] + ws.coords[id][1], a[2] + ws.coords[id][2]], [0, 0, 0]).map((v) => v / ids.length); const p = api.screenOf(c); return p ? { x: p.x, y: Math.max(70, p.y - 64) } : null; }; // a little above the molecule so the tools do not cover its atoms
+  const turnMol = (dx, dy) => studio.turn((c) => spinCoords(c, dx * 0.011, dy * 0.011));
+  const delMol = () => { setMolSel(false); setConnectFrom(null); studio.replace(newWorkspace(ws.mode), "Molecule removed (Undo brings it back)."); };
   const selBond = selection.bond ? getBond(ws.graph, selection.bond) : null;
 
   const modeBtn = (m, label, hint) => <button type="button" role="radio" aria-checked={ws.mode === m} className={"hc-segbtn hc-big" + (ws.mode === m ? " is-on" : "")} onClick={() => ws.mode !== m && studio.run((w) => setMode(w, m))} title={hint} data-testid={`mode-${m}`}>{label}</button>;
   return (
     <div className="hc-workbench" data-testid={testId ?? "workbench"} data-mode={ws.mode}>
-      <aside className="hc-toolkit" aria-label="Model kit">
-        <div className="hc-group">
-          <h4>Model kit</h4>
-          <BuilderPalette tiles={tiles} armed={armed.id} onPointerDown={start} onActivate={onTap} dragId={dragTile?.id} />
-          <p className="hc-hint hc-kithint" data-testid="kit-hint">{empty ? "Drag a piece into the 3D area to start." : "Drag a piece onto a blue bonding position."}</p>
-          <p className="hc-hint" data-testid="mode-hint">{smart ? "Smart: hydrogens are automatic, so every carbon always has four bonds." : "Manual: you place every hydrogen. Auto-fill H completes the molecule."}</p>
-        </div>
-        {notes}
-      </aside>
+      <Tray title="Model kit" open={trayOpen} onToggle={() => setTrayOpen(!trayOpen)} sections={sections} hostDrag={(e, t) => start(e, t.data)} onDrop={(t) => onTap(t.data)} onClear={reset} clearLabel="Clear" helpTestId="mode-hint"
+        help={smart ? "Smart: hydrogens are automatic, so every carbon always has four bonds." : "Manual: you place every hydrogen. Auto-fill H completes the molecule."} extra={notes} testId="palette" ariaLabel="Model kit: drag a piece onto the model" />
       <div className="hc-stagecol" ref={colRef} data-dragging={dragTile ? "1" : "0"}>
         <div className="hc-toolbar" role="toolbar" aria-label="Builder tools" data-testid="builder-toolbar">
           <div className="hc-seg" role="radiogroup" aria-label="Build mode">{modeBtn("smart", "Smart", "Hydrogens are added automatically")}{modeBtn("manual", "Manual", "You place every hydrogen yourself")}</div>
           <button type="button" className="hc-btn hc-big" onClick={studio.undo} disabled={!studio.canUndo} data-testid="undo" aria-label="Undo"><Undo2 size={20} aria-hidden="true" /> Undo</button>
           <button type="button" className="hc-btn hc-big" onClick={studio.redo} disabled={!studio.canRedo} data-testid="redo" aria-label="Redo"><Redo2 size={20} aria-hidden="true" /> Redo</button>
           {!smart && <button type="button" className="hc-btn hc-big" onClick={() => studio.run(autoFillHydrogen)} disabled={empty} data-testid="autofill"><Wand2 size={20} aria-hidden="true" /> Auto-fill H</button>}
-          <button type="button" className="hc-btn hc-big" onClick={() => apiRef.current?.fit()} data-testid="fit"><Maximize2 size={20} aria-hidden="true" /> Fit view</button>
-          <button type="button" className="hc-btn hc-big" onClick={reset} disabled={empty} data-testid="reset"><RotateCcw size={20} aria-hidden="true" /> Reset</button>
           <button type="button" className={"hc-btn hc-big" + (more ? " is-on" : "")} aria-expanded={more} aria-controls="hc-more" onClick={() => setMore(!more)} data-testid="more-toggle"><MoreHorizontal size={20} aria-hidden="true" /> More</button>
         </div>
         {more && (
@@ -124,12 +126,12 @@ export default function BuilderWorkbench({ studio, display, setDisplay, overlay,
         )}
         {confirm && <div className="hc-confirm" role="alertdialog" aria-label="Confirm" data-testid="confirm"><span>{confirm.text}</span><button type="button" className="hc-btn hc-big hc-btn-primary" onClick={() => { const a = confirm.action; setConfirm(null); a(); }} data-testid="confirm-yes">Yes, replace</button><button type="button" className="hc-btn hc-big" onClick={() => setConfirm(null)} data-testid="confirm-no">Cancel</button></div>}
         <ModelStage graph={ws.graph} coords={ws.coords} display={display} setDisplay={setDisplay} overlay={overlay} selection={selection} ghosts={ghosts} hoverSlot={hover} previewEl={dragTile && hover ? dragTile.el : null}
-          onAtom={onAtom} onBond={onBond} onSlot={onSlot} onEmpty={onEmpty} fitKey={`${studio.epoch}:${empty ? "e" : "m"}`} apiRef={apiRef} reducedMotion={reducedMotion} onPresent={onPresent} presenting={presenting} showFit={false} onView={onView}>
-          {empty && <div className="hc-emptycta" data-testid="empty-cta"><p>Your workspace is empty.</p><p className="hc-emptyhint">Drag a piece from the model kit here to begin.</p><button type="button" className="hc-btn hc-big hc-btn-primary" onClick={() => studio.run(addFirstCarbon)} data-testid="first-carbon">Or tap here to place a carbon</button></div>}
+          onAtom={onAtom} onBond={onBond} onSlot={onSlot} onEmpty={onEmpty} fitKey={`${studio.epoch}:${empty ? "e" : "m"}`} apiRef={apiRef} reducedMotion={reducedMotion} onPresent={onPresent} presenting={presenting} showFit onView={onView}>
+          {showMol && <MoleculeTools at={molAt()} name="molecule" onRotate={turnMol} onDelete={delMol} />}
           {(selection.atom || selection.bond) && !dragTile && <FloatingTools graph={ws.graph} coords={ws.coords} selection={selection} apiRef={apiRef} subscribe={subscribe} onDelete={del} onOrder={(o) => studio.run((w) => changeBondOrder(w, selection.bond, o))} onConnect={toggleJoin} connecting={!!connectFrom} bondOrder={selBond?.order} aromatic={!!selBond?.aromatic} />}
         </ModelStage>
         <div className="hc-status" role="status" aria-live="polite" data-testid="status" data-kind={drag?.target && !drag.target.valid ? "error" : studio.message?.kind ?? "none"}>
-          {drag?.target && !drag.target.valid ? drag.target.message : studio.message?.text ?? (connectFrom ? "Tap the second carbon." : `${nC} / ${MAX_CARBONS} carbon atoms`)}
+          {drag?.target && !drag.target.valid ? drag.target.message : studio.message?.text ?? (connectFrom ? "Tap the second carbon." : empty ? "Blank canvas: drag a piece from the tray into the 3D area to start (or tap a carbon tile)." : `${nC} / ${MAX_CARBONS} carbon atoms`)}
         </div>
       </div>
       {drag && (

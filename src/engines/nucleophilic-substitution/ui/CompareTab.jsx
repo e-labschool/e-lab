@@ -7,8 +7,8 @@ import { COMPARE_ROWS, SCENARIOS, CHOICES } from "../data/compare.js";
 
 // COMPARE: two real workspaces (each with its OWN controller, so each can be dragged, stopped and rotated independently).  Optional synced progress moves both
 // along their own coordinate by the same FRACTION of their pathway; it is a navigation aid, not a claim that the two mechanisms have matching stages.
-export default function CompareTab({ getCtl, reduced, view, present, ids, setIds }) {
-  const apiL = useRef(null); const apiR = useRef(null); const [kind, setKind] = useState("mech"); const [baId, setBaId] = useState(ids.sn2);
+export default function CompareTab({ getCtl, reduced, view, present, ids, setIds, startKind = "mech", startBa = null }) {
+  const apiL = useRef(null); const apiR = useRef(null); const [kind, setKind] = useState(startKind); const [baId, setBaId] = useState(startBa ?? ids.sn2);
   const left = kind === "mech" ? getCtl(ids.sn2) : getCtl(baId, "before"); const right = kind === "mech" ? getCtl(ids.sn1) : getCtl(baId, "after");
   useEffect(() => { if (kind !== "ba") return; left.reset(); right.setXi(right.path.N); }, [kind, baId]); // eslint-disable-line react-hooks/exhaustive-deps const apiL = useRef(null); const apiR = useRef(null);
   useCtl(left); useCtl(right);

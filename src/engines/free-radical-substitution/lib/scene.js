@@ -25,8 +25,11 @@ export const KIND_LABEL = { hat: "Hydrogen abstraction", transfer: "Halogen tran
 export class Scene {
   constructor() { this.tween = new Tween(); this.instant = false; this.uvAuto = true; this.mechFrame = null; this.listeners = new Set(); this.version = 0; this.uid = 0; this.reset(); }
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  /** Floating tools beside the selected molecule follow the camera: the 3D view pings this after every rendered frame (it is NOT a state change). */
+  onView(fn) { (this._viewFns ??= new Set()).add(fn); return () => this._viewFns.delete(fn); }
+  viewTick() { if (this._viewFns) for (const f of [...this._viewFns]) f(); }
   notify() { this.version += 1; for (const f of [...this.listeners]) f(); }
-  reset() { this.graph = { atoms: [], bonds: [], nextBond: 100000 }; this.bodies = new Map(); this.cxs = []; this.history = []; this.events = []; this.hint = null; this.selection = []; this.uv = { on: false, lamp: [-7, 0.6, 0], aim: [-3.4, 0.6, 0] }; this.photons = 0; this._uvPose = null; this.stage = null; this._f = null; this._dg = null; this.notify(); }
+  reset() { this.graph = { atoms: [], bonds: [], nextBond: 100000 }; this.bodies = new Map(); this.cxs = []; this.history = []; this.events = []; this.hint = null; this.selection = []; this.selMol = null; this.uv = { on: false, lamp: [-7, 0.6, 0], aim: [-3.4, 0.6, 0] }; this.photons = 0; this._uvPose = null; this.lastFission = null; this.lastFissionKeys = null; this.stage = null; this._f = null; this._dg = null; this.notify(); }
   // ---- building --------------------------------------------------------------------------------------------------------------------------------
   /** Add a species.  key: SMILES / "Cl2" / "Cl•" / template object.  Returns the body id. */
   addSpecies(key, pos = [0, 0, 0], quat = QI, tag = null) {
@@ -38,6 +41,36 @@ export class Scene {
   bodyOfAtom(id) { for (const b of this.bodies.values()) if (b.atoms.includes(id)) return b; return null; }
   entryOfAtom(id) { return this.cxs.findIndex((e) => e.cx.atoms.includes(id)); }
   removeBody(id) { const b = this.bodies.get(id); if (!b) return; const s = new Set(b.atoms); this.graph = { ...this.graph, atoms: this.graph.atoms.filter((a) => !s.has(a.id)), bonds: this.graph.bonds.filter((x) => !s.has(x.a) && !s.has(x.b)) }; this.bodies.delete(id); this._f = null; this._dg = null; this.notify(); }
+  // ---- one MOLECULE at a time: select (tap), turn about its own centre, delete (the floating tools beside it) -----------------------------------------------
+  /** Select the molecule that owns atom `id` (null clears).  Selecting never engages or advances anything. */
+  selectMol(id) { const v = id && this.graph.atoms.some((a) => a.id === id) ? id : null; if (v === this.selMol) return; this.selMol = v; this.notify(); }
+  /** The selected species with what can be done to it, or null.  free: a free body; fission: an unbroken Bond Fission molecule; otherwise it is part of a running reaction. */
+  selectedMol() {
+    const id = this.selMol; if (!id) return null; const g = this.displayGraph(); if (!g.atoms.some((a) => a.id === id)) return null; const ids = components(g).find((c) => c.includes(id)); if (!ids) return null;
+    const co = this.frame.coords; const info = identify(g, ids); const body = this.bodyOfAtom(id); const ci = this.entryOfAtom(id); const e = ci >= 0 ? this.cxs[ci] : null;
+    const kind = body ? "free" : e && e.cx.kind === "fission" && e.cx.atoms.length === ids.length && e.xi <= 0.001 && e.locked ? "fission" : "busy";
+    const pts = ids.map((a) => co[a]).filter(Boolean); const center = pts.length ? scale(pts.reduce((m, p) => add(m, p), [0, 0, 0]), 1 / pts.length) : [0, 0, 0];
+    return { atom: id, atoms: ids, kind, rotatable: kind !== "busy" && ids.length > 1, deletable: kind !== "busy", label: info.display, name: info.name ?? "", center,
+      why: kind === "busy" ? (e && e.cx.kind === "fission" ? "Rejoin the bond first; then this molecule can be turned or deleted." : "This species is part of a reaction that is running; separate it first.") : "" };
+  }
+  /** Turn ONLY the molecule that owns `id` about its own centre (basis = the camera: dx turns about the view's up axis, dy about its right axis).  Never touches a reaction coordinate. */
+  rotateMol(id, dx, dy, basis, k = 0.014) {
+    const m = this.selectedMol(); if (!m || m.atom !== id && !m.atoms.includes(id) || !m.rotatable) return false;
+    const turn = (q) => qNorm(qMul(qAxisAngle(basis.up, dx * k), qMul(qAxisAngle(basis.right, dy * k), q)));
+    if (m.kind === "free") { const b = this.bodyOfAtom(id); b.quat = turn(b.quat); }
+    else { const i = this.entryOfAtom(id); const e = this.cxs[i]; const sp = e.cx.spec; const body = e.saved[0]; this.release(e, true); body.quat = turn(body.quat); const n = this.engageFission(body.id, { a: sp.A, b: sp.B, mode: sp.mode, to: sp.to, locked: e.locked, anchor: "mid" }); this.cxs.splice(i, 0, this.cxs.pop()); if (e.tag) n.tag = e.tag; }
+    this._f = null; this._dg = null; this.hint = null; this.notify(); return true;
+  }
+  /** Delete ONLY the selected molecule (the other species keep their atoms, bonds and poses).  Back (Fine control) brings it back. */
+  deleteMol(id = this.selMol) {
+    const m = this.selectedMol(); if (!m || !m.atoms.includes(id)) return { ok: false, reason: "Nothing selected." }; if (!m.deletable) return { ok: false, reason: m.why };
+    if (!this.cxs.length) this.history.push(this.snapshot());
+    if (m.kind === "free") this.removeBody(this.bodyOfAtom(id).id);
+    else { const i = this.entryOfAtom(id); const e = this.cxs[i]; this.release(e, true); for (const b of e.saved) this.removeBody(b.id); }
+    this.selection = this.selection.filter((a) => this.graph.atoms.some((x) => x.id === a)); this.selMol = null; this.hint = null; this.tween.cancel();
+    if (!this.uvTargets().length && !this.cxs.some((c) => c.cx.kind === "fission" && !c.locked)) { this._uvPose = null; this.uv = { ...this.uv, on: false }; }
+    this._f = null; this._dg = null; this.notify(); return { ok: true };
+  }
   get selected() { return this.selection[this.selection.length - 1] ?? null; }
   /** Select / deselect an atom (at most two at a time: the pair a "Bring together" acts on). */
   toggleSelect(id) { const i = this.selection.indexOf(id); if (i >= 0) this.selection.splice(i, 1); else { this.selection.push(id); if (this.selection.length > 2) this.selection.shift(); } this.notify(); }
@@ -140,7 +173,7 @@ export class Scene {
         if (spec.unsupported) { if (d < 4.6 && (!near || d < near.d)) near = { d, text: spec.reason }; continue; }
         if (this.stage === "initiation" && spec.kind !== "hat") { /* the initiation stage still allows every pathway */ }
         const t = approachTest(g, spec, W);
-        if (t.ok) { const tgtFrag = this._targetFor(spec, body, other); if (!best || t.sep < best.sep) best = { spec, sep: t.sep, target: tgtFrag }; } else if (d < 4.3 && (!near || d < near.d)) near = { d, text: spec.kind === "hat" ? "Come in along the line of the C–H bond (see the approach guide): a radical abstracts a hydrogen atom from the side away from carbon." : spec.kind === "transfer" ? "Approach along the axis of the Cl–Cl bond from outside it, towards the lobe of the singly occupied p orbital (perpendicular to the plane of the radical)." : "Bring the two radical centres together end-on: along the axis of the singly occupied orbital." };
+        if (t.ok) { const tgtFrag = this._targetFor(spec, body, other); if (!best || t.sep < best.sep) best = { spec, sep: t.sep, target: tgtFrag }; } else if (d < 4.3 && (!near || d < near.d)) near = { d, text: spec.kind === "hat" ? "Come in along the line of the C–H bond: a radical abstracts a hydrogen atom from the side away from carbon." : spec.kind === "transfer" ? "Approach along the axis of the Cl–Cl bond from outside it, towards the lobe of the singly occupied p orbital (perpendicular to the plane of the radical)." : "Bring the two radical centres together end-on: along the axis of the singly occupied orbital." };
       } }
     if (best) { this.engage(best.spec, { target: best.target }); return; }
     if (near) this.hint = { kind: "approach", text: near.text }; this._contact(body);

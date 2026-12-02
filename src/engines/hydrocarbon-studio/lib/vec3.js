@@ -18,3 +18,9 @@ export const dihedralDeg = (p0, p1, p2, p3) => {
   const v = sub(b0, scale(b1, dot(b0, b1))); const w = sub(b2, scale(b1, dot(b2, b1)));
   const x = dot(v, w); const y = dot(cross(b1, v), w); return (Math.atan2(y, x) * 180) / Math.PI;
 };
+
+/** Spin a whole set of coordinates about its centroid: `yaw` about the vertical axis, `pitch` about the horizontal one (radians).  Pure; the graph is untouched (a pose change, not an edit). */
+export const spinCoords = (coords, yaw, pitch) => {
+  const ids = Object.keys(coords); if (!ids.length) return coords; const c = ids.reduce((a, id) => add(a, coords[id]), [0, 0, 0]).map((v) => v / ids.length); const out = {};
+  for (const id of ids) { let p = sub(coords[id], c); p = rotate(p, [0, 1, 0], yaw); p = rotate(p, [1, 0, 0], pitch); out[id] = add(p, c); } return out;
+};

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Eraser, RotateCcw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eraser } from "lucide-react";
 import { elementStyle } from "../../shared-3d/elementStyle.js";
-import { trayItems, trayTitle } from "../lib/tray.js";
+import { trayItems, trayTitle, fissionTiles } from "../lib/tray.js";
+import { useScene } from "./hooks.js";
 import { freeSpot } from "../lib/presets.js";
 import { Btn } from "./parts.jsx";
 
@@ -24,13 +25,15 @@ export function MiniPicture({ tile, size = 74 }) {
     </svg>);
 }
 
-export default function Tray({ scene, api, stage, opts, open, onToggle, onClear, onReset }) {
-  const tiles = useMemo(() => trayItems(stage, opts), [stage, opts.smiles, opts.X, opts.envKey]); // eslint-disable-line react-hooks/exhaustive-deps
+export default function Tray({ scene, api, stage, opts, open, onToggle, onClear, fission = false, mode = "homolytic", title }) {
+  useScene(scene); const tiles = useMemo(() => (fission ? fissionTiles() : trayItems(stage, opts)), [fission, stage, opts.smiles, opts.X, opts.envKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onCanvas = new Set(scene.species().map((x) => x.display));
   const [drag, setDrag] = useState(null); const state = useRef(null);
   useEffect(() => () => { state.current = null; }, []);
   const spawn = (tile, pos) => {
-    if (scene.bodies.size >= MAX_BODIES) { scene.hint = { kind: "full", text: "The flask is full: press Clear, or drag something out of the way." }; scene.notify(); return; }
-    scene.cancelAnim(); scene.endDrag(); scene.hint = null; const at = [Math.max(-8, Math.min(8, pos[0])), Math.max(-4.6, Math.min(4.6, pos[1])), 0]; const id = tile.spawn(scene, at); const body = scene.bodies.get(id); if (!body) return; body.pos[2] = Math.min(body.pos[2], 0.01);
+    if (scene.bodies.size + scene.cxs.length >= MAX_BODIES) { scene.hint = { kind: "full", text: "The flask is full: press Clear, or drag something out of the way." }; scene.notify(); return; }
+    scene.cancelAnim(); scene.endDrag(); scene.hint = null; const at = [Math.max(-8, Math.min(8, pos[0])), Math.max(-4.6, Math.min(4.6, pos[1])), 0]; if (fission && mode === "heterolytic" && !tile.heteroOk) { scene.hint = { kind: "nopath", text: `${tile.label} is non-polar: its bond can only break homolytically. Switch to Homolytic.` }; scene.notify(); return; }
+    const id = tile.spawn(scene, at, { mode }); if (fission) { scene.notify(); return; } const body = scene.bodies.get(id); if (!body) return; body.pos[2] = Math.min(body.pos[2], 0.01);
     scene._contact(body); scene.notify(); scene.dropped(id);
   };
   const onDown = (tile) => (e) => {
@@ -48,18 +51,17 @@ export default function Tray({ scene, api, stage, opts, open, onToggle, onClear,
   return (
     <aside className={"fr-tray" + (open ? "" : " is-closed")} data-testid="fr-tray" data-open={open ? "1" : "0"} aria-label="Tray of molecules and radicals">
       <div className="fr-tray-head">
-        <button type="button" className="fr-tray-toggle" onClick={onToggle} aria-expanded={open} aria-label={open ? "Hide the tray" : "Show the tray"} data-testid="tray-toggle">{open ? <ChevronLeft size={22} aria-hidden="true" /> : <ChevronRight size={22} aria-hidden="true" />}{open ? <span>{trayTitle[stage] ?? "Species"}</span> : <span className="fr-sr">Show the tray</span>}</button>
+        <button type="button" className="fr-tray-toggle" onClick={onToggle} aria-expanded={open} aria-label={open ? "Hide the tray" : "Show the tray"} data-testid="tray-toggle">{open ? <ChevronLeft size={22} aria-hidden="true" /> : <ChevronRight size={22} aria-hidden="true" />}{open ? <span>{title ?? trayTitle[stage] ?? "Species"}</span> : <span className="fr-sr">Show the tray</span>}</button>
       </div>
       {open && (<>
         <ul className="fr-tray-list" data-testid="tray-list">
           {tiles.map((t) => (
-            <li key={t.id}><div role="button" tabIndex={0} className="fr-tile" data-testid={`tile-${t.id}`} data-label={t.label} aria-label={`${t.name || t.label}: drag into the workspace, or press Enter to add it`}
+            <li key={t.id}><div role="button" tabIndex={0} className={"fr-tile" + (onCanvas.has(t.label) ? " is-on" : "")} data-on={onCanvas.has(t.label) ? "1" : "0"} data-testid={`tile-${t.id}`} data-label={t.label} aria-label={`${t.name || t.label}: drag into the workspace, or press Enter to add it`}
               onPointerDown={onDown(t)} onPointerMove={onMove} onPointerUp={(e) => end(e, false)} onPointerCancel={(e) => end(e, true)} onKeyDown={onKey(t)}>
-              <MiniPicture tile={t} /><span className="fr-tile-label">{t.label}{t.radicals > 0 && <span className="fr-tile-rad"> radical</span>}</span>{t.name && <span className="fr-tile-name">{t.name}</span>}</div></li>))}
+              <MiniPicture tile={t} /><span className="fr-tile-label">{t.label}{t.radicals > 0 && <span className="fr-tile-rad"> radical</span>}</span><span className="fr-tile-name">{onCanvas.has(t.label) ? "on canvas ✓" : t.name}</span></div></li>))}
         </ul>
         <div className="fr-tray-actions">
           <Btn icon={Eraser} onClick={onClear} testId="tray-clear" label="Clear the workspace" className="fr-big">Clear</Btn>
-          <Btn icon={RotateCcw} onClick={onReset} testId="tray-reset" label="Reset: start this stage again" className="fr-big fr-reset">Reset</Btn>
         </div>
       </>)}
       {drag && (<div className={"fr-ghost" + (drag.over ? " is-over" : "")} style={{ left: drag.x, top: drag.y }} data-testid="tray-ghost" aria-hidden="true"><MiniPicture tile={drag.tile} size={96} /><span>{drag.tile.label}</span></div>)}

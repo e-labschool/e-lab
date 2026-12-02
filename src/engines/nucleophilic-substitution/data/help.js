@@ -1,6 +1,7 @@
 // Help and More-info text.  Concise; every qualification the spec asks for (5.3, 8.3, 21.4, 33) lives here, one tap away, not in the workspace.
 export const HELP = {
   interact: [
+    "Learn | Explore (top bar). Explore is the default: the canvas starts blank and everything comes from the tray on the left (drag a tile onto the canvas, or tap it). Learn shows ONE example at a time: pick it in the list on the left (Back and Next step through the list in order).",
     "Drag the nucleophile (the blue-ringed atom group) towards the carbon that carries the leaving group. It moves freely in the screen plane; hold Shift, switch on Depth, or use the mouse wheel over it to move it towards or away from you. The Depth slider and the keys Shift + arrows / Shift + Page Up / Page Down do the same.",
     "Drag any atom of the halogenoalkane to rotate that molecule (Shift or the Move switch translates it). Drag the empty background to rotate, zoom and pan the camera. Camera and molecule rotations never change the reaction.",
     "When the nucleophilic atom is close to the carbon AND on the side opposite the leaving group, it enters the reaction pathway. Keep dragging along the axis to advance, drag back to retreat. Stop anywhere, rotate the view, then carry on.",

@@ -6,6 +6,7 @@ import * as B from "../src/engines/hydrocarbon-studio/lib/builderOps.js";
 import { analyse } from "../src/engines/hydrocarbon-studio/lib/analysis.js";
 import { emptyHistory, pushHistory, undo, redo, canUndo, canRedo } from "../src/engines/hydrocarbon-studio/lib/historyManager.js";
 import { canonicalKey } from "../src/engines/hydrocarbon-studio/lib/molecularIdentity.js";
+import { spinCoords } from "../src/engines/hydrocarbon-studio/lib/vec3.js";
 import { libraryGraph } from "../src/engines/hydrocarbon-studio/data/hydrocarbonLibrary.js";
 import { generateCoords, optimiseCoords } from "../src/engines/hydrocarbon-studio/lib/geometryEngine.js";
 import { layoutFormula } from "../src/engines/hydrocarbon-studio/lib/layout2D.js";
@@ -187,5 +188,10 @@ test("performance at the 20-carbon limit: every edit, the analysis, both 2D layo
   const over = B.attachAtom(ws, last, "C", 1); assert.equal(over.ok, false); assert.match(over.message, /Construction limit/);
 });
 
+test("whole-molecule turn: spinning the coordinates keeps every bond length and the centroid, changes the pose, never the graph", () => {
+  const g = libraryGraph("butane"); const c = generateCoords(g); const r = spinCoords(c, 0.7, -0.4); const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  for (const b of g.bonds) assert.ok(Math.abs(d(c[b.a], c[b.b]) - d(r[b.a], r[b.b])) < 1e-9, "bond length kept");
+  const cen = (x) => Object.values(x).reduce((a, p) => a.map((v, i) => v + p[i]), [0, 0, 0]).map((v) => v / g.atoms.length); assert.ok(d(cen(c), cen(r)) < 1e-9); assert.ok(g.atoms.some((a) => d(c[a.id], r[a.id]) > 0.1), "pose changed"); assert.equal(analyse(g).identity.display, "Butane");
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

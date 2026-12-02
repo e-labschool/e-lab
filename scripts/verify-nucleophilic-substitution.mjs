@@ -23,7 +23,8 @@ async function open({ w = 1366, h = 768, touch = false, tab = null } = {}) {
   p.on("console", (m) => { if (m.type() === "error" && !/Supabase|Failed to load resource|net::|WebGL|GPU stall|ERR_TUNNEL/.test(m.text())) errors.push(m.text().slice(0, 200)); });
   await p.addInitScript(() => { globalThis.__NUC_MANUAL_CLOCK = true; });
   await p.goto(`${base}${URL}`); await p.waitForSelector(T("nucleophilic-substitution"), { timeout: 30000 }); await p.waitForTimeout(2500);
-  if (tab) { await p.click(T(`tab-${tab}`)); await p.waitForTimeout(4500); }
+  // Learn | Explore: this script drives the REAL 3D drag-and-react on one chosen example, so it enters Learn mode through the test hook (the new blank-canvas Explore flow is in verify-learn-explore.mjs)
+  await p.evaluate((t) => globalThis.__NUC_TEST.setTab(t), tab ?? "sn2"); await p.waitForTimeout(4500);
   return { ctx, p };
 }
 const shot = (p, name) => p.screenshot({ path: path.join(out, `${name}.png`), timeout: 60000 });

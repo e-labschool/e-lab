@@ -28,6 +28,7 @@ async function test(name, fn) { try { await fn(); console.log(`  ok   ${name}`);
 const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const $ = (s) => document.querySelector(s); const $$ = (s) => [...document.querySelectorAll(s)]; const T = (id) => `[data-testid="${id}"]`;
 const txt = (s) => (typeof s === "string" ? ($(s)?.textContent ?? "") : s.textContent).replace(/\s+/g, " ").trim();
+const subBtn = (t) => $$(".le-exbtn").find((x) => x.textContent.replace(/\s*next\s*$/i, "").trim() === t);
 const click = async (sel) => { const el = typeof sel === "string" ? $(sel) : sel; assert.ok(el, `missing ${sel}`); el.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true })); await tick(); };
 const adv = async (ms) => { globalThis.__ISO_TEST.advance(ms); await tick(60); };
 const H = () => globalThis.__ISO_TEST.inv();
@@ -35,8 +36,8 @@ const setRange = async (sel, v) => { const el = $(sel); Object.getOwnPropertyDes
 async function until(fn, ms = 4000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return; await tick(25); } throw new Error("timed out"); }
 let mounted = null;
 async function mount(props = {}) { if (mounted) { mounted.root.unmount(); mounted.host.remove(); mounted = null; } try { window.sessionStorage.clear(); } catch { /* none */ }
-  const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host); root.render(h(Sim, { standalone: true, ...props })); mounted = { root, host }; await until(() => $(T("isomerism-explorer"))); await tick(100); }
-const open = async (cat, inv, sub) => { await mount({ config: { category: cat, investigation: inv } }); if (sub) { const b = $$(".iso-subitem").find((x) => x.textContent.trim() === sub); assert.ok(b, `no sub ${sub}`); await click(b); } };
+  const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host); root.render(h(Sim, { standalone: true, ...props, config: { mode: "learn", ...(props.config ?? {}) } })); mounted = { root, host }; await until(() => $(T("isomerism-explorer"))); await tick(100); }
+const open = async (cat, inv, sub) => { await mount({ config: { category: cat, investigation: inv } }); if (sub) { const b = subBtn(sub); assert.ok(b, `no sub ${sub}`); await click(b); } };
 const world = (d, id) => toWorld(d.pose, d.coords[id]);
 
 console.log("(1) Mirror View: original | mirror plane | image, always separated");
@@ -85,12 +86,9 @@ const safe = (o) => JSON.stringify(o, (k, v) => (typeof v === "function" || v ==
 const snap = () => JSON.stringify({ ui: $$(".iso-root [data-testid]").map((e) => [e.getAttribute("data-testid"), e.getAttribute("aria-pressed"), e.getAttribute("aria-expanded"), e.getAttribute("aria-checked"), e.checked ?? null, e.disabled ?? null, e.tagName === "INPUT" || e.tagName === "SELECT" ? e.value : null, String(e.className?.baseVal ?? e.className)]), text: txt(".iso-root"), hook: (() => { try { const s = H()?.state?.(); return s ? safe(s) : null; } catch { return null; } })(), cat: globalThis.__ISO_TEST.state() });
 const toggleOnce = async (id, label, { pre = [], settle = 2500 } = {}) => { for (const p of pre) await click(T(p)); await adv(200); const s0 = snap(); await click(T(id)); await adv(settle); const s1 = snap(); assert.notEqual(s1, s0, `${label}: pressing ${id} changes something`); await click(T(id)); await adv(settle); const s2 = snap();
   if (s2 !== s0) { const a = JSON.parse(s0); const b = JSON.parse(s2); const diffs = a.ui.map((x, i) => (JSON.stringify(x) !== JSON.stringify(b.ui[i]) ? `${x[0]}: ${JSON.stringify(x)} -> ${JSON.stringify(b.ui[i])}` : null)).filter(Boolean); assert.fail(`${label}: pressing ${id} twice did not restore the state. ${diffs.slice(0, 3).join(" | ")} ${a.text !== b.text ? "[text differs: " + a.text.slice(0, 80) + " ... vs ..." + b.text.slice(0, 80) + "]" : ""} ${a.hook !== b.hook ? "[hook differs: " + a.hook?.slice(0, 160) + " ... " + b.hook?.slice(0, 160) + "]" : ""}`); } };
-const HEADER = [["help", "Help"], ["info", "More info"], ["present", "Presentation mode"], ["nav-toggle", "Hide / show navigation"], ["table-toggle", "Comparison table"], ["nav-pending", "Further Exploration (stereo)"]];
+const HEADER = [["help", "Help"], ["info", "More info"], ["present", "Presentation mode"], ["table-toggle", "Comparison table"]];
 await test("header, navigation and table toggles (Help, More info, Presentation, side navigation, Comparison table, Further Exploration) on the Start page and in every category", async () => {
-  await open("structural", "intro"); for (const [id, l] of HEADER.filter(([i]) => i !== "nav-pending")) await toggleOnce(id, `${l} (intro)`); await toggleOnce("nav-further", "Further Exploration (structural)"); await toggleOnce("reveal", "Reveal conclusion (intro)");
-  await open("stereo", "conformational"); await toggleOnce("nav-pending", "Further Exploration (stereo)"); });
-await test("opening an item inside Further Exploration (Tautomerism) leaves its heading a real toggle: it closes and reopens", async () => {
-  await open("structural", "tautomerism"); assert.equal($(T("nav-further")).getAttribute("aria-expanded"), "true"); await click(T("nav-further")); assert.equal($(T("nav-further")).getAttribute("aria-expanded"), "false"); assert.ok(!$(T("nav-tautomerism"))); await click(T("nav-further")); assert.ok($(T("nav-tautomerism"))); });
+  await open("structural", "intro"); for (const [id, l] of HEADER) await toggleOnce(id, `${l} (intro)`); await toggleOnce("reveal", "Reveal conclusion (intro)"); });
 await test("Start here: Compare, Show / hide carbon skeleton, Hide hydrogens, linked views, Match orientation (second press turns molecule 2 back)", async () => {
   await open("structural", "intro"); for (const [id, l] of [["compare", "Compare"], ["skeleton", "Highlight carbon skeleton"], ["hide-h", "Hide hydrogens"], ["link", "Views linked"]]) await toggleOnce(id, l);
   await click(T("intro-step-orient")); await tick(); await toggleOnce("match", "Match orientation", { settle: 3000 }); await toggleOnce("link", "Views linked (step 2)"); });

@@ -92,7 +92,7 @@ await test("every live catalogue entry is in simulationRegistry AND has an engin
   assert.equal(cat.getCatalogueEntry("mixture-separation-explorer")?.status, "live");
 });
 await test("registry key order unchanged (the historical engine order, now including the rebuilt mixture-separation-explorer + mole-lab + polarity-playground + equilibrium-lab + hydrocarbon-studio + isomerism-explorer + nucleophilic-substitution = 31)", () => {
-  assert.equal(Object.keys(SIMULATION_REGISTRY).length, 32);
+  assert.equal(Object.keys(SIMULATION_REGISTRY).length, 35);
   assert.deepEqual(Object.keys(SIMULATION_REGISTRY).slice(0, 3), ["electron-configuration", "vsepr-explorer-3d", "explore-matter-and-states"]);
   assert.equal(Object.keys(SIMULATION_REGISTRY).at(-1), "spectroscopy-studio");
 });

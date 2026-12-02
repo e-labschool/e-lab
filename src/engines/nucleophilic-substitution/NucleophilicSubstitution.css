@@ -198,3 +198,18 @@
 .ns-chip.is-quiet { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); padding: 0; border: 0; }
 .ns-actions button, .ns-actions a { min-height: 44px; min-width: 44px; }
 .ns-root .ns-btn.is-on:hover:not(:disabled) { background: var(--ns-accent2); color: var(--ns-on); }
+
+/* ---- Learn | Explore shell (shared-learn-explore) ---- */
+.ns-root { --le-card: var(--ns-card); --le-line: var(--ns-line); --le-ink: var(--ns-ink); --le-soft: var(--ns-soft); --le-accent: var(--ns-accent2); --le-bigink: var(--ns-ink); --le-bigink2: var(--ns-ink); }
+.ns-main.has-left { grid-template-columns: 268px minmax(0, 1fr); gap: 8px; } .ns-main.has-left.tray-closed { grid-template-columns: 56px minmax(0, 1fr); }
+.ns-center { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; } .ns-center > .ns-ws, .ns-center > .ns-compare, .ns-center > .ns-blankstage { flex: 1 1 0; min-height: 0; }
+.ns-root .ns-blankstage { background: var(--ns-stagebg); border: 1px solid var(--ns-line); border-radius: 14px; min-height: 340px; } .ns-root[data-theme="dark"] .le-blankmsg { color: #e2e8f0; }
+.ns-hintline { font-weight: 600; } .ns-info .ns-measure, .ns-info .ns-tsnote { position: static; transform: none; padding: 0; border: 0; background: none; font-size: inherit; font-weight: 600; max-width: none; pointer-events: auto; }
+.ns-info .ns-tsnote span { font-weight: 400; }
+.ns-root .ns-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+@media (max-width: 900px) { .ns-main.has-left { grid-template-columns: 190px minmax(0, 1fr); } .ns-main.has-left.tray-closed { grid-template-columns: 56px minmax(0, 1fr); } }
+@media (max-width: 760px) { .ns-main.has-left, .ns-main.has-left.tray-closed { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; } .ns-main .le-tray-scroll { flex-direction: row; overflow-x: auto; } .ns-main .le-tile { min-width: 190px; } }
+.ns-root .s3d-keyhint { display: none !important; } /* no overlapping hint boxes: keyboard help lives in Help */
+.ns-root .ns-slider input { width: clamp(90px, 14vw, 320px); }
+.ns-center > .le-bigcap { padding-top: 0; } .ns-center .le-bigcap-eq { font-size: 26px; } .ns-center .le-bigcap-cap { font-size: 15px; margin-top: 2px; } .ns-center .le-replay { min-height: 48px; }
+.ns-main .le-exbtn { font-size: 16px; min-height: 52px; padding: 6px 10px; }

@@ -141,6 +141,11 @@ export class Controller {
     if (this.engaged) { const s = dirName === "forward" || dirName === "right" || dirName === "up" ? -1 : 1; this.stepAxial("nu", s * step * 0.5); return; }
     const v = { left: scale(basis.right, -step), right: scale(basis.right, step), up: scale(basis.up, step), down: scale(basis.up, -step), forward: scale(basis.forward, step), back: scale(basis.forward, -step) }[dirName]; if (v) this.moveFree(this.dirFrame(v));
   }
+  /** Turn just the FREE nucleophile about its own atom (screen-plane drag via the camera basis).  It never changes xi and does nothing once the nucleophile is on the pathway. */
+  rotateNu(dx, dy, basis, k = 0.011) {
+    if (this.engaged) return false; const q = qMul(qAxisAngle(this.dirFrame(basis.up), dx * k), qMul(qAxisAngle(this.dirFrame(basis.right), dy * k), this.free.quat));
+    this.free = { pos: this.free.pos, quat: qNorm(q) }; this.recompute(); this.emit(); return true;
+  }
   rollNu(rad) { if (this.engaged) return; this.free = { pos: this.free.pos, quat: qNorm(qMul(qAxisAngle([0, 0, 1], rad), this.free.quat)) }; this.recompute(); this.emit(); }
 
   // ---------------------------------------------------------------- the substrate (separate from the camera and from the nucleophile)

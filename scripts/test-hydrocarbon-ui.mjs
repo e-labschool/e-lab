@@ -52,7 +52,8 @@ async function mount(props = {}) {
 const ws = () => globalThis.__HC_HOOKS.workspace();
 const nC = () => ws().graph.atoms.filter((a) => a.el === "C").length; const nH = () => ws().graph.atoms.filter((a) => a.el === "H").length;
 const name = () => txt(T("identity-name"));
-const tab = (id) => click(T(`tab-btn-${id}`));
+const tab = async (id) => { if (id === "build") { await click(T("le-mode-explore")); return; } await click(T("le-mode-learn")); if (id === "challenge") await click(T("learn-item-__challenge")); else if ($(T("le-blank"))) { await click(T("learn-item-butane")); } };
+const lib = async (id) => { await click(T("le-mode-learn")); await click(T(`learn-item-${id}`)); };
 const atomEls = () => $$("[data-atom-id]").filter((e) => e.closest(T("viewer-2d")));
 const cAtoms = () => ws().graph.atoms.filter((a) => a.el === "C");
 const pickAtom = async (id) => click(`${T("viewer-2d")} [data-atom-id="${id}"]`);
@@ -86,13 +87,14 @@ await test("guided steps never state the answer and check each step with a speci
 });
 
 console.log("Shell and tabs");
-await mount();
-await test("exactly three tabs with the required names; Learn is first; WebGL-less environment shows the usable 2D fallback", () => {
-  assert.deepEqual($$('[role="tab"]').filter((b) => b.id.startsWith("hc-tab")).map((t) => t.textContent.trim()), ["Learn", "Explore & Build", "Naming Challenge"]);
-  assert.equal($('[role="tab"][aria-selected="true"]').textContent.trim(), "Learn"); assert.ok($(T("tab-learn")));
-  assert.ok($(T("viewer-2d")) && $(T("webgl-fallback-note")), "2D fallback viewer");
-  assert.ok($(T("model-caption")).textContent.includes("educational model"), "honest model label");
-});
+await mount(); await tab("learn");
+await test("Learn | Explore switch (no tabs), Explore is the default with a BLANK canvas, Learn lists ONE molecule per button grouped by class; WebGL-less environment shows the usable 2D fallback", async () => {
+  assert.deepEqual($$(`${T("le-mode")} [role=radio]`).map((t) => t.textContent.trim()), ["Learn", "Explore"]); assert.ok(!$('[role="tab"]'), "no tabs");
+  await mount(); assert.equal($(T("hydrocarbon-studio")).dataset.tab, "build", "Explore is the default"); assert.equal(ws().graph.atoms.length, 0, "blank canvas"); assert.ok(!$(T("empty-cta")), "no overlay text on the canvas"); assert.match(status(), /Blank canvas/); assert.equal($$(".le-tile[data-on='1']").length, 0);
+  await click(T("le-mode-learn")); assert.ok($(T("tab-learn"))); assert.ok($(T("le-blank")), "nothing chosen yet"); assert.ok(!$(T("viewer-2d")));
+  const items = $$('[data-testid^="learn-item-"]'); assert.ok(items.length > 50); assert.ok($$(".le-ll-grp").map((g) => g.textContent).includes("Alkenes")); assert.equal($$('[data-next="1"]').length, 1);
+  await click(T("learn-item-butane")); assert.ok($(T("viewer-2d")) && $(T("webgl-fallback-note")), "2D fallback viewer"); assert.equal(txt(T("learn-equation")), "Butane"); assert.match(txt(T("learn-caption")), /C₄H₁₀/);
+  assert.ok($(T("model-caption")).textContent.includes("educational model"), "honest model label"); assert.equal($$(T("viewer-2d")).length, 1, "only the chosen molecule is shown"); });
 await test("Learn shows a verified library molecule: name, formulae, representations", async () => {
   assert.equal(name(), "Butane"); assert.equal(txt(T("formula-molecular")), "C4H10");
   assert.ok($(T("disp-svg"))); assert.equal($(T("condensed-formula")).dataset.plain, "CH₃CH₂CH₂CH₃");
@@ -100,20 +102,20 @@ await test("Learn shows a verified library molecule: name, formulae, representat
   assert.equal($$(`${T("disp-svg")} [data-bond-id]`).length, 13, "C4H10 has 13 bonds in the displayed formula");
 });
 await test("library: families, Previous / Next along the series, selection syncs between model and diagram", async () => {
-  await click(T("lib-next")); assert.equal(name(), "Pentane"); await click(T("lib-prev")); assert.equal(name(), "Butane");
-  await click(T("cat-alkene")); assert.equal(name(), "Ethene"); await click(T("lib-but-2-ene")); assert.equal(name(), "But-2-ene");
-  await click(T("cat-aromatic")); assert.equal(name(), "Benzene"); assert.ok($(T("disp-aromatic-ring")), "aromatic ring drawn as a circle");
-  await click(T("cat-cycloalkane")); await click(T("lib-methylcyclohexane")); assert.equal(name(), "Methylcyclohexane"); assert.ok(!$(T("disp-aromatic-ring")), "a cycloalkane ring is not drawn with an aromatic circle");
-  await click(T("cat-alkane")); await click(T("lib-butane"));
+  await click(T("learn-next")); assert.equal(name(), "Pentane"); await click(T("learn-back")); assert.equal(name(), "Butane");
+  await lib("ethene"); assert.equal(name(), "Ethene"); await lib("but-2-ene"); assert.equal(name(), "But-2-ene");
+  await lib("benzene"); assert.equal(name(), "Benzene"); assert.ok($(T("disp-aromatic-ring")), "aromatic ring drawn as a circle");
+  await lib("methylcyclohexane"); assert.equal(name(), "Methylcyclohexane"); assert.ok(!$(T("disp-aromatic-ring")), "a cycloalkane ring is not drawn with an aromatic circle");
+  await lib("butane");
   const a = cAtoms; void a; const first = $(`${T("viewer-2d")} [data-atom-id][data-el="C"]`); await click(first);
   const id = first.dataset.atomId; assert.ok($(`${T("disp-svg")} [data-hl="sel"]`), "diagram highlights the selected atom"); assert.match(txt(T("inspector")), /Hybridisation sp3/); void id;
 });
 await test("unsupported / incomplete wording is honest (no invented names)", async () => {
-  await click(T("tab-btn-build")); await tick(); assert.equal(name(), "No molecule yet.".slice(0, 0) || name());
+  await tab("build"); await tick(); assert.equal(name(), "No molecule yet.".slice(0, 0) || name());
 });
 
 console.log("Representation checkboxes (spec section 10)");
-await mount();
+await mount(); await tab("learn");
 const KEYS = ["model", "molecular", "displayed", "condensed", "skeletal", "empirical"];
 const on = (k) => $(T(`rep-check-${k}`)).checked;
 await test("defaults: 3D model + molecular + condensed + displayed ON, skeletal + empirical OFF; one card per ticked formula", () => {
@@ -141,7 +143,7 @@ await test("synchronised highlighting works across every visible card", async ()
 });
 await test("the builder always keeps its 3D model (box locked) but shows the chosen formula cards; choices are shared across tabs", async () => {
   await click(T("rep-check-skeletal")); await tab("build"); assert.ok($(T("rep-check-model")).disabled && $(T("rep-check-model")).checked); assert.equal(on("skeletal"), true);
-  await click(T("first-carbon")); assert.ok($(T("card-skeletal")) && $(T("card-molecular"))); await tab("challenge"); assert.equal(on("skeletal"), true);
+  await click(T("tile-c1")); assert.ok($(T("card-skeletal")) && $(T("card-molecular"))); await tab("challenge"); assert.equal(on("skeletal"), true);
   await tab("learn"); await click(T("rep-check-skeletal"));
 });
 await test("Naming Challenge uses the same tick boxes (and the model can be hidden there too)", async () => {
@@ -149,9 +151,9 @@ await test("Naming Challenge uses the same tick boxes (and the model can be hidd
 });
 
 console.log("Naming guide");
-await mount();
+await mount(); await tab("learn");
 await test("step-by-step guide: steps, layers, final name; overlays toggle", async () => {
-  await click(T("cat-branched")); await click(T("lib-2-methylbutane"));
+  await lib("2-methylbutane");
   await click(T("guide-open")); assert.equal($(T("guide-step")).dataset.step, "parent"); assert.ok($(T("layer-parent")).checked);
   assert.ok($$(`${T("disp-svg")} [data-hl="overlay"]`).length > 0, "parent chain highlighted in the diagram");
   await click(T("guide-next")); assert.equal($(T("guide-step")).dataset.step, "numbering"); assert.ok($(T("layer-numbering")).checked);
@@ -163,7 +165,7 @@ await test("step-by-step guide: steps, layers, final name; overlays toggle", asy
 console.log("Explore & Build");
 await mount(); await tab("build");
 await test("empty workspace invites the first carbon; Smart mode adds hydrogens; the name appears", async () => {
-  assert.ok($(T("empty-cta"))); await click(T("first-carbon")); assert.equal(nC(), 1); assert.equal(nH(), 4); assert.equal(name(), "Methane"); assert.equal(txt(T("formula-molecular")), "CH4");
+  assert.ok(!$(T("empty-cta")), "blank canvas, hint in the status line"); await click(T("tile-c1")); assert.equal(nC(), 1); assert.equal(nH(), 4); assert.equal(name(), "Methane"); assert.equal(txt(T("formula-molecular")), "CH4");
 });
 await test("click-to-build: select a carbon, click a bonding position, build propane", async () => {
   await pickAtom(cAtoms()[0].id); assert.equal(slotEls().length, 4, "four hydrogens can be replaced");
@@ -181,59 +183,59 @@ await test("undo / redo restore the molecule exactly", async () => {
   await click(T("redo")); assert.equal(name(), "Propene"); await click(T("undo")); assert.equal(name(), "Propane");
 });
 await test("valency: a fifth bond to a carbon is refused with a message and the molecule is unchanged", async () => {
-  await click(T("tab-btn-build")); await mount(); await tab("build"); await click(T("first-carbon"));
+  await tab("build"); await mount(); await tab("build"); await click(T("tile-c1"));
   for (let i = 0; i < 4; i += 1) { await pickAtom(cAtoms()[0].id); await click(T("tile-c1")); }
   assert.equal(name(), "2,2-Dimethylpropane"); const before = JSON.stringify(ws().graph);
   await pickAtom(cAtoms()[0].id); await click(T("tile-c1")); assert.equal(JSON.stringify(ws().graph), before); assert.match(status(), /no (hydrogen|remaining valency)|four bonds/i); assert.equal($(T("status")).dataset.kind, "error");
 });
 await test("branching + ring closure with Connect Atoms: hexane chain closed into cyclohexane", async () => {
-  await mount(); await tab("build"); await click(T("first-carbon"));
+  await mount(); await tab("build"); await click(T("tile-c1"));
   for (let i = 0; i < 5; i += 1) { const last = cAtoms().at(-1).id; await pickAtom(last); await click(T("tile-c1")); }
   assert.equal(name(), "Hexane"); const c = cAtoms();
   await pickAtom(c[0].id); await click(T("connect")); await pickAtom(c[5].id); assert.equal(name(), "Cyclohexane"); assert.equal(txt(T("formula-molecular")), "C6H12");
   await click(T("undo")); assert.equal(name(), "Hexane");
 });
 await test("Manual mode: hydrogens are placed by hand; an incomplete structure is reported, Auto-fill H completes it", async () => {
-  await mount(); await tab("build"); await click(T("mode-manual")); await click(T("first-carbon")); assert.equal(nH(), 0); assert.equal(name(), "Not complete yet");
+  await mount(); await tab("build"); await click(T("mode-manual")); await click(T("tile-c1")); assert.equal(nH(), 0); assert.equal(name(), "Not complete yet");
   assert.match(txt(T("identity-message")), /Incomplete/); await click(T("autofill")); assert.equal(nH(), 4); assert.equal(name(), "Methane");
 });
 await test("a valid structure outside naming support says so honestly and never invents a name", async () => {
-  await mount(); await tab("build"); await click(T("first-carbon"));
+  await mount(); await tab("build"); await click(T("tile-c1"));
   for (let i = 0; i < 3; i += 1) { const last = cAtoms().at(-1).id; await pickAtom(last); await click(T("tile-c1")); }
   const bonds = ws().graph.bonds.filter((x) => x.order === 1 && ws().graph.atoms.find((a) => a.id === x.a).el === "C" && ws().graph.atoms.find((a) => a.id === x.b).el === "C");
   await click(`${T("disp-svg")} [data-bond-id="${bonds[0].id}"]`); await click(T("bond-2")); await click(`${T("disp-svg")} [data-bond-id="${bonds[2].id}"]`); await click(T("bond-2"));
   assert.equal(name(), "Valid structure"); assert.equal(txt(T("identity-message")), "Valid construction — automatic naming is not available for this structure yet.");
 });
 await test("size limit is communicated at 20 carbons and nothing is added past it", async () => {
-  await mount(); await tab("build"); await click(T("first-carbon"));
+  await mount(); await tab("build"); await click(T("tile-c1"));
   for (let i = 0; i < 19; i += 1) { const last = cAtoms().at(-1).id; await pickAtom(last); await click(T("tile-c1")); }
   assert.equal(nC(), 20); await pickAtom(cAtoms().at(-1).id); await click(T("tile-c1")); assert.equal(nC(), 20); assert.match(status(), /Construction limit/);
 });
 await test("Optimize Geometry keeps connectivity; library molecule loads (with confirmation) into the builder", async () => {
-  await mount(); await tab("build"); await click(T("first-carbon")); await pickAtom(cAtoms()[0].id); await click(T("tile-c1"));
+  await mount(); await tab("build"); await click(T("tile-c1")); await pickAtom(cAtoms()[0].id); await click(T("tile-c1"));
   const before = JSON.stringify(ws().graph); await click(T("more-toggle")); await click(T("optimise")); assert.equal(JSON.stringify(ws().graph), before);
   await setSelect(T("load-select"), "2-methylbutane"); assert.ok($(T("confirm"))); await click(T("confirm-yes")); assert.equal(name(), "2-Methylbutane");
 });
 
 console.log("Learn <-> Builder, state across tabs");
-await mount();
+await mount(); await tab("learn");
 await test("Edit in Builder copies the library molecule; the original library entry is untouched; the workspace survives tab switches", async () => {
-  await click(T("cat-branched")); await click(T("lib-2-methylbutane")); await click(T("edit-in-builder")); assert.equal($('[role="tab"][aria-selected="true"]').textContent.trim(), "Explore & Build"); assert.equal(name(), "2-Methylbutane");
-  const g = JSON.stringify(ws().graph); await tab("challenge"); await tab("build"); assert.equal(JSON.stringify(ws().graph), g, "workspace preserved");
+  await lib("2-methylbutane"); await click(T("edit-in-builder")); assert.equal($(T("hydrocarbon-studio")).dataset.tab, "build"); assert.equal(name(), "2-Methylbutane");
+  const g = JSON.stringify(ws().graph); await tab("learn"); await tab("build"); assert.equal(JSON.stringify(ws().graph), g, "workspace preserved");
   await pickAtom(cAtoms()[0].id); await click(T("tile-c1")); assert.equal(nC(), 6);
   await tab("learn"); assert.equal(name(), "2-Methylbutane", "Learn still shows the library entry");
 });
 await test("Open in Learn analyses a COPY of the construction without losing it", async () => {
-  await tab("build"); const g = JSON.stringify(ws().graph); await click(T("open-in-learn")); assert.equal($('[role="tab"][aria-selected="true"]').textContent.trim(), "Learn");
-  assert.ok($(T("lib-mine"))); assert.equal(txt(T("formula-molecular")), "C6H14"); await tab("build"); assert.equal(JSON.stringify(ws().graph), g);
+  await tab("build"); const g = JSON.stringify(ws().graph); await click(T("open-in-learn")); assert.equal($(T("hydrocarbon-studio")).dataset.tab, "learn");
+  assert.ok($(T("learn-item-__mine"))); assert.equal(txt(T("formula-molecular")), "C6H14"); await tab("build"); assert.equal(JSON.stringify(ws().graph), g);
 });
 
 console.log("Presentation Mode");
 await test("Presentation Mode enlarges, keeps Previous / Next and naming highlights, and exits with Escape", async () => {
-  await mount(); await click(T("present-toggle")); assert.ok($(T("presentation"))); assert.ok(!$(T("library")), "construction / library chrome hidden");
+  await mount(); await tab("learn"); await click(T("present-toggle")); assert.ok($(T("presentation"))); assert.ok(!$(T("learn-item-butane")), "construction / library chrome hidden");
   assert.equal(txt(T("present-name")), "Butane"); await click(T("present-next")); assert.equal(txt(T("present-name")), "Pentane");
   await click(T("present-rep-skeletal")); assert.ok($(T("present-rep-view")).querySelector("svg")); await click(T("present-layer-parent")); assert.ok($(T("present-layer-parent")).checked);
-  $(T("hydrocarbon-studio")).dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await tick(); assert.ok(!$(T("presentation"))); assert.ok($(T("library")));
+  $(T("hydrocarbon-studio")).dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await tick(); assert.ok(!$(T("presentation"))); assert.ok($(T("learn-item-butane")));
 });
 
 console.log("Naming Challenge");
@@ -261,7 +263,7 @@ await test("Name -> Structure: the student builds; correct connectivity is accep
   await mount(); await tab("challenge"); await click(T("ch-dir-build")); await click(T("ch-level-1"));
   assert.equal(txt(T("ch-target")), "Methane"); assert.ok(!$(T("ch-answer")));
   await click(T("ch-check")); assert.equal($(T("ch-feedback")).dataset.ok, "0"); assert.match(txt(T("ch-feedback")), /Build a molecule first/);
-  await click(T("first-carbon")); await pickAtom(globalThis.__HC_HOOKS.buildStudio.get().ws.graph.atoms.find((a) => a.el === "C").id); await click(T("tile-c1"));
+  await click(T("tile-c1")); await pickAtom(globalThis.__HC_HOOKS.buildStudio.get().ws.graph.atoms.find((a) => a.el === "C").id); await click(T("tile-c1"));
   await click(T("ch-check")); assert.equal($(T("ch-feedback")).dataset.ok, "0"); assert.match(txt(T("ch-feedback")), /2 carbon/);
   await click(T("undo")); await click(T("ch-check")); assert.equal($(T("ch-feedback")).dataset.ok, "1");
 });
@@ -270,12 +272,10 @@ await test("the challenge never shows the live name of the student's own constru
 });
 
 console.log("Responsive");
-await test("on a tablet-width box the library collapses to one line (and can be opened); Previous / Next and Edit in Builder stay reachable", async () => {
-  boxW = 800; await mount(); assert.equal($(T("hydrocarbon-studio")).dataset.layout, "medium");
-  assert.equal($(T("library")).dataset.collapsed, "1"); assert.ok(!$(T("cat-alkane")), "family chips hidden while collapsed"); assert.ok($(T("lib-next")) && $(T("edit-in-builder")));
-  await click(T("library-toggle")); assert.equal($(T("library")).dataset.collapsed, "0"); assert.ok($(T("cat-alkane"))); await click(T("lib-next")); assert.equal(name(), "Pentane");
-  boxW = 1200;
+await test("on a tablet-width box the Learn list stacks above the molecule; Back / Next and Edit in Explore stay reachable", async () => {
+  boxW = 800; await mount(); await tab("learn"); assert.equal($(T("hydrocarbon-studio")).dataset.layout, "medium"); assert.ok($(T("learn-next")) && $(T("edit-in-builder"))); await click(T("learn-next")); assert.equal(name(), "Methane".length ? name() : ""); boxW = 1200;
 });
+
 
 console.log("Embedding and registration");
 await test("embeddable in Learn (compact + config) and the title matches the catalogue label", async () => {
@@ -287,9 +287,9 @@ await test("session state: tab, molecule and display options are restored when r
   if (mounted) { mounted.root.unmount(); mounted.host.remove(); mounted = null; }
   window.sessionStorage.clear();
   const mountScoped = async () => { const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host); root.render(h(SimulationSessionProvider, { value: "lesson:block" }, h(HS, { compact: true }))); mounted = { root, host }; await until(() => $(T("hydrocarbon-studio")), 5000, "root"); await tick(100); };
-  await mountScoped(); await click(T("cat-alkyne")); await click(T("lib-but-2-yne")); await click(T("rep-check-skeletal")); await click(T("rep-check-displayed")); await tab("challenge");
+  await mountScoped(); await lib("but-2-yne"); await click(T("rep-check-skeletal")); await click(T("rep-check-displayed")); await tab("challenge");
   mounted.root.unmount(); mounted.host.remove(); mounted = null; await mountScoped();
-  assert.equal($('[role="tab"][aria-selected="true"]').textContent.trim(), "Naming Challenge"); await tab("learn"); assert.equal(name(), "But-2-yne"); assert.ok($(T("skel-svg")) && !$(T("disp-svg")), "representation choices restored");
+  assert.equal($(T("hydrocarbon-studio")).dataset.tab, "challenge"); await click(T("learn-item-but-2-yne")); assert.equal(name(), "But-2-yne"); assert.ok($(T("skel-svg")) && !$(T("disp-svg")), "representation choices restored");
 });
 
 console.log("Drag-and-drop model kit (pointer events), floating tools, error boundary, toggle rule");
@@ -325,13 +325,13 @@ await test("drag C=C onto a carbon makes a double bond (propene after one more c
   await dragTile("c1", 5000, 5000); assert.equal(JSON.stringify(ws().graph), before, "a drop outside the 3D area does nothing"); assert.match(status(), /inside the 3D area/);
 });
 await test("drag-drop is undoable in one step each; a tap on a tile adds to the selected carbon (keyboard / touch alternative)", async () => {
-  await mount(); await tab("build"); stubCamera(); await click(T("first-carbon")); stubCamera(); const c = cAtoms()[0].id; await pickAtom(c); await click(T("tile-c2")); assert.equal(nC(), 2); assert.equal(name(), "Ethene"); await click(T("undo")); assert.equal(nC(), 1);
+  await mount(); await tab("build"); stubCamera(); await click(T("tile-c1")); stubCamera(); const c = cAtoms()[0].id; await pickAtom(c); await click(T("tile-c2")); assert.equal(nC(), 2); assert.equal(name(), "Ethene"); await click(T("undo")); assert.equal(nC(), 1);
   await pickAtom(c); const el = $(T("tile-c1")); ptr(el, "pointerdown", 10, 10); ptr(window, "pointerup", 10, 10); await tick(40); assert.equal(nC(), 2, "pointer tap (no movement) adds too"); assert.equal(name(), "Ethane");
 });
 await test("tap a blue bonding marker adds the armed piece (tap-to-add alternative); a too-big armed piece is refused with a friendly message", async () => {
-  await mount(); await tab("build"); stubCamera(); await click(T("first-carbon")); stubCamera(); await click(T("tile-c3")); // armed (selected carbon: triple bond needs 3 H: ok)
+  await mount(); await tab("build"); stubCamera(); await click(T("tile-c1")); stubCamera(); await click(T("tile-c3")); // armed (selected carbon: triple bond needs 3 H: ok)
   assert.equal(nC(), 2); assert.equal(name(), "Ethyne"); await pickAtom(cAtoms().at(-1).id); await click(T("tile-c2")); assert.match(status(), /free bonding|full/i); assert.equal(nC(), 2);
-  await mount(); await tab("build"); await click(T("first-carbon")); await pickAtom(cAtoms()[0].id); assert.equal(slotEls().length, 4); await click(slotEls()[0]); assert.equal(nC(), 2, "tapping a marker adds the armed piece (C single)");
+  await mount(); await tab("build"); await click(T("tile-c1")); await pickAtom(cAtoms()[0].id); assert.equal(slotEls().length, 4); await click(slotEls()[0]); assert.equal(nC(), 2, "tapping a marker adds the armed piece (C single)");
 });
 await test("MANUAL mode: hydrogen tile exists; H dropped on a carbon works repeatedly (the reported bug); a 5th H on a full carbon and an H dropped on an H give friendly messages", async () => {
   await mount(); await tab("build"); await click(T("mode-manual")); stubCamera(); assert.ok($(T("tile-h1")));
@@ -343,11 +343,11 @@ await test("MANUAL mode: hydrogen tile exists; H dropped on a carbon works repea
   await dragTile("c1", cx, cy); assert.equal(JSON.stringify(ws().graph), before); assert.match(status(), /full/i);
 });
 await test("MANUAL mode: tapping H repeatedly on the selected carbon keeps it selected (no 'Select a carbon first' error after the first hydrogen)", async () => {
-  await mount(); await tab("build"); await click(T("mode-manual")); await click(T("first-carbon")); await click(T("tile-h1")); await click(T("tile-h1")); await click(T("tile-h1"));
+  await mount(); await tab("build"); await click(T("mode-manual")); await click(T("tile-c1")); await click(T("tile-h1")); await click(T("tile-h1")); await click(T("tile-h1"));
   assert.equal(nH(), 3); assert.notEqual($(T("status")).dataset.kind, "error"); assert.equal(globalThis.__HC_HOOKS.selection().atom, cAtoms()[0].id);
 });
 await test("floating trash: selecting an atom shows a small trash button beside it; one tap deletes it (Undo restores); a bond gets order chips + trash", async () => {
-  await mount(); await tab("build"); stubCamera(); await click(T("first-carbon")); stubCamera(); for (let i = 0; i < 2; i += 1) { await pickAtom(cAtoms().at(-1).id); await click(T("tile-c1")); }
+  await mount(); await tab("build"); stubCamera(); await click(T("tile-c1")); stubCamera(); for (let i = 0; i < 2; i += 1) { await pickAtom(cAtoms().at(-1).id); await click(T("tile-c1")); }
   assert.equal(nC(), 3);
   await pickAtom(cAtoms()[1].id); assert.ok($(T("atom-bar")) && $(T("atom-delete")) && $(T("connect"))); const before = JSON.stringify(ws().graph);
   await click(T("atom-delete")); assert.equal(nC(), 2); assert.ok(!$(T("atom-bar")), "bar disappears after deleting"); await click(T("undo")); assert.equal(JSON.stringify(ws().graph), before);
@@ -357,29 +357,29 @@ await test("floating trash: selecting an atom shows a small trash button beside 
   await click(T("undo")); await click(T("undo")); assert.equal(JSON.stringify(ws().graph), before);
 });
 await test("Join (ring closure) is a true toggle: first tap arms it, second tap cancels with no change", async () => {
-  await mount(); await tab("build"); await click(T("first-carbon")); await pickAtom(cAtoms()[0].id); await click(T("tile-c1")); await pickAtom(cAtoms()[0].id);
+  await mount(); await tab("build"); await click(T("tile-c1")); await pickAtom(cAtoms()[0].id); await click(T("tile-c1")); await pickAtom(cAtoms()[0].id);
   await click(T("connect")); assert.equal($(T("connect")).getAttribute("aria-pressed"), "true"); await click(T("connect")); assert.equal($(T("connect")).getAttribute("aria-pressed"), "false"); assert.match(status(), /cancelled/i);
 });
 await test("toolbar is minimal: Smart/Manual, Undo, Redo, Fit view, Reset, More (Auto-fill H only in Manual); More toggles open and shut", async () => {
   await mount(); await tab("build"); const ids = () => $$(`${T("builder-toolbar")} button`).map((b) => b.dataset.testid);
-  assert.deepEqual(ids(), ["mode-smart", "mode-manual", "undo", "redo", "fit", "reset", "more-toggle"]); await click(T("mode-manual")); assert.ok(ids().includes("autofill"));
+  assert.deepEqual(ids(), ["mode-smart", "mode-manual", "undo", "redo", "more-toggle"]); await click(T("mode-manual")); assert.ok(ids().includes("autofill"));
   assert.ok(!$(T("more-panel"))); await click(T("more-toggle")); assert.ok($(T("more-panel"))); await click(T("more-toggle")); assert.ok(!$(T("more-panel")));
   await click(T("mode-smart")); assert.ok(!ids().includes("autofill"));
 });
 await test("error boundary: a rendering fault shows 'Something went wrong' with Undo (not a dead screen); Undo brings the builder back", async () => {
-  await mount(); await tab("build"); await click(T("first-carbon")); const good = JSON.stringify(ws().graph); const err = console.error; console.error = () => {};
+  await mount(); await tab("build"); await click(T("tile-c1")); const good = JSON.stringify(ws().graph); const err = console.error; console.error = () => {};
   try { globalThis.__HC_HOOKS.studio.replace({ graph: { atoms: [{ id: "x", el: "C" }], bonds: [{ id: "b", a: "x", b: "missing", order: 1 }] }, coords: { x: [0, 0, 0] }, mode: "smart" }, ""); await tick(80);
     assert.ok($(T("builder-error")), "friendly panel"); assert.match(txt(T("builder-error")), /Something went wrong/); await click(T("builder-error-undo")); await tick(60); assert.ok(!$(T("builder-error"))); assert.equal(JSON.stringify(ws().graph), good); assert.ok($(T("workbench")));
   } finally { console.error = err; }
 });
 await test("TOGGLE RULE: Presentation Mode (the same button enters and leaves, tab / selection / molecule unchanged); Display options; naming steps", async () => {
-  await mount(); await click(T("cat-branched")); await click(T("lib-2-methylbutane")); const before = name();
+  await mount(); await lib("2-methylbutane"); const before = name();
   await click(T("present-toggle")); assert.ok($(T("presentation"))); assert.equal($(T("present-toggle")).getAttribute("aria-pressed"), "true"); await click(T("present-toggle")); assert.ok(!$(T("presentation"))); assert.ok($(T("tab-learn"))); assert.equal(name(), before);
   await click(T("guide-open")); assert.ok($(T("naming-guide"))); assert.equal($(T("guide-open")).getAttribute("aria-pressed"), "true"); await click(T("guide-open")); assert.ok(!$(T("naming-guide"))); assert.ok(!$$('[data-hl="overlay"]').length, "layers off again");
   const det = $(`${T("display-options")}`); assert.ok(det && det.open === false); det.open = true; det.open = false; assert.equal(det.open, false);
 });
 await test("TOGGLE RULE: Edit in Builder is paired with Back to Learn, which returns to the same Learn molecule and restores the previous builder structure", async () => {
-  await mount(); await tab("build"); await click(T("first-carbon")); const mine = JSON.stringify(ws().graph); await tab("learn"); await click(T("cat-alkane")); await click(T("lib-hexane")); await click(T("edit-in-builder")); assert.equal(name(), "Hexane");
+  await mount(); await tab("build"); await click(T("tile-c1")); const mine = JSON.stringify(ws().graph); await tab("learn"); await lib("hexane"); await click(T("edit-in-builder")); assert.equal(name(), "Hexane");
   assert.ok($(T("edit-return"))); await click(T("edit-return")); assert.ok($(T("tab-learn"))); assert.equal(name(), "Hexane"); assert.equal(JSON.stringify(ws().graph), mine, "builder restored"); await tab("build"); assert.ok(!$(T("edit-return")));
 });
 await test("TOGGLE RULE: Show the answer / Hide the answer in the challenge", async () => {

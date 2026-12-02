@@ -21,7 +21,7 @@ export function bondLengthFor(elA, elB, order = 1, ctx = {}) {
   const k2 = [elA, elB].sort().join("-");
   if (order === 3 && k2 === "C-C") return 1.20; if (order === 3 && k2 === "C-N") return 1.16;
   if (order === 2) { if (k2 === "C-C") return 1.34; if (k2 === "C-O") return 1.21; if (k2 === "C-N") return 1.28; }
-  if (ctx.sp2 && k2 === "C-C") return 1.50; if (ctx.sp2 && k2 === "C-O") return 1.36;
+  if (ctx.sp2 && k2 === "C-C") return 1.50; if (ctx.sp2 && k2 === "C-O") return 1.36; if (ctx.sp2 && k2 === "C-N") return 1.36;
   if (ctx.sp && k2 === "C-C") return 1.46;
   return SINGLE[k] ?? SINGLE[k2] ?? SINGLE[[elB, elA].join("-")] ?? 1.5;
 }

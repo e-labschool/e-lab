@@ -1,49 +1,40 @@
-// LEARN MODE: a fixed, ordered sequence.  Every "Next" plays the next stage of the mechanism through the SAME engine transitions as Explore (engage, drag the reaction coordinate,
-// commit): nothing is a movie.  "Back" replays the sequence instantly up to the previous step (deterministic: each step starts from the state the previous one left).
-import { buildStage, buildFission, addTerminationExtras } from "./presets.js";
-import { TS_MODEL } from "../data/chemdata.js";
+// LEARN MODE: ONE REACTION PER BUTTON.  A button puts ONLY that reaction's species on the canvas and plays it through the SAME engine transitions as Explore (approach, reaction
+// coordinate, commit); nothing is a movie.  The buttons for a stage come from the engine's own mechanism frames (only supported reactions exist), in a fixed order.
+import { buildReaction, buildFission } from "./presets.js";
+import { frsFrames, fissionFrames } from "./mechanism2d.js";
 import { HALOGENS } from "../data/chemdata.js";
-import { getSubstrate } from "../data/examples.js";
 
-const nextStageScene = (scene, stage, o) => { const ev = scene.events; const ph = scene.photons; buildStage(scene, stage, o); scene.events = ev; scene.photons = ph; scene.notify(); }; // a clean layout for the stage; the event log (counters) carries over
 const atomsOf = (scene, pred) => scene.displayGraph().atoms.filter(pred).map((a) => a.id);
 const nearestH = (scene, fromId) => { const co = scene.frame.coords; const g = scene.displayGraph(); let best = null; for (const a of g.atoms) { if (a.el !== "H") continue; const b = scene.bodyOfAtom(a.id); if (!b || b.atoms.length < 3) continue; const d = Math.hypot(...co[a.id].map((v, i) => v - co[fromId][i])); if (!best || d < best.d) best = { id: a.id, d }; } return best?.id; };
 async function approach(scene, a, b, inst) { const plan = scene.planBring(a, b); if (plan.reason) throw new Error(plan.reason); await scene.tween.run(900, (k) => scene.applyPlan(plan, k), { instant: inst }); return plan; }
-const toXi = (scene, to, ms, inst) => { const e = scene.cxs[0]; const from = e.xi; return scene.tween.run(ms, (k) => scene.setXi(0, from + (to - from) * k), { instant: inst }); };
-const finish = async (scene, ms, inst) => { await toXi(scene, 1, ms, inst); scene.endDrag(); };
-const isCradical = (scene) => (a) => a.el === "C" && (a.rad ?? 0) > 0;
+const toOne = async (scene, ms, inst) => { const e = scene.cxs[0]; if (!e) throw new Error("the reaction did not engage"); const from = e.xi; await scene.tween.run(ms, (k) => scene.setXi(0, from + (1 - from) * k), { instant: inst }); scene.endDrag(); };
+const isRadC = (a) => a.el === "C" && (a.rad ?? 0) > 0;
 
-/** Steps of the substitution lesson.  Each: { id, stage, frame (2D mechanism frame id), caption, run(scene, { instant }) }. */
-export function frsLesson({ smiles = "C", X = "Cl", envKey = null } = {}) {
-  const H = HALOGENS[X]; const alk = getSubstrate(smiles === "C" ? "methane" : null) && smiles; void alk; const o = { smiles, X, envKey };
-  return [
-    { id: "start", stage: "initiation", frame: "initiation", caption: `Start: a ${H.name} molecule (${H.molecule}) and an alkane. Nothing reacts without radicals.`, run: async (s) => { buildStage(s, "initiation", o); s.uvAuto = false; } },
-    { id: "uv", stage: "initiation", frame: "initiation", caption: `UV light shines on ${H.molecule}: a photon is absorbed and the molecule is excited.`, run: async (s, { instant }) => { s.uvAuto = false; s.setUv(true); const r = s.absorbPhoton(); if (!r.ok) throw new Error(r.reason); s.notify(); await s.tween.run(700, () => {}, { instant }); } },
-    { id: "split", stage: "initiation", frame: "initiation", caption: `Homolytic fission: the ${X}–${X} bonding pair splits, one electron to each atom, giving two ${H.radical}s (${X}•).`, run: async (s, { instant }) => { if (!s.cxs.length) { s.setUv(true); s.absorbPhoton(); } await toXi(s, 1, 2400, instant); s.endDrag(); } },
-    { id: "prop1-approach", stage: "prop1", frame: "prop1", caption: `Propagation 1: ${X}• meets the alkane along a C–H bond and starts to take the hydrogen atom (transition state ‡).`, run: async (s, { instant }) => { nextStageScene(s, "prop1", o); s.uv = { ...s.uv, on: false }; const x = atomsOf(s, (a) => a.el === X && (a.rad ?? 0) > 0)[0]; const h = nearestH(s, x); await approach(s, x, h, instant); await toXi(s, TS_MODEL.hat[X].at, 1500, instant); } },
-    { id: "prop1-done", stage: "prop1", frame: "prop1", caption: `H is transferred: ${H.hx} forms and an alkyl radical (R•) is left, with one unpaired electron on carbon.`, run: async (s, { instant }) => { await finish(s, 1800, instant); } },
-    { id: "prop2-approach", stage: "prop2", frame: "prop2", caption: `Propagation 2: R• meets ${H.molecule} and starts to take one ${X} atom (transition state ‡).`, run: async (s, { instant }) => { nextStageScene(s, "prop2", o); const r = atomsOf(s, isCradical(s)).length ? atomsOf(s, (a) => a.el === "C" && (a.rad ?? 0) > 0)[0] : null; const x2 = s.displayGraph().atoms.find((a) => a.el === X && s.bodyOfAtom(a.id)?.atoms.length === 2 && s.bodyOfAtom(a.id).atoms.every((i) => s.attrs(i).el === X)).id; await approach(s, r, x2, instant); await toXi(s, TS_MODEL.transfer[X].at, 1500, instant); } },
-    { id: "prop2-done", stage: "prop2", frame: "prop2", caption: `${X}–C forms and a ${X}• is regenerated: it can start Propagation 1 again, so one initiation can lead to many substitutions (a chain).`, run: async (s, { instant }) => { await finish(s, 1800, instant); s.highlight = atomsOf(s, (a) => a.el === X && (a.rad ?? 0) > 0)[0] ?? null; s.highlightUntil = null; s.notify(); } },
-    { id: "term-xx", stage: "termination", frame: "term-xx", caption: `Termination 1: two ${X}• meet and form ${H.molecule}: two radicals are removed.`, run: async (s, { instant }) => { nextStageScene(s, "termination", o); addTerminationExtras(s, o); const [a, b] = atomsOf(s, (q) => q.el === X && (q.rad ?? 0) > 0); await approach(s, a, b, instant); await finish(s, 1800, instant); } },
-    { id: "term-rx", stage: "termination", frame: "term-rx", caption: `Termination 2: R• and ${X}• meet and form the haloalkane (R–${X}).`, run: async (s, { instant }) => { const a = atomsOf(s, (q) => q.el === "C" && (q.rad ?? 0) > 0)[0]; const b = atomsOf(s, (q) => q.el === X && (q.rad ?? 0) > 0)[0]; await approach(s, a, b, instant); await finish(s, 1800, instant); } },
-    { id: "term-rr", stage: "termination", frame: "term-rr", caption: "Termination 3: two R• meet and form a new C–C bond (for methyl radicals, ethane).", run: async (s, { instant }) => { const [a, b] = atomsOf(s, (q) => q.el === "C" && (q.rad ?? 0) > 0); await approach(s, a, b, instant); await finish(s, 1800, instant); } },
-  ];
+/** The reactions of one stage: [{ id, stage, frame, label, caption, build(scene), run(scene, { instant }) }]. */
+export function reactionsFor(stage, { smiles = "C", X = "Cl", envKey = null } = {}) {
+  const o = { smiles, X, envKey }; const H = HALOGENS[X]; const fr = Object.fromEntries(frsFrames(o).map((f) => [f.id, f])); const mk = (id, frame, label, caption, run) => ({ id, stage, frame, label, caption, build: (s) => buildReaction(s, id, o), run });
+  const play = (pair) => async (s, { instant } = {}) => { const [a, b] = pair(s); await approach(s, a, b, instant); await toOne(s, 3000, instant); };
+  if (stage === "initiation") return [mk("init", "initiation", `${H.molecule} + UV → 2 ${X}•`, `UV splits the ${X}–${X} bond evenly: one bonding electron to each atom, two ${H.radical}s.`, async (s, { instant } = {}) => {
+    s.uvAuto = false; s.setUv(true); const r = s.absorbPhoton(); if (!r.ok) throw new Error(r.reason); s.notify(); await s.tween.run(700, () => {}, { instant }); await toOne(s, 2600, instant); })];
+  if (stage === "prop1") return [mk("prop1", "prop1", `${X}• + ${fr.prop1.equation.split(" → ")[0].split(" + ")[0]} → ${fr.prop1.equation.split(" → ")[1]}`, `The ${H.radical} takes a hydrogen atom; the other C–H electron stays on carbon as R•.`,
+    play((s) => { const x = atomsOf(s, (a) => a.el === X && (a.rad ?? 0) > 0)[0]; return [x, nearestH(s, x)]; }))];
+  if (stage === "prop2") return [mk("prop2", "prop2", fr.prop2.equation, `The alkyl radical takes one ${X} atom: C–${X} forms and a ${H.radical} is regenerated.`,
+    play((s) => { const c = atomsOf(s, isRadC)[0]; const x = atomsOf(s, (a) => a.el === X && s.bodyOfAtom(a.id)?.atoms.length === 2)[0]; return [c, x]; }))];
+  if (stage === "termination") return [
+    mk("term-xx", "term-xx", fr["term-xx"].equation, `The two unpaired electrons pair up to make one ${X}–${X} bond: two radicals removed.`, play((s) => atomsOf(s, (a) => a.el === X && (a.rad ?? 0) > 0))),
+    mk("term-rx", "term-rx", fr["term-rx"].equation, `The two unpaired electrons pair up to make the C–${X} bond of the haloalkane: two radicals removed.`, play((s) => [atomsOf(s, isRadC)[0], atomsOf(s, (a) => a.el === X && (a.rad ?? 0) > 0)[0]])),
+    mk("term-rr", "term-rr", fr["term-rr"].equation, "The two unpaired electrons pair up to make a new C–C bond: two radicals removed.", play((s) => atomsOf(s, isRadC)))];
+  return [];
 }
-/** Bond Fission lesson: homolytic then heterolytic. */
-export function fissionLesson({ homolytic = "Cl2", heterolytic = "HCl" } = {}) {
-  return [
-    { id: "h-bond", stage: "homolytic", frame: "homolytic", caption: "A covalent bond is a shared pair: two electrons, one from each atom (orange and blue).", run: async (s) => { buildFission(s, [{ key: homolytic, mode: "homolytic" }]); } },
-    { id: "h-split", stage: "homolytic", frame: "homolytic", caption: "Homolytic fission: the pair splits evenly, one electron to each atom: two neutral radicals (fishhook arrows).", run: async (s, { instant }) => { await toXi(s, 1, 2600, instant); } },
-    { id: "he-bond", stage: "heterolytic", frame: "heterolytic", caption: "Now a polar bond (H–Cl): the same shared pair, but the more electronegative atom will take both electrons.", run: async (s) => { buildFission(s, [{ key: heterolytic, mode: "heterolytic" }]); } },
-    { id: "he-split", stage: "heterolytic", frame: "heterolytic", caption: "Heterolytic fission: both electrons go to the same atom: a negative and a positive ion (one full-headed arrow).", run: async (s, { instant }) => { await toXi(s, 1, 2600, instant); } },
-  ];
+/** Bond Fission Learn: two buttons, each plays alone. */
+export function fissionReactions({ homolytic = "Cl2", heterolytic = "HCl" } = {}) {
+  const fr = Object.fromEntries(fissionFrames({ homolytic, heterolytic }).map((f) => [f.id, f])); const mk = (mode, key, label, caption) => ({ id: mode, stage: mode, frame: mode, label, caption, build: (s) => buildFission(s, [{ key, mode }]), run: async (s, { instant } = {}) => { const e = s.cxs[0]; await s.tween.run(2600, (k) => s.setXi(0, k), { instant }); void e; } });
+  const eq = (f) => f.equation.replace(/ \+ /, " + ");
+  return [mk("homolytic", homolytic, `${eq(fr.homolytic)} (homolytic)`, "The shared pair (one orange, one blue electron) splits evenly, one to each atom: two radicals (two fishhook arrows)."),
+    mk("heterolytic", heterolytic, `${eq(fr.heterolytic)} (heterolytic)`, "In a polar bond both electrons go to the same atom: a negative and a positive ion (one full-headed arrow).")];
 }
-/** Go to step `target` of `steps` from `current` (-1 = nothing played yet).  One step forward is animated; anything else replays instantly. Resolves to the new index. */
-export async function seek(scene, steps, current, target, { animate = true } = {}) {
-  target = Math.max(0, Math.min(steps.length - 1, target)); const prevInst = scene.instant; scene.cancelAnim?.();
-  try {
-    if (target === current + 1 && animate && current >= 0) { scene.instant = false; scene.mechFrame = steps[target].frame; await steps[target].run(scene, { instant: false }); }
-    else { scene.instant = true; for (let i = 0; i <= target; i += 1) { scene.mechFrame = steps[i].frame; await steps[i].run(scene, { instant: true }); } }
-  } finally { scene.instant = prevInst; }
-  scene.mechFrame = steps[target].frame; scene.notify(); return target;
+/** Put one reaction alone on a fresh canvas and play it.  Resolves when it has finished (or was skipped). */
+export async function runReaction(scene, rx, { instant = false } = {}) {
+  scene.cancelAnim(); scene.uvAuto = false; rx.build(scene); scene.mechFrame = rx.frame; scene.notify(); const prev = scene.instant; scene.instant = instant;
+  try { await rx.run(scene, { instant }); } finally { scene.instant = prev; scene.notify(); }
 }

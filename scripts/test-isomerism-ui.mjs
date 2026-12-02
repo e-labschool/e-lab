@@ -34,13 +34,14 @@ async function test(name, fn) { try { await fn(); console.log(`  ok   ${name}`);
 const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const $ = (s) => document.querySelector(s); const $$ = (s) => [...document.querySelectorAll(s)]; const T = (id) => `[data-testid="${id}"]`;
 const txt = (s) => (typeof s === "string" ? ($(s)?.textContent ?? "") : s.textContent).replace(/\s+/g, " ").trim();
+const subBtn = (t) => $$(".le-exbtn").find((x) => x.textContent.replace(/\s*next\s*$/i, "").trim() === t);
 const click = async (sel) => { const el = typeof sel === "string" ? $(sel) : sel; assert.ok(el, `missing ${sel}`); el.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true })); await tick(); };
 async function until(fn, ms = 4000, label = "condition") { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return; await tick(25); } throw new Error(`timed out waiting for ${label}`); }
 let mounted = null;
 async function mount(props = {}) {
   if (mounted) { mounted.root.unmount(); mounted.host.remove(); mounted = null; }
   try { window.sessionStorage.clear(); } catch { /* none */ }
-  const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host); root.render(h(Sim, { standalone: true, ...props })); mounted = { root, host };
+  const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host); root.render(h(Sim, { standalone: true, ...props, config: { mode: "learn", ...(props.config ?? {}) } })); mounted = { root, host };
   await until(() => $(T("isomerism-explorer")), 5000, "root"); await tick(100);
 }
 export const CURRICULUM_LABEL = /\b(IB|SL|HL|AS[ -]?Level|A[ -]?Level|IGCSE|Cambridge|DP)\b/;
@@ -50,29 +51,34 @@ console.log("Registration");
 await test("registered: live, NOT featured, curriculum ib-dp only, topic Organic chemistry, a real syllabus code, thumbnail path", () => {
   const e = getCatalogueEntry("isomerism-explorer"); assert.ok(e); assert.equal(e.status, "live"); assert.equal(e.featured, false); assert.deepEqual([...e.curriculum], ["ib-dp"]); assert.equal(e.topic, "Organic chemistry"); assert.deepEqual([...e.syllabus], ["S3.2"]); assert.equal(e.thumbnail, "/sim-thumbs/isomerism-explorer.webp");
   assert.ok(SIMULATION_REGISTRY["isomerism-explorer"]); assert.ok(SIMULATION_COMPONENTS["isomerism-explorer"]); assert.ok(resourcesById?.["isomerism-explorer"] ?? true); assert.equal(getSimulationIdForTitle("Isomerism Explorer"), "isomerism-explorer");
-  assert.equal(SIMULATION_CATALOGUE.filter((x) => x.status === "live").length, 32); });
+  assert.equal(SIMULATION_CATALOGUE.filter((x) => x.status === "live").length, 35); });
 await mount();
 console.log("Interface (spec 20.6)");
 await test("title and subtitle", () => { assert.equal(txt(".iso-title"), "Isomerism Explorer"); assert.equal(txt(".iso-subtitle"), "Same Formula, Different Structures"); });
-await test("ONLY two primary categories are displayed", () => { const tabs = $$(`${T("categories")} [role=tab]`); assert.deepEqual(tabs.map((t) => t.textContent.trim()), ["Structural Isomerism", "Stereoisomerism"]); });
-await test("the side navigation changes with the category", async () => {
-  const names = () => $$(`${T("side-nav")} .iso-navitem`).map((b) => b.textContent.replace(/soon|\s+/g, " ").trim());
-  assert.ok(names().some((n) => /Chain Isomerism/.test(n))); await click(T("cat-stereo")); assert.ok(names().some((n) => /Conformational/.test(n))); assert.ok(!names().some((n) => /Chain Isomerism/.test(n)));
-  await click(T("cat-structural")); assert.ok(names().some((n) => /Chain Isomerism/.test(n))); });
-await test("the side navigation is collapsible", async () => { await click(T("nav-toggle")); assert.ok($(".iso-nav.is-closed")); await click(T("nav-toggle")); assert.ok(!$(".iso-nav.is-closed")); });
+await test("a compact Learn | Explore switch replaces the category tabs; Explore is the default, Learn is a click away", async () => {
+  assert.ok(!$(T("categories"))); assert.deepEqual($$(`${T("le-mode")} [role=radio]`).map((t) => t.textContent.trim()), ["Learn", "Explore"]); assert.equal($(T("le-mode-learn")).getAttribute("aria-checked"), "true"); });
+await test("Learn: ONE investigation per button in a fixed order (structural first, then stereoisomerism); the next one is marked", async () => {
+  const names = () => $$(`${T("le-learnlist")} .le-exbtn`).map((b) => b.textContent.replace(/next/i, "").replace(/\s+/g, " ").trim());
+  assert.ok(/Chain Isomerism/.test(names().join("|"))); assert.ok(names().includes("Ethane") && names().includes("Optical activity")); assert.ok(names().findIndex((n) => /Chain Isomerism/.test(n)) < names().indexOf("Ethane") && names().indexOf("Ethane") < names().indexOf("Optical activity"));
+  assert.equal($$(`${T("le-learnlist")} [data-next="1"]`).length, 1); assert.ok($(T("learn-back")) && $(T("learn-next"))); });
+await test("Learn: Next / Back step through the same order; a click on any item shows only that one", async () => {
+  const sel = () => $$(`${T("le-learnlist")} .is-sel`).map((b) => b.getAttribute("data-testid")); assert.deepEqual(sel(), ["learn-item-intro"]); await click(T("learn-next")); assert.deepEqual(sel(), ["learn-item-chain"]); assert.equal(globalThis.__ISO_TEST.state().inv, "chain");
+  await click(T("learn-back")); assert.deepEqual(sel(), ["learn-item-intro"]); await click(T("learn-item-conformational-butane")); assert.equal(globalThis.__ISO_TEST.state().inv, "conformational"); assert.equal(globalThis.__ISO_TEST.state().sub, "butane"); assert.deepEqual(sel(), ["learn-item-conformational-butane"]);
+  await click(T("learn-item-intro")); assert.equal(globalThis.__ISO_TEST.state().inv, "intro"); });
+await test("Learn: the topics that are not in this version yet are listed as a note, not as dead buttons", () => { assert.match(txt(`${T("le-learnlist")} .le-ll-note`), /Not yet available.*Epimers/); });
 await test("no permanent Key Tools panel, and no curriculum labels anywhere in the UI", () => { const all = document.body.textContent; assert.ok(!/key tools/i.test(all)); assert.ok(!CURRICULUM_LABEL.test(all), `curriculum label found: ${CURRICULUM_LABEL.exec(all)?.[0]}`); });
 await test("WebGL unavailable: an honest notice is shown (no fake 3D); the comparison table and guiding question still work", () => { assert.ok($(T("webgl-fallback")) || $(".s3d-nogl")); assert.ok(!$("canvas")); assert.match(txt(T("question")), /same molecular formula/); assert.equal(txt(T("compare-table")).includes("C₄H₁₀"), true); });
 await test("Help and More info are optional popovers", async () => { assert.ok(!$(T("help-popover"))); await click(T("help")); assert.ok($(T("help-popover"))); await click(T("info")); assert.ok($(T("info-popover")) && !$(T("help-popover"))); await click(`${T("info-popover")} button[aria-label^="Close"]`); assert.ok(!$(T("info-popover"))); });
-await test("Presentation Mode hides the side navigation and keeps the molecule state; Exit restores it", async () => { await click(T("present")); assert.ok(!$(T("side-nav"))); assert.equal($(T("isomerism-explorer")).getAttribute("data-presenting"), "1"); await click(T("present")); assert.ok($(T("side-nav"))); });
+await test("Presentation Mode hides the Learn list and keeps the molecule state; Exit restores it", async () => { await click(T("present")); assert.ok(!$(T("le-learnlist"))); assert.equal($(T("isomerism-explorer")).getAttribute("data-presenting"), "1"); await click(T("present")); assert.ok($(T("le-learnlist"))); });
 console.log("Introduction");
 await test("the guiding question is shown, the answer is not revealed until asked", async () => { assert.ok(!$(T("conclusion"))); await click(T("reveal")); assert.match(txt(T("conclusion")), /No: they are different compounds/); await click(T("reveal")); assert.ok(!$(T("conclusion"))); });
 await test("Compare reveals name, condensed formula and identity rows (derived from the graph)", async () => { assert.ok(!/2-methylpropane/.test(txt(T("compare-table")))); await click(T("compare")); const t = txt(T("compare-table")); assert.match(t, /butane/i); assert.match(t, /CH₃CH₂CH₂CH₃/); assert.match(t, /CH₃CH\(CH₃\)CH₃/); assert.match(t, /Atoms bonded the same way\?\s*No/); });
 await test("step 2: two identical molecules in different orientations; compare table has a same-compound row hidden until matched", async () => { await click(T("intro-step-orient")); assert.ok(!/Same compound\?/.test(txt(T("compare-table")))); const hk = globalThis.__ISO_TEST.inv(); assert.equal(hk.sameCompound(), true); });
-await test("embedding config: a config with a stereo category opens it", async () => { await mount({ config: { category: "stereo" } }); assert.equal($(`${T("categories")} [aria-selected=true]`).textContent.trim(), "Stereoisomerism"); });
+await test("embedding config: an investigation (and Learn mode) can be requested", async () => { await mount({ config: { investigation: "conformational" } }); assert.equal(globalThis.__ISO_TEST.state().inv, "conformational"); assert.equal(globalThis.__ISO_TEST.state().cat, "stereo"); });
 console.log("Conformational isomerism (Stage 3)");
 const adv = async (ms) => { globalThis.__ISO_TEST.advance(ms); await tick(60); };
 const ang = () => parseFloat(txt(T("readout")));
-const openConf = async (sub) => { await mount({ config: { category: "stereo", investigation: "conformational" } }); if (sub) { const b = $$(".iso-subitem").find((x) => x.textContent.trim() === sub); await click(b); } };
+const openConf = async (sub) => { await mount({ config: { category: "stereo", investigation: "conformational" } }); if (sub) { const b = subBtn(sub); await click(b); } };
 await test("ethane opens at the staggered lowest-energy shape; Spin / Pause / Resume / Reset follow the state machine", async () => {
   await openConf(); assert.equal(ang(), 60); assert.equal(txt(T("conf-name")), "Staggered");
   assert.ok($(T("pause")).disabled && $(T("resume")).disabled && !$(T("spin")).disabled);
@@ -108,7 +114,7 @@ await test("cyclohexane: conformation selector, ring flip play / pause / resume 
   for (const [id, name] of [["half-chair", "Half-chair"], ["twist-boat", "Twist-boat"], ["boat", "Boat"], ["chair-flipped", "Chair (flipped)"], ["chair", "Chair"]]) { await click(T(`shape-${id}`)); assert.equal(txt(T("conf-name")), name); } });
 await test("cyclohexane: boat and twist-boat are not labelled axial / equatorial; the energy profile is qualitative", async () => { await openConf("Cyclohexane"); const sel = $(T("mol")); sel.value = "methylcyclohexane"; sel.dispatchEvent(new window.Event("change", { bubbles: true })); await tick(100); await click(T("shape-boat")); assert.equal(txt(T("pos-0")), "—"); assert.match(txt(T("energy-graph")), /qualitative/i); });
 console.log("Geometrical isomerism (Stage 4)");
-const openGeo = async (subText) => { await mount({ config: { category: "stereo", investigation: "geometrical" } }); if (subText) await click($$(".iso-subitem").find((x) => x.textContent.trim() === subText)); };
+const openGeo = async (subText) => { await mount({ config: { category: "stereo", investigation: "geometrical" } }); if (subText) await click(subBtn(subText)); };
 const H = () => globalThis.__ISO_TEST.inv();
 await test("ethane vs ethene: Attempt rotation drives both from ONE phase; ethane turns freely, ethene twists a little and returns, message appears", async () => {
   await openGeo(); assert.ok(!$(T("restricted-msg")).textContent.includes("restricted because")); await click(T("attempt")); await adv(1000); const mid = H().vals();
@@ -150,15 +156,15 @@ await test("cyclic cis / trans: six-ring flip keeps cis as cis and trans as tran
 await test("Stage 4 text has no curriculum labels", async () => { for (const sub of ["Single vs double bond", "Cis / trans", "When is it possible?", "E / Z", "In rings"]) { await openGeo(sub); assert.ok(!CURRICULUM_LABEL.test(document.body.textContent), sub); } });
 
 console.log("Stage 5: optical isomerism");
-const openOpt = async (subText) => { await mount({ config: { category: "stereo", investigation: "optical" } }); if (subText) await click($$(".iso-subitem").find((x) => x.textContent.trim() === subText)); };
+const openOpt = async (subText) => { await mount({ config: { category: "stereo", investigation: "optical" } }); if (subText) await click(subBtn(subText)); };
 const setSel = async (sel, v) => { const el = typeof sel === "string" ? $(sel) : sel; el.value = v; el.dispatchEvent(new window.Event("change", { bubbles: true })); await tick(80); };
 const world = (d, id) => { const { toWorld } = globalThis.__manip; return toWorld(d.pose, d.coords[id]); };
 globalThis.__manip = await import("../src/engines/isomerism-explorer/lib/manip.js");
 const opt = await import("../src/engines/isomerism-explorer/lib/optical.js");
 const stereo = await import("../src/engines/isomerism-explorer/lib/stereo.js");
 await test("Optical nav item is enabled only now that it is real; its six topics are real buttons", async () => {
-  await mount({ config: { category: "stereo" } }); const it = $(T("nav-optical")); assert.ok(it && !it.disabled && !/soon/.test(it.textContent)); await click(it);
-  assert.deepEqual($$(".iso-subitem").map((x) => x.textContent.trim()), ["Mirror images", "Find the stereocentres", "Build a chiral centre", "R / S", "Several centres, meso", "Optical activity"]); });
+  await mount({ config: { category: "stereo" } }); const it = $(T("learn-item-optical-mirror")); assert.ok(it && !it.disabled && !/soon/.test(it.textContent)); await click(it);
+  assert.deepEqual($$('[data-testid^="learn-item-optical-"]').map((x) => x.textContent.replace(/\s*next\s*$/i, "").trim()), ["Mirror images", "Find the stereocentres", "Build a chiral centre", "R / S", "Several centres, meso", "Optical activity"]); });
 await test("mirror: nothing but the original until Generate mirror image; then three view modes (Mirror View, Free Manipulation, Overlay View)", async () => {
   await openOpt(); assert.ok($(T("generate-mirror"))); assert.ok(!$(T("view-mode"))); assert.equal(Object.keys(H().descs()).length, 2); assert.equal(H().generated(), false);
   await click(T("generate-mirror")); assert.equal(H().generated(), true); assert.equal(txt(T("generate-mirror")), "Hide mirror image"); assert.deepEqual($$(`${T("view-mode")} [role=radio]`).map((x) => x.textContent.trim()), ["Mirror View", "Free Manipulation", "Overlay View"]); assert.equal(H().view(), "mirror"); });
@@ -198,7 +204,7 @@ await test("internal rotation: Spin / Pause / Resume / manual angle / Reset sele
   await click(T("bond-reset")); assert.equal(H().state().A.phi[id] ?? 0, 0); });
 await test("an achiral example (methane, propan-2-ol) and a chiral one (lactic acid, alanine) are all available; an unavailable item never appears as a dead button", async () => {
   await openOpt(); const opts = $$(`${T("mirror-example")} option`).map((o) => o.textContent); for (const n of ["Methane", "Propan-2-ol", "Butan-2-ol", "2-Chlorobutane", "2-Bromobutane", "Lactic acid", "Alanine"]) assert.ok(opts.includes(n), n);
-  for (const b of $$(".iso-root button")) assert.ok(!b.disabled || b.title || /Pause|Spin|Resume|Swap/.test(b.textContent) || b.getAttribute("role") === "radio" || /iso-navitem/.test(b.className), `disabled button without explanation: ${b.textContent}`); });
+  for (const b of $$(".iso-root button")) assert.ok(!b.disabled || b.title || /Pause|Spin|Resume|Swap/.test(b.textContent) || b.getAttribute("role") === "radio" || /iso-navitem/.test(b.className) || /^learn-(back|next)$/.test(b.getAttribute("data-testid")), `disabled button without explanation: ${b.textContent}`); });
 await test("stereocentre identification: click a carbon, branches are highlighted, the verdict explains it; meso compounds have stereocentres but are achiral", async () => {
   await openOpt("Find the stereocentres"); const g = H().desc().graph; const cs = g.atoms.filter((a) => a.el === "C").map((a) => a.id); let yes = 0; for (const c of cs) { H().select(c); await tick(); if (/^Stereocentre/.test(txt(T("centre-verdict")))) yes += 1; } assert.equal(yes, 1);
   await setSel(T("centre-example"), "propan-2-ol"); for (const c of H().desc().graph.atoms.filter((a) => a.el === "C").map((a) => a.id)) { H().select(c); await tick(); assert.match(txt(T("centre-verdict")), /Not a stereocentre/); }

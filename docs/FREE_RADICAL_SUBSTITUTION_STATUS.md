@@ -1,28 +1,26 @@
-# Free Radical Substitution — delivery report (master prompt section 43), after the owner rework
+# Free Radical Substitution — delivery report (master prompt section 43), after the second owner rework
 
-Date: 2026-11-29. Verified with software WebGL (SwiftShader) in headless Chromium only. **No real GPU, no real touch or pen hardware, no Safari or Firefox, no screen reader.** The touch check uses synthetic pointer events. Nothing below is claimed unless a test or a screenshot I looked at covers it.
+Date: 2026-11-30. Verified with software WebGL (SwiftShader) in headless Chromium only. **No real GPU, no real touch or pen hardware, no Safari or Firefox, no screen reader.** The touch check uses synthetic pointer events. Nothing below is claimed unless a test or a screenshot I looked at covers it.
 
-## Rework (owner feedback: "not easy to work, halfway through")
+## Second rework (owner approved; mockups c.png and d.png)
 
 | Request | State | Evidence |
 |---|---|---|
-| Header switch Learn \| Explore (default Explore) | done | jsdom, Chromium |
-| Learn: ordered Next / Back playing the real engine transitions, one caption per step, scene rotatable; Bond Fission homolytic then heterolytic | done (10 steps / 4 steps) | engine (replay equality of Back), jsdom (all steps, captions, Back states), Chromium (real clicks, captions, rotation) |
-| Explore tray: big tiles with mini pictures and labels per stage, drag or tap, Clear / Reset, collapsible | done | jsdom (tiles per stage, tap, Clear, Reset, collapse), Chromium (real mouse drag with ghost, dropped on the canvas; synthetic touch drag) |
-| Drop-to-connect; unsupported pair: friendly line and bounce; no Bring-together button (kept as a tiny fallback under Fine control) | done | engine (every supported pair), Chromium (Cl• dropped next to CH4 reacts by itself; CH4 dropped next to CH3• bounces with the message) |
-| Initiation: lamp above the molecule, beam top-down, one big UV toggle, homolytic split; left lamp, ring and photon counter removed | done | engine (pose, UV-off restores exactly), jsdom, Chromium (projected lamp is straight above the molecule) |
-| Bond Fission: two electrons at the midpoint in two colours; homolysis separates them one per atom; heterolysis puts both on one atom with charges; Compare shows both | done | engine, Chromium (markers projected to the screen at start, midway, end, in both kinds and in Compare) |
-| Remove Move / Spin / Depth / View; drag empty space rotates, wheel zooms, one small Reset view; slider / Back / Complete only under "Fine control"; hints in the bottom info line; bigger molecules | done | jsdom (controls gone), Chromium (camera moves, molecules do not) |
-| Equation line, stage chips, radical counts and conservation stay tracked | done | all earlier engine / jsdom assertions kept and green |
-| Mechanism drawer (generic, 2D, half-headed fishhooks, full head only for heterolysis, follows 3D and Learn, toggle rule) | done | engine (arrow kinds per step, 2D conservation, arrow start / end types), jsdom (toggle returns to previous state, follows stage / engagement / Learn), Chromium (beside the view, arrow kinds, nothing moved) |
+| Remove the approach-guide dotted line and its Options toggle; no other unlabelled lines | done. While checking I found the pale dotted vertical line was left-over UV photon dots that stayed visible after the lamp went away; fixed (photons are hidden whenever there is no lamp) | jsdom (no guide option), Chromium (looked at the Learn screenshots after running Initiation first, then Propagation 1) |
+| Explore: completely blank canvas on every stage and tab, tray tiles the only way to add species, ticked tiles, Clear back to blank, lamp only after a halogen molecule is dragged in | done | engine (`blank`), jsdom (every stage and the fission tab), Chromium (real mouse drag, lamp projected above the dragged-in Cl2) |
+| Drop two compatible species: connect and play; unsupported pair: message and bounce | done (existing engine) | engine, Chromium |
+| Bond Fission Explore: blank; Cl2, Br2, H2, HCl, HBr, (CH3)3CBr tiles; two-colour split on the molecule | done | engine, jsdom, Chromium (markers projected at start, midway, end, both modes) |
+| Learn: one reaction per button (fixed order, next highlighted, small Back / Next arrows); only that reaction's species; Play / Replay; big equation and a one-line caption; rotatable; Bond Fission Learn two buttons | done | engine (species at start, products at the end, conserved, deterministic replay, several alkanes and halogens), jsdom, Chromium (all six FRS reactions and both fission buttons played with real clicks) |
+| Mechanism drawer follows the single reaction shown (Learn) or the last connected reaction (Explore) | done | jsdom, Chromium |
+| Extra: each molecule independently rotatable (select, drag the turn handle) and deletable (floating dustbin, 44 px); selecting never reacts, turning never advances a reaction; Clear still empties all | done for free molecules and unbroken Bond Fission molecules | engine (only that molecule's orientation or atoms change; Back restores a deleted one), jsdom (bar, dustbin, tile unticks), Chromium (real mouse: select, turn handle, move still works, delete, deselect by tapping empty space; camera unchanged) |
 
-A real bug was found by the new tests and fixed: a halogen radical was offered a hydrogen on another radical (it would give a carbene); hydrogen is now abstracted only from closed-shell molecules.
+Earlier rework items (Learn | Explore switch, tray, UV lamp above, two-colour electrons, Fine control, generic Mechanism drawer) are unchanged and still covered. A real bug was found by the first-delivery tests and fixed earlier: a halogen radical was offered a hydrogen on another radical.
 
 ## Carried over from the first delivery (still covered)
 
-Two tabs only; homolytic / heterolytic / Compare with fishhook and full-headed arrows; propagation by real pointer drag; continuous geometry and a marked transition state; termination x3; conservation for every event; no abstraction from CCl4; hydrogen environments and names; the CH4 to CCl4 series; Selectivity (learner-entered relative reactivities); Energy profile with a named source; Options toggles return to the previous state; 44 px controls; Present mode; registration (live, not featured, ib-dp, count 32, thumbnail).
+Two tabs only; homolytic / heterolytic (Compare was removed later) with fishhook and full-headed arrows; propagation by real pointer drag; continuous geometry and a marked transition state; termination x3; conservation for every event; no abstraction from CCl4; hydrogen environments and names; the CH4 to CCl4 series; Selectivity (learner-entered relative reactivities); Energy profile with a named source; Options toggles return to the previous state; 44 px controls; Present mode; registration (live, not featured, ib-dp, count 32, thumbnail).
 
-`npm test` passes in full and `npm run build` succeeds.
+`npm run test:radical` (41 engine checks and 33 jsdom checks), the Chromium verification and `npm run build` pass. The final full `npm test` run exited 0 (two unrelated suites, resource-folders UI and compact-rows touch drag, had failed intermittently in earlier runs).
 
 ## Not built (by instruction, absent from the UI)
 
@@ -42,7 +40,8 @@ Any pair not in the curated pathway set (hydrogen abstraction from a closed-shel
 
 ## Deviations
 
-- Each stage chip starts the stage clean. **Continue Chain was removed** from the UI (the tray now adds species; the engine function remains). The photon button and counter were removed with the lamp rework.
+- Explore stages are blank; **Continue Chain, Reset and Compare were removed** from the UI (the tray adds species, Clear empties; the engine functions remain). The photon button and counter were removed with the lamp rework. In Bond Fission the mode (Homolytic | Heterolytic) applies to the molecule dropped next, not to molecules already on the canvas.
+- Turning is available for free molecules and unbroken Bond Fission molecules; a molecule inside a running reaction, or a broken fission molecule, is refused with a line saying why (rejoin first). Deleting is not offered mid-reaction.
 - Relative reactivities for selectivity are entered by the learner (no verified measured values were supplied).
 - Syllabus code R3.3 taken from the project's own curriculum data.
 
@@ -51,4 +50,4 @@ Any pair not in the curated pathway set (hydrogen abstraction from a closed-shel
 1. Whether to add measured relative reactivities for Cl2 / Br2 with a cited source.
 2. Priority of the missing investigations (Chain Reaction View, Draw Arrows, practice).
 3. Whether the thumbnail (propagation 1 transition state, first version) should be regenerated to show the new tray / lamp look.
-4. Learn is ten steps and long captions; whether to shorten them for younger classes.
+4. Whether single-reaction Learn should also offer a short 'whole chain' sequence for revision (not built).

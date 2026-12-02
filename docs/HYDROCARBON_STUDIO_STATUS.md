@@ -51,3 +51,12 @@ dragged to move or rotate them (dragging always orbits); Join (ring closure) and
 chip and the *More* panel; *Open in Learn* has no automatic return button (only *Edit in Builder* has *Back to Learn*); touch was exercised only with
 CDP-synthesised events at 1024×768, never on a real smartboard; the old `verify:hydrocarbon` script was updated for the new toolbar but not re-audited
 line by line beyond its pass / fail run.
+
+## Learn | Explore (shared shell `src/engines/shared-learn-explore/`)
+
+- **Header**: compact Learn | Explore control (default Explore); the old tab row is gone.
+- **Explore**: the existing model-kit builder as a blank canvas with a collapsible tray (carbon single / double / triple, hydrogen in Manual), tick on used pieces, Clear, one small Reset view. Hints only in the bottom status line (the keyboard overlay is hidden). Atom / bond selection and the floating bin / bond-order chip are unchanged.
+- **Learn**: a left list with ONE example per button in a fixed order (naming and drawing examples, with the Naming Challenge folded in as a Practice item), next one tagged, Back / Next, the existing 2D views kept. No new empty panels were added.
+- **Whole-molecule tools**: tap empty space (it also clears any atom / bond selection) to select the molecule; a round turn handle (drag = rigid rotation of the model about its centre, bond lengths and the graph unchanged, camera untouched) and a dustbin (removes the molecule; Undo brings it back). Both 48 px. Atom / bond delete is kept. Tested: `spinCoords` is pure and tested in `scripts/test-hydrocarbon-builder.mjs`; real mouse events in `scripts/verify-learn-explore.mjs hydro` (turn is rigid, graph and camera unchanged, delete empties the canvas).
+- **Not done / limits**: library molecules are not tiles in the Explore tray (they remain under More); a molecule is turned about the model axes with the camera fixed, so the structure is rotated, not re-drawn; one molecule at a time in Smart mode, so "each molecule" means that molecule (Manual mode separate fragments share one selection). jsdom has no 3D projection, so the tool buttons are verified in Chromium only.
+- **Moved / removed**: LibraryPanel (its MINE constant moved to `ui/learnItems.js`); old tab testids replaced by `le-mode-*` / `learn-item-*`. The older `verify:hydrocarbon` scripts were not re-audited for these testids.
