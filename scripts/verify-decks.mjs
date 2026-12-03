@@ -105,6 +105,18 @@ await t("admin: dragging a .pptx onto the page imports it; a non-pptx is refused
   await p.dispatchEvent(sel("admin-decks"), "drop", { dataTransfer: good }); await p.waitForSelector(sel("deck-import-banner"), { timeout: 20000 });
   assert.match(await p.textContent(sel("deck-import-banner")), /Imported 6 slides/);
 });
+await t("admin Resources: dropping a file fills kind, title, audience, topic and level; hand edits are respected", async () => {
+  await p.goto(at("/admin/resource-form")); await p.waitForSelector("#rf-title");
+  await p.setInputFiles("input[type=file]", { name: "R3.4 HL - SN1 or SN2 worksheet.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 test") });
+  await p.waitForSelector(sel("rf-detected"));
+  assert.equal(await p.inputValue("#rf-title"), "SN1 or SN2 worksheet"); assert.equal(await p.inputValue("#rf-type"), "Worksheet"); assert.equal(await p.inputValue("#rf-audience"), "teacher");
+  assert.equal(await p.inputValue("#rf-topic"), "Reactivity 3"); assert.equal(await p.inputValue("#rf-subtopic"), "Reactivity 3.4"); assert.equal(await p.inputValue("#rf-level"), "HL");
+  await p.screenshot({ path: `${out}/admin-resource-detected.png` });
+  await p.fill("#rf-title", "My own title"); await p.selectOption("#rf-type", "Notes");
+  await p.setInputFiles("input[type=file]", { name: "R1.1 lab practical.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: Buffer.from("PK") });
+  await p.waitForTimeout(300);
+  assert.equal(await p.inputValue("#rf-title"), "My own title", "hand-typed title kept"); assert.equal(await p.inputValue("#rf-type"), "Notes", "hand-chosen kind kept");
+});
 await t("every simulation start named in a master deck exists", async () => {
   const { MASTER_DECKS } = await import("../src/data/decks/index.js"); const { SIM_STARTS } = await import("../src/data/decks/simStarts.js");
   const { SIMULATION_COMPONENTS } = await import("../src/data/simulationEngineComponents.js");

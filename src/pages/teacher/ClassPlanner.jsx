@@ -1,119 +1,95 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Loader2, CalendarDays } from "lucide-react";
+import { Plus, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
 import { listClassPlans, createClassPlan } from "../../lib/classPlannerService.js";
+import { MONTHS, DAYS, monthGrid, weekDays, addDays, todayIso, parseIso, prettyDate } from "../../lib/planner/lessonModel.js";
+import TopicSelect from "../../components/planner/TopicSelect.jsx";
 import Container from "../../components/ui/Container.jsx";
 import Button from "../../components/ui/Button.jsx";
 
+// The Class Planner home: a calendar of lessons. Click a day to plan it, click a lesson to open it.
 export default function ClassPlanner() {
   const navigate = useNavigate();
-  const [plans, setPlans] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [showNew, setShowNew] = useState(false);
-
-  useEffect(() => {
-    listClassPlans().then(setPlans).finally(() => setLoading(false));
-  }, []);
+  const [plans, setPlans] = useState([]); const [loading, setLoading] = useState(true);
+  const [mode, setMode] = useState("month"); const [cursor, setCursor] = useState(todayIso()); const [newOn, setNewOn] = useState(null);
+  useEffect(() => { listClassPlans().then(setPlans).finally(() => setLoading(false)); }, []);
+  const byDate = useMemo(() => { const m = {}; for (const p of plans) if (p.planned_date) (m[p.planned_date] ??= []).push(p); return m; }, [plans]);
+  const undated = plans.filter((p) => !p.planned_date);
+  const { y, m } = parseIso(cursor); const today = todayIso();
+  const days = mode === "month" ? monthGrid(y, m) : weekDays(cursor);
+  const step = (dir) => setCursor(mode === "month" ? (() => { const t = new Date(Date.UTC(y, m + dir, 1)); return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}-01`; })() : addDays(cursor, 7 * dir));
+  const title = mode === "month" ? `${MONTHS[m]} ${y}` : `Week of ${prettyDate(weekDays(cursor)[0])}`;
+  const nav = "flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--color-line)] hover:border-[var(--color-ink)]";
 
   return (
     <Container className="py-8 md:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-[32px] font-bold tracking-tight text-[var(--color-ink)]">My Class Plans</h1>
-          <p className="mt-1.5 text-[15px] text-[var(--color-ink-soft)]">Plan and organise your next class using curriculum-linked teaching tools.</p>
+          <h1 className="font-display text-[32px] font-bold tracking-tight text-[var(--color-ink)]">Class Planner</h1>
+          <p className="mt-1.5 text-[15px] text-[var(--color-ink-soft)]">Pick a day, plan the lesson, add slides, worksheets and labs from the bank.</p>
         </div>
-        <Button onClick={() => setShowNew(true)}><Plus size={15} /> New Class Plan</Button>
+        <Button onClick={() => setNewOn(today)} data-testid="new-lesson"><Plus size={15} /> New lesson</Button>
       </div>
 
-      {loading ? (
-        <div className="mt-12 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-[var(--color-ink-faint)]" /></div>
-      ) : plans.length === 0 ? (
-        <div className="mt-10 flex flex-col items-center gap-2 rounded-md border border-dashed border-[var(--color-line)] py-20 text-center">
-          <CalendarDays size={22} className="text-[var(--color-ink-faint)]" />
-          <p className="text-sm font-medium text-[var(--color-ink)]">No class plans yet</p>
-          <p className="max-w-xs text-xs text-[var(--color-ink-faint)]">Create your first plan to start building a lesson.</p>
+      <div className="mt-5 flex flex-wrap items-center gap-2">
+        <button type="button" className={nav} onClick={() => step(-1)} aria-label="Previous"><ChevronLeft size={18} /></button>
+        <button type="button" className={nav} onClick={() => step(1)} aria-label="Next"><ChevronRight size={18} /></button>
+        <button type="button" className="min-h-[44px] rounded-lg border border-[var(--color-line)] px-3 text-sm font-semibold" onClick={() => setCursor(today)}>Today</button>
+        <h2 className="ml-2 font-display text-xl font-bold text-[var(--color-ink)]" data-testid="cal-title">{title}</h2>
+        <div className="ml-auto inline-flex overflow-hidden rounded-lg border border-[var(--color-line)]" role="group" aria-label="View">
+          {["month", "week"].map((v) => <button key={v} type="button" onClick={() => setMode(v)} aria-pressed={mode === v} className={`min-h-[44px] px-4 text-sm font-semibold capitalize ${mode === v ? "bg-[#eaf1ff] text-[#1d5fd0]" : "text-[var(--color-ink-soft)]"}`}>{v}</button>)}
         </div>
-      ) : (
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {plans.map((p) => (
-            <button
-              key={p.id}
-              onClick={() => navigate(`/teacher/class-planner/${p.id}`)}
-              className="rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-4 text-left shadow-[0_1px_2px_rgba(20,30,80,0.05)] transition-transform hover:-translate-y-px"
-            >
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-bold text-[var(--color-ink)]">{p.title}</p>
-                {p.status === "draft" && <span className="rounded-full bg-[var(--color-amber-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--color-amber)]">Draft</span>}
-              </div>
-              <p className="mt-1 text-xs text-[var(--color-ink-faint)]">
-                {[p.class_group, p.topic_code, p.level].filter(Boolean).join(" \u00b7 ")}
-              </p>
-              <p className="mt-1.5 text-xs text-[var(--color-ink-faint)]">{p.duration_minutes} min{p.planned_date ? ` \u00b7 ${new Date(p.planned_date).toLocaleDateString()}` : ""}</p>
-            </button>
-          ))}
-        </div>
-      )}
+      </div>
 
-      {showNew && (
-        <NewPlanDialog
-          onClose={() => setShowNew(false)}
-          onCreated={(plan) => navigate(`/teacher/class-planner/${plan.id}`)}
-        />
-      )}
+      {loading ? <div className="mt-12 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-[var(--color-ink-faint)]" /></div> : (
+        <div className="mt-3 overflow-hidden rounded-xl border border-[var(--color-line)]" data-testid="calendar" data-mode={mode}>
+          <div className="grid grid-cols-7 bg-[var(--color-paper)] text-center text-xs font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">{DAYS.map((d) => <div key={d} className="py-2">{d}</div>)}</div>
+          <div className="grid grid-cols-7">
+            {days.map((d) => { const { m: dm, d: dd } = parseIso(d); const list = byDate[d] ?? []; const dim = mode === "month" && dm !== m; const weekend = [5, 6].includes(days.indexOf(d) % 7);
+              return (
+                <div key={d} data-testid="cal-day" data-date={d} className={`flex flex-col gap-1 border-t border-l border-[var(--color-line)] p-1.5 ${mode === "month" ? "min-h-[104px]" : "min-h-[260px]"} ${dim ? "bg-black/[0.03] opacity-60" : weekend ? "bg-black/[0.015]" : ""}`}>
+                  <button type="button" onClick={() => setNewOn(d)} aria-label={`Plan a lesson on ${prettyDate(d)}`} className={`flex h-9 min-w-[36px] items-center justify-center self-start rounded-full px-2 text-sm font-bold hover:bg-black/5 ${d === today ? "bg-[#2647C4] text-white hover:bg-[#2647C4]" : "text-[var(--color-ink)]"}`}>{dd}</button>
+                  {list.map((p) => (
+                    <button key={p.id} type="button" onClick={() => navigate(`/teacher/class-planner/${p.id}`)} data-testid="cal-lesson" className="min-h-[44px] rounded-md border border-[#c3d3f7] bg-[#eaf1ff] px-2 py-1 text-left text-xs font-semibold text-[#14335f] hover:border-[#1d5fd0]">
+                      <span className="block truncate">{p.title}</span><span className="block truncate font-normal text-[#4a5f86]">{[p.class_group, p.topic_code].filter(Boolean).join(" · ")}</span>
+                    </button>))}
+                </div>); })}
+          </div>
+        </div>)}
+
+      {undated.length > 0 && (
+        <div className="mt-6" data-testid="undated"><h3 className="text-sm font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">Not on the calendar yet</h3>
+          <div className="mt-2 flex flex-wrap gap-2">{undated.map((p) => <button key={p.id} type="button" onClick={() => navigate(`/teacher/class-planner/${p.id}`)} className="min-h-[44px] rounded-lg border border-[var(--color-line)] px-3 text-sm font-semibold">{p.title}</button>)}</div></div>)}
+
+      {newOn && <NewLessonDialog date={newOn} onClose={() => setNewOn(null)} onCreated={(p) => navigate(`/teacher/class-planner/${p.id}`)} />}
     </Container>
   );
 }
 
-function NewPlanDialog({ onClose, onCreated }) {
-  const [title, setTitle] = useState("");
-  const [classGroup, setClassGroup] = useState("");
-  const [topicCode, setTopicCode] = useState("");
-  const [level, setLevel] = useState("SL");
-  const [durationMinutes, setDurationMinutes] = useState(60);
-  const [plannedDate, setPlannedDate] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(null);
-
-  async function handleCreate(e) {
-    e.preventDefault();
-    setSaving(true);
-    setError(null);
-    try {
-      const plan = await createClassPlan({ title: title || `${classGroup || "Class"} \u2014 ${topicCode || "Untitled"}`, classGroup, topicCode, level, durationMinutes: Number(durationMinutes), plannedDate });
-      onCreated(plan);
-    } catch (err) {
-      setError(err.message || "Something went wrong creating this plan.");
-      setSaving(false);
-    }
+function NewLessonDialog({ date, onClose, onCreated }) {
+  const [title, setTitle] = useState(""); const [classGroup, setClassGroup] = useState("DP1"); const [topic, setTopic] = useState(null);
+  const [plannedDate, setPlannedDate] = useState(date); const [duration, setDuration] = useState(60); const [busy, setBusy] = useState(false); const [err, setErr] = useState(null);
+  async function create(e) {
+    e.preventDefault(); setBusy(true); setErr(null);
+    try { onCreated(await createClassPlan({ title: title.trim() || `${classGroup || "Class"} lesson`, classGroup, topicCode: topic, durationMinutes: Number(duration) || 60, plannedDate })); }
+    catch (ex) { setErr(ex.message || "Could not create the lesson."); setBusy(false); }
   }
-
-  const inputClasses = "w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 text-sm text-[var(--color-ink)] focus:border-[var(--color-indigo)] focus:outline-none focus:ring-2 focus:ring-[var(--color-indigo)]/30";
-  const labelClasses = "mb-1 block text-xs font-medium text-[var(--color-ink-soft)]";
-
+  const inp = "min-h-[44px] w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 text-sm text-[var(--color-ink)]"; const lab = "mb-1 block text-xs font-semibold text-[var(--color-ink-soft)]";
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <form onSubmit={handleCreate} className="w-full max-w-sm rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5" onClick={(e) => e.stopPropagation()}>
-        <p className="text-sm font-semibold text-[var(--color-ink)]">New Class Plan</p>
+      <form onSubmit={create} className="w-full max-w-md rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5" onClick={(e) => e.stopPropagation()} aria-label="New lesson" data-testid="new-dialog">
+        <p className="text-base font-bold text-[var(--color-ink)]">New lesson · {prettyDate(plannedDate)}</p>
         <div className="mt-4 flex flex-col gap-3">
-          <div><label className={labelClasses} htmlFor="np-title">Plan Title</label><input id="np-title" className={inputClasses} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Optional \u2014 auto-generated if left blank" /></div>
-          <div className="grid grid-cols-2 gap-3">
-            <div><label className={labelClasses} htmlFor="np-class">Class / Group</label><input id="np-class" className={inputClasses} value={classGroup} onChange={(e) => setClassGroup(e.target.value)} placeholder="DP1" /></div>
-            <div><label className={labelClasses} htmlFor="np-topic">Topic</label><input id="np-topic" className={inputClasses} value={topicCode} onChange={(e) => setTopicCode(e.target.value)} placeholder="S1.1" /></div>
+          <div><label className={lab} htmlFor="nl-topic">Topic</label><TopicSelect id="nl-topic" value={topic} onChange={setTopic} /></div>
+          <div><label className={lab} htmlFor="nl-title">Lesson title</label><input id="nl-title" className={inp} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. SN1 or SN2? Predicting the mechanism" /></div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="col-span-1"><label className={lab} htmlFor="nl-class">Class</label><input id="nl-class" className={inp} value={classGroup} onChange={(e) => setClassGroup(e.target.value)} /></div>
+            <div className="col-span-1"><label className={lab} htmlFor="nl-date">Date</label><input id="nl-date" type="date" className={inp} value={plannedDate} onChange={(e) => setPlannedDate(e.target.value)} /></div>
+            <div className="col-span-1"><label className={lab} htmlFor="nl-dur">Minutes</label><input id="nl-dur" type="number" min={5} step={5} className={inp} value={duration} onChange={(e) => setDuration(e.target.value)} /></div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <span className={labelClasses}>Level</span>
-              <div className="flex gap-1.5">{["SL", "HL"].map((l) => <button key={l} type="button" onClick={() => setLevel(l)} className={`flex-1 rounded-md border py-1.5 text-xs font-semibold ${level === l ? "border-[var(--color-indigo)] bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]" : "border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{l}</button>)}</div>
-            </div>
-            <div><label className={labelClasses} htmlFor="np-duration">Duration (min)</label><input id="np-duration" type="number" min={5} step={5} className={inputClasses} value={durationMinutes} onChange={(e) => setDurationMinutes(e.target.value)} /></div>
-          </div>
-          <div><label className={labelClasses} htmlFor="np-date">Date (optional)</label><input id="np-date" type="date" className={inputClasses} value={plannedDate} onChange={(e) => setPlannedDate(e.target.value)} /></div>
         </div>
-        {error && <p className="mt-3 text-xs text-[var(--color-coral)]">{error}</p>}
-        <div className="mt-4 flex gap-3">
-          <Button type="submit" disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create Plan"}</Button>
-          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-        </div>
+        {err && <p className="mt-3 text-sm text-[var(--color-coral)]">{err}</p>}
+        <div className="mt-4 flex gap-3"><Button type="submit" disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Plan this lesson"}</Button><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button></div>
       </form>
     </div>
   );

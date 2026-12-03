@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { X, Loader2 } from "lucide-react";
 import { UNITS, TOPICS } from "../../../data/questions/unitMeta.js";
 import {
@@ -8,6 +8,7 @@ import {
 import { useResourceFolders } from "../../../lib/useResourceFolders.js";
 import { folderOptionsForAudience, resolveResourceFolderId, legacyCategoryForFolder, isSyntheticFolderId } from "../../../lib/resourceFolders.js";
 import Button from "../../../components/ui/Button.jsx";
+import { detectResourceMeta } from "../../../lib/resources/detectResourceMeta.js";
 import ResourceUploader from "./ResourceUploader.jsx";
 
 const inputClasses =
@@ -42,8 +43,27 @@ export default function ResourceForm({ resource, onClose, onSaved }) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState(null);
 
+  const touched = useRef(new Set()); // fields the admin has set by hand: auto-detection never overwrites these
+  const [detected, setDetected] = useState(null);
   function set(key, value) {
+    touched.current.add(key);
     setForm((prev) => ({ ...prev, [key]: value }));
+  }
+  // Dropping a file fills in what it can (kind, title, audience, topic, sub-topic, level). Everything stays editable.
+  async function onFileSelected(f) {
+    setFile(f);
+    if (!f) { setDetected(null); return; }
+    const d = await detectResourceMeta(f);
+    setForm((prev) => {
+      const next = { ...prev }; const t = touched.current;
+      if (!t.has("title") && (!isEdit || !prev.title)) next.title = d.title;
+      if (!t.has("resource_type")) next.resource_type = d.resource_type;
+      if (!t.has("audience") && !pickedFolder) next.audience = d.audience; // a folder chosen first already fixes who it is for
+      if (!t.has("topic") && d.topic) { next.topic = d.topic; if (!t.has("subtopic")) next.subtopic = d.subtopic; }
+      if (!t.has("level") && d.level) next.level = d.level;
+      return next;
+    });
+    setDetected(d);
   }
 
   // Folder dropdown: full paths, filtered by the chosen audience.  The legacy `category` is still
@@ -200,7 +220,13 @@ export default function ResourceForm({ resource, onClose, onSaved }) {
 
           <div>
             <p className={labelClasses}>File</p>
-            <ResourceUploader file={file} onFileSelected={setFile} uploading={uploading} existingFileName={form.original_file_name} />
+            <ResourceUploader file={file} onFileSelected={onFileSelected} uploading={uploading} existingFileName={form.original_file_name} />
+            {detected && (
+              <div className="mt-2 rounded-md border border-[var(--color-line)] bg-[var(--color-paper-soft,#f6f8fc)] px-3 py-2 text-xs text-[var(--color-ink-soft)]" data-testid="rf-detected">
+                <b className="text-[var(--color-ink)]">Filled in from the file:</b> {detected.resource_type} · {detected.audience === "teacher" ? "Teachers" : "Students and teachers"}{detected.topicShort ? ` · ${detected.topicShort}` : " · topic not found, please choose"}{detected.level ? ` · ${detected.level}` : ""}. Check the fields below and change anything.
+                {detected.notes.map((n) => <div key={n}>{n}</div>)}
+              </div>
+            )}
             <p className="mt-2 text-center text-xs text-[var(--color-ink-faint)]">or</p>
             <input
               type="url" placeholder="External link (https://...)" className={`mt-2 ${inputClasses}`}

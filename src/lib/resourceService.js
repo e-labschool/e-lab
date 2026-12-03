@@ -137,7 +137,7 @@ export async function deleteResource(resource) {
 
 export const RESOURCE_TYPES = [
   "Notes", "Worksheet", "Revision Material", "Formula / Reference",
-  "Practice Material", "Guide", "Presentation", "Data", "Other",
+  "Practice Material", "Guide", "Presentation", "Data", "Lab Practical", "Questions", "Other",
 ];
 
 export const LEVEL_OPTIONS = ["SL", "HL", "SL & HL"];

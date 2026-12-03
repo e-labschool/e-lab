@@ -16,7 +16,24 @@ Ready-made slide decks per syllabus sub-topic, with live simulations, shown unde
 - **Admin**: `/admin/decks` (Teaching decks): New deck, Edit (a bundled starter is adopted into the database on first edit), Publish/Unpublish, Release update (bumps version so teachers' copies show "newer original available"), Delete. Placement = sub-topic codes chosen per deck.
 - **Syllabus-proof**: a deck has a stable `topicKey` and `placements: [{syllabus, code}]`. A syllabus change is a change to placements, not to deck content.
 - **Inquiry template** (slide `kind`): Inquiry question, Explore, Explain, Worked example, Check, Real life, Class activity, Lab, Wrap-up. Pilot decks: radicals 17 slides, nucleophilic substitution 19, electrophilic addition 18. Lab slides are teacher demonstrations/ideas with a safety line; each school must apply its own risk assessment.
-- **Planner (next, awaiting approval of mockup)**: month/week/day calendar, add deck/worksheet/simulation/lab/questions/note to a date, "Copy to ManageBac" as clipboard text.
+- **Planner**: built, see "Class Planner" below.
 
 ## PowerPoint import (admin)
 `/admin/decks`: drag a .pptx onto the page (or Import PowerPoint) -> an editable DRAFT deck. Text, bullets (sub-points as "– "), pictures (shrunk to 1280 px, PNG stays PNG) and speaker notes are imported; layouts, fonts and animations are not. Speaker-note markers: `SIM: <sim>: <start>`, `KIND: <stage>`, `TYPE: steps`, `TYPE: question` + `ANSWER:`. Warnings (unknown simulation, missing answer) show in a banner in the editor. Parser: `src/lib/decks/importPptx.js`; test `scripts/test-pptx-import.mjs`, fixture `scripts/fixtures/sample-deck.pptx`. PDF import is not built. Pictures are stored inside the deck record, so very large decks can be heavy; a storage bucket is the next step if that bites.
+
+## Resource auto-detect (admin → Resources)
+
+Dropping a file on the Resources form fills in the kind (Worksheet, Notes, Lab Practical, Questions, Presentation…), the title, the audience (teachers by default), the level (SL/HL) and the sub-topic. Everything stays editable, and anything the admin has typed by hand is never overwritten. The rules are in `src/lib/resources/detectResourceMeta.js`: filename first, then the document title and early text for .pptx/.docx, then the file type. If a title could match two sub-topics it leaves the sub-topic blank. PDFs are read by filename only.
+
+## Class Planner (teacher → Class Planner)
+
+* **Calendar** (`ClassPlanner.jsx`): month or week. Click a day to plan a lesson (topic, title, class, date, minutes) or click a lesson to open it. Lessons without a date sit under "Not on the calendar yet".
+* **Lesson day** (`ClassPlanWorkspace.jsx`): header (title, topic, date, class, minutes), a timeline of blocks with start times, teacher notes, "Copy to ManageBac" (plain text, this lesson or the whole week), Copy to another class, Move to another date.
+* **Resource bank** (`components/planner/ResourceBank.jsx`): one list of slides (decks), worksheets, notes, labs, simulations and question sets.
+  * *By topic* (default): groups headed by the topic title and code (for example "Acid–base equilibrium  R3.1"); the lesson's own topic opens first.
+  * *By syllabus*: the Structure/Reactivity tree with counts per code; typing a code such as `R1.1` jumps to it.
+  * 👁 previews an item; + or dragging adds it. Each lesson block is an independent copy.
+* **How a resource reaches the bank**: decks through their `placements`; uploaded files through the `topic`/`subtopic` fields on the resource; simulations through the concepts of each sub-topic in the curriculum map; questions through their topic code. All are matched on the short code (`R3.4`). A new syllabus therefore needs one new tree in `src/lib/planner/syllabus.js`, not new resources.
+* **Storage**: the existing `class_plans` and `lesson_blocks` tables. One new column (`notes`) needs `supabase/migrations/class_planner_calendar_incremental.sql`. Without a Supabase client the planner runs on browser storage (tests, previews).
+* **Tests**: `npm run test:planner` (logic), `node scripts/verify-planner.mjs` (browser, needs `npx vite --port 5199`).
+* **Limits**: drag and drop is checked with a mouse in headless Chromium only. On touch screens use the + button and the arrows, which are always available. The ManageBac text is plain text copied to the clipboard; it has not been pasted into ManageBac itself.
