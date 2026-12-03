@@ -3,10 +3,11 @@ import { useNavigate } from "react-router-dom";
 import { FlaskConical, ArrowRight, Check, Loader2 } from "lucide-react";
 import { CURRICULA } from "../../data/curricula.js";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { CIE_LEVELS, saveCieLevel, loadCieLevel, isCambridgeProfile } from "../../lib/cambridgeStudent.js";
 
 export default function CurriculumSubjectSelect() {
   const navigate = useNavigate();
-  const { profile, upsertProfile } = useAuth();
+  const { profile, user, upsertProfile } = useAuth();
   const [selectedCurriculumId, setSelectedCurriculumId] = useState(null);
   const [selectedSubjectId, setSelectedSubjectId] = useState(null);
   const [savingLevel, setSavingLevel] = useState(null);
@@ -31,9 +32,12 @@ export default function CurriculumSubjectSelect() {
     setSavingLevel(level);
     setError(null);
     try {
+      const cie = Boolean(selectedCurriculum.levels);
+      if (cie) saveCieLevel(user?.id, level);
+      // AS / A Level students are saved with the stand-in level "SL" (the database only holds SL/HL); see lib/cambridgeStudent.js
       await upsertProfile({
         curriculum: selectedCurriculum.name,
-        level,
+        level: cie ? "SL" : level,
       });
       navigate(selectedSubject.path, { replace: true });
     } catch (err) {
@@ -84,6 +88,12 @@ export default function CurriculumSubjectSelect() {
       {selectedSubject && (
         <section className="mt-10 animate-[fadeIn_0.25s_ease-out]">
           <h2 className="font-display text-xl font-bold tracking-tight text-[var(--color-ink)]">Choose Your Level</h2>
+          {selectedCurriculum.levels ? (<>
+            <p className="mt-1 text-sm text-[var(--color-ink-soft)]">AS Level and A Level are kept separate, so you see only the topics for the one you are studying.</p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2" data-testid="cie-levels">
+              {CIE_LEVELS.map((l) => <LevelCard key={l.id} level={l.id} title={l.title} description={l.description} current={isCambridgeProfile(profile) && loadCieLevel(user?.id) === l.id} loading={savingLevel === l.id} disabled={Boolean(savingLevel)} onSelect={() => selectLevel(l.id)} />)}
+            </div>
+          </>) : (<>
           <p className="mt-1 text-sm text-[var(--color-ink-soft)]">
             HL includes all shared SL content plus the additional Higher Level material.
           </p>
@@ -106,7 +116,7 @@ export default function CurriculumSubjectSelect() {
               disabled={Boolean(savingLevel)}
               onSelect={() => selectLevel("HL")}
             />
-          </div>
+          </div></>)}
           {error && <p role="alert" className="mt-3 text-sm text-[var(--color-coral)]">{error}</p>}
         </section>
       )}

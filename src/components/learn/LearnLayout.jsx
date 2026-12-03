@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { Outlet, useParams, useOutletContext } from "react-router-dom";
 import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import CurriculumSidebar from "./LearnCmsSidebar.jsx";
+import { useAuth } from "../../context/AuthContext.jsx";
+import { isCambridgeProfile } from "../../lib/cambridgeStudent.js";
 import { usePreferences } from "../../context/PreferencesContext.jsx";
 
 // Desktop: a 260px collapsible sidebar that slides out (not just fades) —
@@ -19,6 +21,9 @@ export default function LearnLayout() {
   const toggleSidebar = () => { const next = !sidebarCollapsed; setLocalSidebarCollapsed(next); setSidebarCollapsed(next); };
   const [mobileOpen, setMobileOpen] = useState(false);
   const basePath = "/student/learn";
+  const { profile } = useAuth();
+  // AS & A Level students have no IB lesson tree: they get the 9701 topic page on its own
+  if (isCambridgeProfile(profile)) return <Outlet context={{ subject, basePath }} />;
 
   return (
     <div className="relative flex min-h-[calc(100vh-4rem)]">

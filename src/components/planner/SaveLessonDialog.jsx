@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { listTeacherClasses } from "../../lib/teacherClassService.js";
+import { classLabel, planClasses, joinClasses } from "../../lib/classRules.js";
 import { listLessonFolders, createLessonFolder, folderPath, folderProblem } from "../../lib/lessonFolderService.js";
 
 // Save = give the lesson a name, a class, a day (or no day yet) and a folder of the teacher's own. Optional: also put a copy on another class's day.
 export default function SaveLessonDialog({ plan, onClose, onSave }) {
-  const [name, setName] = useState(plan.title ?? ""); const [cls, setCls] = useState(plan.class_group ?? ""); const [noDate, setNoDate] = useState(!plan.planned_date); const [date, setDate] = useState(plan.planned_date ?? "");
+  const [name, setName] = useState(plan.title ?? ""); const [cls, setCls] = useState(plan.class_group ?? ""); const [myClasses, setMyClasses] = useState([]); const [picked, setPicked] = useState(planClasses(plan)); const [noDate, setNoDate] = useState(!plan.planned_date); const [date, setDate] = useState(plan.planned_date ?? "");
   const [folders, setFolders] = useState([]); const [folderId, setFolderId] = useState(plan.folder_id ?? ""); const [newName, setNewName] = useState(null);
   const [copy, setCopy] = useState(false); const [copyCls, setCopyCls] = useState(""); const [copyDate, setCopyDate] = useState("");
   const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
-  useEffect(() => { listLessonFolders().then(setFolders); }, []);
+  useEffect(() => { listLessonFolders().then(setFolders); listTeacherClasses().then(setMyClasses).catch(() => {}); }, []);
   const inp = "min-h-[44px] w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 text-sm"; const lab = "mb-1 block text-xs font-semibold text-[var(--color-ink-soft)]";
   const ordered = folders.map((f) => ({ ...f, path: folderPath(folders, f.id) })).sort((a, b) => a.path.localeCompare(b.path));
   async function addFolder() {
@@ -18,7 +20,7 @@ export default function SaveLessonDialog({ plan, onClose, onSave }) {
   async function go(present) {
     if (!name.trim()) return setErr("Give the lesson a name."); if (!noDate && !date) return setErr("Pick a date, or tick “No date yet”."); if (copy && (!copyCls.trim() || !copyDate)) return setErr("Fill in the class and date for the copy, or untick it.");
     setBusy(true); setErr("");
-    try { await onSave({ title: name.trim(), class_group: cls.trim() || null, planned_date: noDate ? null : date, folder_id: folderId || null }, copy ? { cls: copyCls.trim(), date: copyDate } : null, present); }
+    try { await onSave({ title: name.trim(), class_group: (myClasses.length ? joinClasses(picked) : cls.trim()) || null, planned_date: noDate ? null : date, folder_id: folderId || null }, copy ? { cls: copyCls.trim(), date: copyDate } : null, present); }
     catch (e) { setErr(e.message || "Could not save."); setBusy(false); }
   }
   return (
@@ -28,7 +30,10 @@ export default function SaveLessonDialog({ plan, onClose, onSave }) {
         <div className="mt-4 flex flex-col gap-3">
           <div><label className={lab} htmlFor="sv-name">Lesson name</label><input id="sv-name" className={inp} value={name} onChange={(e) => setName(e.target.value)} /></div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className={lab} htmlFor="sv-class">Class</label><input id="sv-class" className={inp} value={cls} onChange={(e) => setCls(e.target.value)} placeholder="e.g. DP1" /></div>
+            {myClasses.length ? (
+              <fieldset className="col-span-2" data-testid="sv-classes"><legend className={lab}>Classes (tick all this lesson is for)</legend>
+                <div className="flex flex-wrap gap-1.5">{myClasses.map((c) => { const l = classLabel(c); const on = picked.includes(l); return <button key={c.id} type="button" role="checkbox" aria-checked={on} data-testid="sv-class-chip" onClick={() => setPicked((p) => (on ? p.filter((x) => x !== l) : [...p, l]))} className={`min-h-[44px] rounded-lg border px-3 text-sm font-semibold ${on ? "border-[#2647C4] bg-[#eaf1ff] text-[#2647C4]" : "border-[var(--color-line)]"}`}>{on ? "✓ " : ""}{l}</button>; })}</div></fieldset>
+            ) : <div><label className={lab} htmlFor="sv-class">Class</label><input id="sv-class" className={inp} value={cls} onChange={(e) => setCls(e.target.value)} placeholder="e.g. DP1 (or add classes in My classes)" /></div>}
             <div><label className={lab} htmlFor="sv-date">Date</label><input id="sv-date" type="date" className={inp} value={noDate ? "" : date} disabled={noDate} onChange={(e) => setDate(e.target.value)} /></div>
           </div>
           <label className="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={noDate} onChange={(e) => setNoDate(e.target.checked)} data-testid="sv-nodate" /> No date yet (it stays in My lessons)</label>

@@ -1,4 +1,4 @@
-import { allSubtopics, allUnits, findSubtopic, findUnit, normalizeCode, unitOf, topicOf, codesRelated, codesForConcepts, SYLLABUS } from "./syllabus.js";
+import { allSubtopics, allUnits, findSubtopic, findUnit, normalizeCode, unitOf, topicOf, codesRelated, codesForConcepts, ALL, syllabusIdOfCodes } from "./syllabus.js";
 
 // The teacher's resource bank: one flat list of items from every source, grouped on demand
 // by topic title (default) or by the syllabus tree. Pure functions, so they are unit-tested.
@@ -32,7 +32,7 @@ const matches = (it, kind, q, codes, selected) => (kind === "All" || it.kind ===
   && (!q || `${it.title} ${it.sub}`.toLowerCase().includes(q) || (codes && it.codes.some((c) => codes.includes(topicOf(c)) || codes.some((x) => c === unitOf(x)))));
 
 /** Groups by topic: one group per sub-topic (title + code) in syllabus order; unit-level and unlinked items get their own groups. */
-export function groupByTopic(items, { kind = "All", query = "", codes = null, first = null, selected = null, syllabus = SYLLABUS } = {}) {
+export function groupByTopic(items, { kind = "All", query = "", codes = null, first = null, selected = null, syllabus = ALL } = {}) {
   const q = String(query).trim().toLowerCase();
   const shown = items.filter((it) => matches(it, kind, q, codes, selected));
   const groups = [];
@@ -52,3 +52,6 @@ export function countsByCode(items, { kind = "All" } = {}) {
   return n;
 }
 export const itemsForCode = (items, code, { kind = "All" } = {}) => items.filter((i) => (kind === "All" || i.kind === kind) && i.codes.some((c) => codesRelated(c, code)));
+
+/** Only what belongs to one curriculum: items tagged to the other syllabus are left out; untagged items stay. null = everything. */
+export const itemsForCurriculum = (items, id) => (!id ? items : items.filter((i) => !i.codes?.length || i.codes.some((c) => syllabusIdOfCodes([c]) === id)));

@@ -5,6 +5,7 @@
 // scripts/test-resource-folders-ui.mjs.)  Real modules throughout; Supabase is the in-memory stand-in below via the
 // resource-folders loader hooks (supabaseClient + AuthContext are replaced).  Honest limits: jsdom has no layout, so
 // look / responsiveness is checked by scripts/verify-curricula-and-locks.mjs (Chromium); the fake is not Supabase.
+import { CIE_SIM_MAP } from "../src/data/curricula/cambridge-9701/simulationMap.js";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { register } from "node:module";
@@ -61,10 +62,10 @@ await test("integrity: ids unique + kebab-case, labels non-empty and unique, sta
   assert.equal(CUR.PLATFORM_CURRICULA[0].profileName, "IB Diploma Programme", "legacy profiles.curriculum text preserved");
 });
 await test("honesty: only IB DP is 'available' and that matches the content that actually exists in the repo", () => {
-  assert.deepEqual(CUR.PLATFORM_CURRICULA.filter((c) => c.status === "available").map((c) => c.id), ["ib-dp"]);
+  assert.deepEqual(CUR.PLATFORM_CURRICULA.filter((c) => c.status === "available").map((c) => c.id), ["ib-dp", "cambridge-as-a-level"]);
   // Every curriculum map registered for lessons/concept placement is DP Chemistry. When a Cambridge map is added this
   // fails on purpose: flip that curriculum's status to 'available' in src/data/curricula.js.
-  assert.ok(getAllCurricula().every((c) => c.curriculum === "dp-chemistry"), "no non-IB curriculum content exists yet");
+  assert.ok(getAllCurricula().every((c) => c.curriculum === "dp-chemistry"), "lessons exist for IB only; AS & A Level has its 9701 topic list and simulations, lessons come later");
   assert.equal(CUR.isCurriculumAvailable("cambridge-igcse"), false);
 });
 await test("the existing student-landing CURRICULA export is untouched", () => {
@@ -85,7 +86,7 @@ const live = cat.getLiveSimulations();
 await test("every live simulation is ['ib-dp'] (verified by IB syllabus codes); coming-soon entries claim nothing", () => {
   assert.ok(live.length >= 24);
   for (const e of live) {
-    assert.deepEqual([...e.curriculum], ["ib-dp"], e.id);
+    assert.deepEqual([...e.curriculum], CIE_SIM_MAP[e.id] ? ["ib-dp", "cambridge-as-a-level"] : ["ib-dp"], e.id);
     // Mole Lab is deliberately a single simulation with no syllabus tags (owner decision), so codes are checked only when present.
     assert.ok(e.syllabus.every((c) => /^[SR]\d/.test(c)) && (e.syllabus.length > 0 || e.id === "mole-lab"), `${e.id}: IB DP syllabus codes back the mapping`);
     assert.ok(Object.isFrozen(e.curriculum));
@@ -94,7 +95,8 @@ await test("every live simulation is ['ib-dp'] (verified by IB syllabus codes); 
   assert.ok(soon.length > 0 && soon.every((e) => Array.isArray(e.curriculum) && e.curriculum.length === 0));
   const known = new Set(CUR.PLATFORM_CURRICULA.map((c) => c.id));
   assert.ok(cat.SIMULATION_CATALOGUE.every((e) => (e.curriculum ?? []).every((id) => known.has(id))), "all ids exist in the config");
-  assert.ok(!cat.SIMULATION_CATALOGUE.some((e) => (e.curriculum ?? []).some((id) => id.includes("cambridge"))), "no invented IGCSE / A Level mapping");
+  assert.ok(!cat.SIMULATION_CATALOGUE.some((e) => (e.curriculum ?? []).some((id) => id.includes("igcse"))), "no invented IGCSE mapping");
+  assert.ok(cat.SIMULATION_CATALOGUE.filter((e) => (e.curriculum ?? []).includes("cambridge-as-a-level")).every((e) => CIE_SIM_MAP[e.id]), "A Level only where the 9701 map says so");
 });
 await test("the field is optional: entries without it behave as 'no curriculum'; overrides keep it", () => {
   assert.deepEqual(model.curriculaOf([{ id: "x" }]), []);
@@ -111,17 +113,17 @@ await test("model: curriculaOf is in config order; filterSimulations narrows by 
   assert.deepEqual(model.filterSimulations(mixed, { curriculum: "cambridge-igcse" }).map((e) => e.id), ["b", "c"]);
   assert.deepEqual(model.filterSimulations(mixed, { curriculum: "cambridge-igcse", chip: { kind: "topic", value: "Bonding" } }).map((e) => e.id), ["b"]);
   assert.equal(model.filterSimulations(mixed, {}).length, 3);
-  assert.deepEqual(model.curriculaOf(live), ["ib-dp"], "today only one curriculum has simulations");
+  assert.deepEqual(model.curriculaOf(live), ["ib-dp", "cambridge-as-a-level"], "IB simulations, plus those matched to 9701 sub-topics");
 });
 const lib = (entries) => h(SimulationLibrary, { role: "student", userId: "u1", entries, ctx: { signedIn: true, role: "student", entitlement: null, config: DEFAULT_ACCESS_CONFIG }, basePath: "/student/simulations" });
 await test("library: the curriculum chip row is HIDDEN while only one curriculum has items", async () => {
-  await mount(lib(cat.SIMULATION_CATALOGUE));
+  await mount(lib(cat.SIMULATION_CATALOGUE.map((e) => Object.freeze({ ...e, curriculum: Object.freeze(["ib-dp"]) }))));
   assert.ok($("[data-sim-grid]"));
   assert.equal($("[data-curriculum-filter]"), null);
   assert.equal($$("[data-chip^='curriculum:']").length, 0);
 });
 await test("library: with a second curriculum the row appears, filters, combines, and clears", async () => {
-  const entries = cat.SIMULATION_CATALOGUE.map((e) => (e.id === "wave-explorer" ? Object.freeze({ ...e, curriculum: Object.freeze(["ib-dp", "cambridge-igcse"]) }) : e));
+  const entries = cat.SIMULATION_CATALOGUE.map((e) => Object.freeze({ ...e, curriculum: Object.freeze(e.curriculum.filter((c) => c === "ib-dp")) })).map((e) => (e.id === "wave-explorer" ? Object.freeze({ ...e, curriculum: Object.freeze(["ib-dp", "cambridge-igcse"]) }) : e));
   await mount(lib(entries));
   assert.ok($("[data-curriculum-filter]"));
   assert.deepEqual($$("[data-chip^='curriculum:']").map((b) => norm(b.textContent)), ["All curricula", "IB DP", "IGCSE"]);

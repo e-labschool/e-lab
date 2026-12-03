@@ -1,4 +1,4 @@
-import { findSubtopic, findStatement, findUnit, topicOf } from "./syllabus.js";
+import { findSubtopic, findStatement, findUnit, topicOf, displayCode } from "./syllabus.js";
 import { THEMES } from "../../data/curricula/dp-chemistry/themes.js";
 import { codesRelated } from "./syllabus.js";
 import { todayIso } from "./lessonModel.js";
@@ -14,7 +14,7 @@ export function pickTitle(codes) {
   const t = [...new Set(codes.map(topicOf))]; const first = findSubtopic(t[0])?.title ?? findUnit(codes[0])?.title ?? codes[0];
   return t.length > 1 ? `${first} + ${t.length - 1} more` : first;
 }
-export function codeLabel(c) { const s = findStatement(c); if (s) return c; const t = findSubtopic(c); if (t) return `${c} ${t.title}`; const u = findUnit(c); return u ? `${c} ${u.title} (all)` : c; }
+export function codeLabel(c) { const d = displayCode(c); const s = findStatement(c); if (s) return d; const t = findSubtopic(c); if (t) return `${d} ${t.title}`; const u = findUnit(c); return u ? `${d} ${u.title} (all)` : d; }
 
 /** Lessons in a folder (null = lessons not in any folder; "all" = everything), newest date first, undated last. */
 export function lessonsIn(plans, folderId, folders = []) {

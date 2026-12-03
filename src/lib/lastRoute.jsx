@@ -1,3 +1,5 @@
+import CambridgeLearnHome from "../components/learn/CambridgeLearnHome.jsx";
+import { isCambridgeProfile } from "./cambridgeStudent.js";
 import { useEffect } from "react";
 import { useLocation, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -62,7 +64,8 @@ export function RoleIndexResume({ role, fallbackElement }) {
 /** Student Learn index resume: when the user explicitly returns to the Learn tab,
  * reopen the last lesson they studied. First-time users still see LearnCmsHome. */
 export function LearnIndexResume({ fallbackElement }) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  if (isCambridgeProfile(profile)) return <CambridgeLearnHome />;
   const lessonId = user?.id ? loadUserScopedValue(user.id, "learn:last-lesson", null) : null;
   if (lessonId) return <Navigate to={`/student/learn/${lessonId}`} replace />;
   return fallbackElement;

@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Plus, Pencil, Eye, EyeOff, Trash2, Upload } from "lucide-react";
 import { IMPORT_HELP } from "../../lib/decks/importHelp.js";
-import { listAllMasters, newMaster, adoptBundled, publishMaster, deleteMaster, usingDatabase } from "../../lib/decks/deckService.js";
+import { listAllMasters, newMaster, adoptBundled, publishMaster, removeMaster, listRemovedStarters, restoreStarters, usingDatabase } from "../../lib/decks/deckService.js";
 
 export default function AdminDecks() {
   const nav = useNavigate(); const [decks, setDecks] = useState(null); const [err, setErr] = useState(null); const [busy, setBusy] = useState(false); const fileRef = useRef(null); const [over, setOver] = useState(false);
-  const load = () => listAllMasters().then(setDecks).catch((e) => setErr(String(e.message ?? e)));
+  const [removed, setRemoved] = useState(0);
+  const load = () => { listRemovedStarters().then((r) => setRemoved(r.length)); return listAllMasters().then(setDecks).catch((e) => setErr(String(e.message ?? e))); };
   useEffect(() => { load(); }, []);
   const importFile = async (f) => {
     if (!f) return; if (!/\.pptx$/i.test(f.name)) { setErr(`${f.name} is not a PowerPoint (.pptx) file. Save it as .pptx and try again.`); return; } setErr(null); setBusy(true);
@@ -47,9 +48,10 @@ export default function AdminDecks() {
             <span className={`rounded-md px-2 py-0.5 text-xs ${d.status === "published" ? "bg-emerald-100 text-emerald-900" : "bg-slate-100 text-slate-700"}`}>{d.status === "published" ? "Published" : "Draft"}</span>
             <button type="button" onClick={() => edit(d)} className="flex min-h-[44px] items-center gap-1 rounded-lg border border-[var(--color-line)] px-3 text-sm" data-testid={`admin-deck-edit-${d.id}`}><Pencil size={15} /> Edit</button>
             {!d.bundled && <button type="button" onClick={async () => { await publishMaster(d, d.status !== "published"); load(); }} className="flex min-h-[44px] items-center gap-1 rounded-lg border border-[var(--color-line)] px-3 text-sm">{d.status === "published" ? <><EyeOff size={15} /> Unpublish</> : <><Eye size={15} /> Publish</>}</button>}
-            {!d.bundled && <button type="button" onClick={async () => { if (window.confirm(`Delete "${d.title}"? Teachers' copies are kept.`)) { await deleteMaster(d.id); load(); } }} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-lg text-red-700" aria-label="Delete deck"><Trash2 size={16} /></button>}
+            <button type="button" onClick={async () => { if (window.confirm(d.bundled ? `Remove the starter deck "${d.title}"? You can bring starter decks back later.` : `Delete "${d.title}"? Teachers' copies are kept.`)) { try { await removeMaster(d); setErr(null); } catch (e) { setErr(`Could not delete: ${e.message ?? e}${d.bundled ? " (run classes_and_removals_incremental.sql in Supabase first)" : ""}`); } load(); } }} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-lg text-red-700" aria-label={`Delete ${d.title}`} data-testid={`admin-deck-delete-${d.id}`}><Trash2 size={16} /></button>
           </div>))}
         {decks && decks.length === 0 && <div className="p-6 text-sm text-[var(--color-ink-soft)]">No decks yet.</div>}
+        {removed > 0 && <div className="p-3 text-sm"><button type="button" className="underline" onClick={async () => { await restoreStarters(); load(); }} data-testid="restore-starters">Bring back {removed} removed starter deck{removed === 1 ? "" : "s"}</button></div>}
       </div>
     </div>
   );

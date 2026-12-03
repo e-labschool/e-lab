@@ -14,6 +14,8 @@ import NewLessonByTopic from "../../src/pages/teacher/NewLessonByTopic.jsx";
 import ReadyLesson from "../../src/pages/teacher/ReadyLesson.jsx";
 import PresentClass from "../../src/pages/teacher/PresentClass.jsx";
 import AdminTeacherResources from "../../src/pages/admin/TeacherResources.jsx";
+import { AuthContext } from "../../src/context/AuthContext.jsx";
+import CambridgeLearnHome from "../../src/components/learn/CambridgeLearnHome.jsx";
 import DeckPresent from "../../src/pages/teacher/DeckPresent.jsx";
 function PickerDemo() { const [v, setV] = useState([]); return <div className="mx-auto max-w-2xl p-4"><TopicPicker value={v} onChange={setV} /><pre data-testid="picked">{JSON.stringify(v)}</pre></div>; }
 // Verification harness only (not part of the app build): the three deck pages without the sign-in gate.
@@ -27,6 +29,7 @@ createRoot(document.getElementById("root")).render(
       <Route path="/admin/decks/:deckId/present" element={<DeckPresent />} />
       <Route path="/admin/resource-form" element={<ResourceForm resource={null} onClose={() => {}} onSaved={() => {}} />} />
       <Route path="/admin/teacher-resources" element={<div className="p-4"><AdminTeacherResources /></div>} />
+      <Route path="/student/learn" element={<AuthContext.Provider value={{ user: { id: "stu-1" }, profile: { curriculum: "Cambridge AS & A Level", level: "SL" } }}><CambridgeLearnHome /></AuthContext.Provider>} />
       <Route path="/picker" element={<PickerDemo />} />
       <Route path="/teacher/class-planner" element={<ClassPlanner />} />
       <Route path="/teacher/class-planner/:planId" element={<ClassPlanWorkspace />} />

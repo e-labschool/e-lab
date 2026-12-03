@@ -68,6 +68,35 @@ await t("⋯ menu: Duplicate, Move to a folder, Copy to another class, Copy to M
   await p.waitForFunction(() => document.querySelectorAll("[data-testid=lesson-row]").length === 3);
   await p.locator(s("lesson-more")).first().click(); await p.click('[role=menuitem]:has-text("ManageBac")'); await p.waitForSelector(s("ml-flash"));
 });
+await t("My classes: add DP1 sections A and C and a Cambridge AS class; duplicates are refused; By class starts from the list", async () => {
+  await p.goto(at("/teacher/class-planner?view=classes")); await p.waitForSelector(s("by-class")); await p.click(s("my-classes")); await p.waitForSelector(s("classes-dialog"));
+  const add = async (name, section, cur, level) => { await p.fill(s("class-name"), name); await p.fill(s("class-section-input"), section); if (cur) await p.selectOption(s("class-curriculum"), cur); if (level) await p.selectOption(s("class-level"), level); await p.click(s("class-save")); };
+  await add("DP1", "A"); await add("DP1", "C"); await add("AS1", "", "cambridge-as-a-level", "AS"); await p.waitForFunction(() => document.querySelectorAll("[data-testid=class-item]").length === 3);
+  await add("DP1", "A"); await p.waitForSelector(s("class-error")); assert.match(await p.textContent(s("class-error")), /already have/); assert.match(await p.textContent(s("class-list")), /Cambridge AS & A Level · AS Level/);
+  await p.screenshot({ path: `${out}/classes-dialog.png` }); await p.click(`${s("classes-dialog")} button:has-text("Done")`);
+});
+await t("Save one lesson for both sections; By class shows it under DP1 section A and section C", async () => {
+  await p.goto(at(`/teacher/class-planner/${planId}`)); await p.waitForSelector(s("lesson-head")); await p.click(s("save-lesson")); await p.waitForSelector(s("sv-classes"));
+  await p.locator(s("sv-class-chip")).filter({ hasText: "DP1 · A" }).click(); await p.locator(s("sv-class-chip")).filter({ hasText: "DP1 · C" }).click(); await p.click(s("sv-save")); await p.waitForFunction(() => /Saved/.test(document.querySelector("[data-testid=save-status]")?.textContent ?? ""));
+  await p.goto(at("/teacher/class-planner?view=classes")); await p.waitForSelector(s("class-group"));
+  assert.equal(await p.locator(`${s("class-section")} ${s("class-lesson")}`).count() >= 2, true); assert.equal(await p.locator(s("class-section")).count() >= 3, true); await p.screenshot({ path: `${out}/by-class.png` });
+});
+await t("New lesson here: opened from a folder, the lesson is already filed there", async () => {
+  await p.goto(at("/teacher/class-planner?view=lessons")); await p.waitForSelector(s("my-lessons")); await p.locator(`${s("folder-item")}:has-text("Week 2")`).click(); await p.click(s("new-here"));
+  await p.waitForSelector(s("topic-picker")); await p.click('[aria-label="Expand Nucleophiles and electrophiles"]'); await p.click(s("tick-cluster-R3.4.6")); await p.click(s("build-lesson")); await p.waitForSelector(s("lesson-head"));
+  assert.match(await p.textContent(s("save-status")), /December 2026 \/ Week 2/);
+});
+await t("Delete: a folder-less lesson from the workspace, and several lessons at once from the list, each after a confirmation", async () => {
+  await p.click(s("delete-lesson")); await p.waitForSelector(s("delete-dialog")); await p.click(s("delete-confirm")); await p.waitForSelector(s("my-lessons"));
+  const before = await p.locator(s("lesson-row")).count(); await p.locator(s("folder-all")).click(); const all = await p.locator(s("lesson-row")).count(); assert.ok(all >= 2);
+  await p.locator(s("lesson-tick")).nth(0).click(); await p.locator(s("lesson-tick")).nth(1).click(); assert.match(await p.textContent(s("ml-bulk")), /2 selected/); await p.click(s("ml-bulk-delete")); await p.waitForSelector(s("folder-dialog")); assert.match(await p.textContent(s("folder-dialog")), /cannot be undone/);
+  await p.screenshot({ path: `${out}/delete-confirm.png` }); await p.click(s("folder-go")); await p.waitForFunction((c) => document.querySelectorAll("[data-testid=lesson-row]").length === c, all - 2);
+});
+await t("a class can be deleted after a confirmation", async () => {
+  await p.click(s("my-classes")).catch(async () => { await p.goto(at("/teacher/class-planner")); await p.click(s("my-classes")); }); await p.waitForSelector(s("classes-dialog")); await p.locator(s("class-delete")).last().click(); await p.click(s("class-delete-confirm"));
+  await p.waitForFunction(() => document.querySelectorAll("[data-testid=class-item]").length === 2);
+  await p.click(`${s("classes-dialog")} button:has-text("Done")`);
+});
 await t("folders stop at 30 with a clear message; two levels deep only", async () => {
   await p.locator(s("folder-all")).click(); const used = await p.locator(s("folder-item")).count();
   for (let i = used; i < 30; i++) { await p.click(s("new-folder")); await p.fill(s("folder-name"), `F${i}`); await p.click(s("folder-go")); await p.waitForFunction((c) => document.querySelectorAll("[data-testid=folder-item]").length === c, i + 1); }

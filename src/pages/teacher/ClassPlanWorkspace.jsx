@@ -1,12 +1,14 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { Save, Pencil, ChevronLeft, ChevronUp, ChevronDown, Trash2, Loader2, Play, Archive, Copy, CalendarDays, Minus, Plus, ExternalLink, Check } from "lucide-react";
-import { getClassPlan, listClassPlans, listLessonBlocks, addLessonBlock, updateLessonBlock, deleteLessonBlock, reorderLessonBlocks, updateClassPlan, duplicateClassPlan, archiveClassPlan } from "../../lib/classPlannerService.js";
+import { getClassPlan, listClassPlans, listLessonBlocks, addLessonBlock, updateLessonBlock, deleteLessonBlock, reorderLessonBlocks, updateClassPlan, duplicateClassPlan, archiveClassPlan, deleteClassPlan } from "../../lib/classPlannerService.js";
 import { usePlannerBank } from "../../lib/planner/usePlannerBank.js";
 import { blockFromItem, withStarts, clock, totalMinutes, lessonText, weekText, weekDays, prettyDate } from "../../lib/planner/lessonModel.js";
 import { copyText } from "../../lib/planner/clipboard.js";
 import { planCodes, codeLabel } from "../../lib/planner/lessonLibrary.js";
 import { folderPath, listLessonFolders } from "../../lib/lessonFolderService.js";
+import CurriculumSwitch, { useCurriculumPref } from "../../components/planner/CurriculumSwitch.jsx";
+import { syllabusIdOfCodes } from "../../lib/planner/syllabus.js";
 import TopicPicker from "../../components/planner/TopicPicker.jsx";
 import SaveLessonDialog from "../../components/planner/SaveLessonDialog.jsx";
 import { viewResource } from "../../lib/resourceActions.js";
@@ -25,7 +27,7 @@ export default function ClassPlanWorkspace() {
   const { items, loading: bankLoading } = usePlannerBank(); const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const blocksRef = useRef(blocks); blocksRef.current = blocks;
   useEffect(() => { listLessonFolders().then(setFolders).catch(() => {}); }, []);
-  const codes = useMemo(() => planCodes(plan), [plan?.topic_codes, plan?.topic_code]);
+  const codes = useMemo(() => planCodes(plan), [plan?.topic_codes, plan?.topic_code]); const [pref] = useCurriculumPref(); const curId = codes.length ? syllabusIdOfCodes(codes) : pref.id;
 
   useEffect(() => { setLoading(true); Promise.all([getClassPlan(planId), listLessonBlocks(planId)]).then(([p, b]) => { setPlan(p); setBlocks(b); }).finally(() => setLoading(false)); }, [planId]);
   const flashTimer = useRef(null);
@@ -142,30 +144,39 @@ export default function ClassPlanWorkspace() {
             <button type="button" className={btn} onClick={() => setDialog("copy")} data-testid="open-copy"><Copy size={15} /> Copy to another class</button>
             <button type="button" className={btn} onClick={() => setDialog("move")}><CalendarDays size={15} /> Move to another date</button>
             <button type="button" className={btn} onClick={async () => { await archiveClassPlan(planId); navigate("/teacher/class-planner"); }}><Archive size={15} /> Archive</button>
+            <button type="button" className={`${btn} text-red-700`} data-testid="delete-lesson" onClick={() => setDialog("delete")}><Trash2 size={15} /> Delete</button>
             {flash && <span className="ml-2 inline-flex items-center gap-1 text-sm font-semibold text-[#085041]" role="status" data-testid="flash"><Check size={15} /> {flash}</span>}
           </div>
         </div>
 
-        <ResourceBank items={items} loading={bankLoading} topicCode={codes.length === 1 ? codes[0] : null} selected={codes} onAdd={(it) => addItem(it)} onAddMany={addMany} onPreview={setPreview} />
+        <ResourceBank items={items} loading={bankLoading} topicCode={codes.length === 1 ? codes[0] : null} selected={codes} curriculumId={curId} onAdd={(it) => addItem(it)} onAddMany={addMany} onPreview={setPreview} />
       </div>
 
       {preview && <PreviewModal item={preview} onClose={() => setPreview(null)} onAdd={(it) => addItem(it)} />}
-      {dialog === "topics" && <TopicsDialog value={codes} onClose={() => setDialog(null)} onDone={async (next) => { await saveField({ topic_codes: next, topic_code: next[0] ?? null }); setDialog(null); }} />}
+      {dialog === "topics" && <TopicsDialog value={codes} startCurriculum={curId} onClose={() => setDialog(null)} onDone={async (next) => { await saveField({ topic_codes: next, topic_code: next[0] ?? null }); setDialog(null); }} />}
       {dialog === "save" && <SaveLessonDialog plan={plan} onClose={() => setDialog(null)} onSave={async (fields, copy, present) => {
         await saveField(fields); if (copy) await duplicateClassPlan(planId, { title: fields.title, classGroup: copy.cls, plannedDate: copy.date, folderId: fields.folder_id });
         setDialog(null); say(copy ? `Saved, and copied to ${copy.cls}` : "Saved"); if (present) navigate(`/teacher/class-planner/${planId}/ready`); }} />}
+      {dialog === "delete" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setDialog(null)}>
+          <div role="dialog" aria-label="Delete lesson" data-testid="delete-dialog" onClick={(e) => e.stopPropagation()} className="w-full max-w-sm rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
+            <p className="text-base font-bold">Delete “{plan.title}”?</p><p className="mt-2 text-sm text-[var(--color-ink-soft)]">Everything planned in it goes too. This cannot be undone. (Archive hides it instead.)</p>
+            <div className="mt-4 flex gap-2"><button type="button" className="min-h-[44px] rounded-lg bg-red-700 px-4 text-sm font-semibold text-white" data-testid="delete-confirm" onClick={async () => { await deleteClassPlan(planId); navigate("/teacher/class-planner?view=lessons"); }}>Delete for good</button><button type="button" className={btn} onClick={() => setDialog(null)}>Cancel</button></div>
+          </div>
+        </div>)}
       {(dialog === "copy" || dialog === "move") && <CopyMoveDialog mode={dialog} plan={plan} onClose={() => setDialog(null)} onMove={async (d) => { await saveField({ planned_date: d }); setDialog(null); say(`Moved to ${prettyDate(d)}`); }} onCopy={async (cls, d) => { const c = await duplicateClassPlan(planId, { title: plan.title, classGroup: cls, plannedDate: d }); setDialog(null); say(`Copied to ${cls || "another class"} on ${prettyDate(d)}`); return c; }} />}
     </div>
   );
 }
 
-function TopicsDialog({ value, onClose, onDone }) {
-  const [v, setV] = useState(value);
+function TopicsDialog({ value, startCurriculum, onClose, onDone }) {
+  const [v, setV] = useState(value); const [cur, setCur] = useCurriculumPref({ ...JSON.parse(JSON.stringify({ id: startCurriculum, level: "AS & A" })) });
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
       <div role="dialog" aria-label="Lesson topics" data-testid="topics-dialog" onClick={(e) => e.stopPropagation()} className="max-h-[92vh] w-full max-w-2xl overflow-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
         <p className="mb-3 text-base font-bold text-[var(--color-ink)]">What does this lesson cover?</p>
-        <TopicPicker value={v} onChange={setV} />
+        <CurriculumSwitch className="mb-3" value={cur} onChange={setCur} />
+        <TopicPicker key={`${cur.id}:${cur.level}`} value={v} onChange={setV} syllabusId={cur.id} level={cur.level} />
         <div className="mt-4 flex gap-2"><button type="button" onClick={() => onDone(v)} data-testid="topics-done" className={btnP}>Use these topics</button><button type="button" onClick={onClose} className={btn}>Cancel</button></div>
       </div>
     </div>

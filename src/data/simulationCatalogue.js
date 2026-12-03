@@ -50,6 +50,7 @@ export const TOPIC_AREAS = Object.freeze([
  *  each one's syllabus codes are IB DP Chemistry 2025 codes (see the SYLLABUS CODES note above).  No IGCSE / AS & A Level
  *  mapping exists or is claimed; a simulation only gains another id here when someone has checked it against that syllabus.
  *  Coming-soon entries have no verified mapping, so theirs is empty.  Optional: consumers treat a missing field as []. */
+import { CIE_SIM_MAP, CIE_CURRICULUM_ID } from "./curricula/cambridge-9701/simulationMap.js";
 export const LIVE_SIMULATION_CURRICULA = Object.freeze(["ib-dp"]);
 
 /** FEATURE_WHEN_READY -- one switch for the landing page.  Entries below carry `featureWhenReady: true` (Build an Atom,
@@ -170,7 +171,7 @@ function liveEntry(e) {
   return Object.freeze({
     id: e.id, label: e.label, description: e.description, subject: "chemistry", topic: e.topic,
     syllabus: Object.freeze([...(e.syllabus || [])]),
-    curriculum: Object.freeze([...(e.curriculum ?? LIVE_SIMULATION_CURRICULA)]),
+    curriculum: Object.freeze([...(e.curriculum ?? LIVE_SIMULATION_CURRICULA), ...(CIE_SIM_MAP[e.id] ? [CIE_CURRICULUM_ID] : [])]),
     status: SIM_STATUS.LIVE, tier: TIERS.FREE, featured: Boolean(e.featured) && (!e.featureWhenReady || FEATURE_WHEN_READY), featuredOrder: e.featuredOrder ?? 99,
     thumbnail: thumbnailPath(e.id), resourceId: e.resourceId ?? null,
   });

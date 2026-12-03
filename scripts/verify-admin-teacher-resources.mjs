@@ -32,6 +32,7 @@ await t("publishing is held back until the folders exist (button disabled), and 
 });
 await t("Coverage map: every topic is a row, folders are columns, a gap is an orange plus that starts an upload for that cell", async () => {
   await p.click(s("tab-coverage")); await p.waitForSelector(s("tr-coverage")); assert.ok((await p.locator(`${s("tr-coverage")} tbody tr`).count()) === 22); assert.equal(await p.locator(s("cov-gap")).count(), 22 * 8);
+  await p.click(s("cur-cambridge-9701")); await p.waitForTimeout(200); assert.equal(await p.locator(`${s("tr-coverage")} tbody tr`).count(), 90); assert.equal(await p.locator(s("cov-gap")).count(), 90 * 8); await p.screenshot({ path: `${out}/admin-coverage-cambridge.png` }); await p.click(s("cur-ib-dp")); await p.waitForTimeout(200);
   await p.screenshot({ path: `${out}/admin-coverage.png` });
   const [chooser] = await Promise.all([p.waitForEvent("filechooser"), p.locator('[aria-label="Add Lab manuals for R2.2"]').click()]); await chooser.setFiles([file("kinetics practical.pdf")]);
   await p.waitForSelector(s("tr-review")); const last = p.locator(s("tr-row")).last(); assert.equal(await last.locator(s("tr-folder-select")).inputValue(), "lab-manuals"); assert.match(await last.locator(s("tr-topics")).textContent(), /R2\.2/);

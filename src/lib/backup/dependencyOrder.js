@@ -50,6 +50,7 @@ const EDGES = [
   ["profiles", "student_challenges"],
   ["student_challenges", "challenge_questions"],
   ["profiles", "lesson_folders"],
+  ["profiles", "teacher_classes"],
   ["lesson_folders", "class_plans"], // class_plans.folder_id
   ["profiles", "class_plans"],
   ["class_plans", "lesson_blocks"],
@@ -147,6 +148,7 @@ export const DISASTER_RESTORE_NODES = [
   "student_challenges",
   "challenge_questions",
   "lesson_folders",
+  "teacher_classes",
   "class_plans",
   "lesson_blocks",
   "platform_settings",

@@ -1,5 +1,5 @@
 import { TOPICS } from "../../data/questions/unitMeta.js";
-import { allStatements, allSubtopics, findSubtopic, normalizeCode, topicOf } from "../planner/syllabus.js";
+import { syllabusById, allStatements, allSubtopics, findSubtopic, normalizeCode, topicOf } from "../planner/syllabus.js";
 
 // Pure rules for the admin "Teacher resources" page: which folder a dropped file goes to, which syllabus codes it is about,
 // and the coverage map (topics down, folders across, a gap where nothing has been added yet).
@@ -61,10 +61,10 @@ export function codesOfRow(r) {
   const c = normalizeCode(r.subtopic) ?? normalizeCode(r.topic); return c ? [c] : [];
 }
 /** Coverage: for every topic, how many files each teacher folder holds (counted at topic level). rows need folder_id, and folders need id+slug. */
-export function coverage(rows, folders) {
+export function coverage(rows, folders, syllabusId = "ib-dp") {
   const slugOf = new Map(folders.map((f) => [f.id, f.slug])); const cells = {};
   for (const r of rows) { const slug = slugOf.get(r.folder_id); if (!slug) continue; for (const t of new Set(codesOfRow(r).map(topicOf))) { ((cells[t] ??= {})[slug] ??= new Set()).add(r.id); } }
-  return allSubtopics().map((t) => ({ code: t.code, title: t.title, unit: t.unitCode, cells: Object.fromEntries(TEACHER_FOLDERS.map((f) => [f.slug, cells[t.code]?.[f.slug]?.size ?? 0])) }));
+  return allSubtopics(syllabusById(syllabusId)).map((t) => ({ code: t.code, title: t.title, unit: t.unitCode, cells: Object.fromEntries(TEACHER_FOLDERS.map((f) => [f.slug, cells[t.code]?.[f.slug]?.size ?? 0])) }));
 }
 export const untagged = (rows) => rows.filter((r) => !codesOfRow(r).length);
 

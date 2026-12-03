@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Eye, Plus, Search, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
-import { KINDS, groupByTopic, countsByCode, itemsForCode } from "../../lib/planner/bank.js";
+import { KINDS, groupByTopic, countsByCode, itemsForCode, itemsForCurriculum } from "../../lib/planner/bank.js";
 import { SYLLABI, SYLLABUS, searchCodes } from "../../lib/planner/syllabus.js";
 import { KIND_STYLE } from "./kinds.js";
 
@@ -20,14 +20,15 @@ function Row({ item, onAdd, onPreview, checked, onCheck }) {
 }
 
 /** The teacher's bank. By topic (default): groups headed by the topic title. By syllabus: the Structure/Reactivity tree with codes. */
-export default function ResourceBank({ items, loading, topicCode, selected = null, onAdd, onAddMany, onPreview }) {
+export default function ResourceBank({ items: allItems, loading, topicCode, selected = null, curriculumId = null, onAdd, onAddMany, onPreview }) {
+  const items = useMemo(() => itemsForCurriculum(allItems, curriculumId), [allItems, curriculumId]);
   const [view, setView] = useState("topic"); const [kind, setKind] = useState("All"); const [query, setQuery] = useState("");
   const [onlyMine, setOnlyMine] = useState(true); const [picked, setPicked] = useState({});
-  const [syl, setSyl] = useState(SYLLABUS.id); const [open, setOpen] = useState({}); const [pick, setPick] = useState(null);
+  const [sylPick, setSyl] = useState(SYLLABUS.id); const syl = curriculumId ?? sylPick; const [open, setOpen] = useState({}); const [pick, setPick] = useState(null);
   const syllabus = SYLLABI.find((s) => s.id === syl) ?? SYLLABUS;
   const codes = useMemo(() => searchCodes(query, syllabus), [query, syllabus]);
   const hasPick = !!selected?.length; const filterBy = hasPick && onlyMine ? selected : null;
-  const groups = useMemo(() => groupByTopic(items, { kind, query, codes, first: topicCode, selected: filterBy, syllabus }), [items, kind, query, codes, topicCode, filterBy, syllabus]);
+  const groups = useMemo(() => groupByTopic(items, { kind, query, codes, first: topicCode, selected: filterBy }), [items, kind, query, codes, topicCode, filterBy]);
   const pickedItems = Object.values(picked); const check = (it) => setPicked((p) => { const n = { ...p }; if (n[it.id]) delete n[it.id]; else n[it.id] = it; return n; });
   const addPicked = () => { onAddMany?.(pickedItems); setPicked({}); };
   const shownCount = groups.reduce((n, g) => n + g.items.length, 0);
@@ -41,7 +42,7 @@ export default function ResourceBank({ items, loading, topicCode, selected = nul
     <aside className="flex flex-col gap-2.5" data-testid="bank" aria-label="Resource bank">
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex overflow-hidden rounded-lg border border-[var(--color-line)]" role="group" aria-label="Browse by">{seg("topic", "By topic")}{seg("syllabus", "By syllabus")}</div>
-        {view === "syllabus" && <select aria-label="Syllabus" value={syl} onChange={(e) => setSyl(e.target.value)} className="min-h-[44px] rounded-lg border border-[var(--color-line)] bg-[var(--color-paper)] px-2 text-sm">{SYLLABI.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>}
+        {view === "syllabus" && !curriculumId && <select aria-label="Syllabus" value={syl} onChange={(e) => setSyl(e.target.value)} className="min-h-[44px] rounded-lg border border-[var(--color-line)] bg-[var(--color-paper)] px-2 text-sm">{SYLLABI.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>}
       </div>
       <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Type">
         {["All", ...KINDS].map((k) => <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className={`min-h-[44px] rounded-lg border px-3 text-sm font-semibold ${kind === k ? "border-[#1d5fd0] bg-[#eaf1ff] text-[#1d5fd0]" : "border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{k}</button>)}

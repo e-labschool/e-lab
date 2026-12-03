@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { SYLLABUS, allStatements, findSubtopic, findUnit } from "../../lib/planner/syllabus.js";
+import { allStatements, findSubtopic, findUnit, syllabusById, sectionsForLevel, displayCode } from "../../lib/planner/syllabus.js";
 import { THEMES } from "../../data/curricula/dp-chemistry/themes.js";
 import { stateOf, toggle, toggleMany, stateOfMany, removeCode } from "../../lib/planner/topicSelection.js";
 
@@ -21,7 +21,8 @@ const Caret = ({ open, onClick, label }) => (
   <button type="button" aria-expanded={open} aria-label={label} onClick={onClick} className="flex min-h-[44px] min-w-[44px] items-center justify-center text-[var(--color-muted)]">{open ? "▾" : "▸"}</button>
 );
 
-export default function TopicPicker({ value = [], onChange, initialMode = "topic", className = "" }) {
+export default function TopicPicker({ value = [], onChange, initialMode = "topic", syllabusId = "ib-dp", level = null, className = "" }) {
+  const syl = syllabusById(syllabusId); const cambridge = syllabusId !== "ib-dp";
   const [mode, setMode] = useState(initialMode);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState({});
@@ -32,14 +33,19 @@ export default function TopicPicker({ value = [], onChange, initialMode = "topic
 
   const stmtRow = (code, extra) => { const s = STATEMENT[code]; if (!s) return null; return (
     <li key={code} className="flex items-start gap-1 pl-2" data-testid={`row-${code}`}>
-      <Box state={stateOf(value, code)} label={`${code} ${s.text}`} testid={`tick-${code}`} onClick={() => onChange(toggle(value, code))} />
-      <div className="py-3 text-sm text-[var(--color-ink)]"><span className="mr-1 font-mono text-xs text-[var(--color-muted)]">{code}</span>{s.text}{s.ahl && <Hl />}{extra}</div>
+      <Box state={stateOf(value, code)} label={`${displayCode(code)} ${s.text}`} testid={`tick-${code}`} onClick={() => onChange(toggle(value, code))} />
+      <div className="py-3 text-sm text-[var(--color-ink)]"><span className="mr-1 font-mono text-xs text-[var(--color-muted)]">{displayCode(code)}</span>{s.text}{s.ahl && <Hl />}{extra}</div>
     </li>); };
 
-  const topicView = useMemo(() => THEMES.map((th) => ({ ...th, clusters: th.clusters.filter((c) => hit(th.title, c.title, ...c.codes.map((k) => STATEMENT[k]?.text), ...c.codes)) })).filter((th) => th.clusters.length), [needle]);
-  const syllabusView = useMemo(() => SYLLABUS.sections.map((sec) => ({ ...sec, units: sec.units.map((u) => ({ ...u, subtopics: u.subtopics.filter((t) => hit(u.code, u.title, t.code, t.title, ...t.statements.flatMap((s) => [s.code, s.text]))) })).filter((u) => u.subtopics.length) })).filter((s) => s.units.length), [needle]);
+  const themes = useMemo(() => {
+    if (!cambridge) return THEMES;   // IB: the hand-made groups ("Theories of acids and bases")
+    const allowed = sectionsForLevel(level); // Cambridge: each topic is a big topic, each sub-topic a group
+    return syl.sections.filter((sec) => allowed.includes(sec.label)).flatMap((sec) => sec.units.map((u) => ({ id: u.code, title: `${displayCode(u.code)} ${u.title}`, section: sec.label, clusters: u.subtopics.map((t) => ({ title: `${displayCode(t.code)} ${t.title}`, codes: t.statements.map((x) => x.code) })) })));
+  }, [cambridge, level, syl]);
+  const topicView = useMemo(() => themes.map((th) => ({ ...th, clusters: th.clusters.filter((c) => hit(th.title, c.title, ...c.codes.map((k) => STATEMENT[k]?.text), ...c.codes.map(displayCode))) })).filter((th) => th.clusters.length), [needle, themes]);
+  const syllabusView = useMemo(() => { const allowed = cambridge ? sectionsForLevel(level) : null; return syl.sections.filter((sec) => !allowed || allowed.includes(sec.label)).map((sec) => ({ ...sec, units: sec.units.map((u) => ({ ...u, subtopics: u.subtopics.filter((t) => hit(displayCode(u.code), u.title, displayCode(t.code), t.title, ...t.statements.flatMap((s) => [displayCode(s.code), s.text]))) })).filter((u) => u.subtopics.length) })).filter((s) => s.units.length); }, [needle, syl, cambridge, level]);
 
-  const chips = value.map((c) => { const st = STATEMENT[c]; const t = findSubtopic(c); const u = findUnit(c); return { code: c, label: st ? `${c}` : t ? `${c} ${t.title}` : u ? `${c} ${u.title} (all)` : c }; });
+  const chips = value.map((c) => { const st = STATEMENT[c]; const t = findSubtopic(c); const u = findUnit(c); return { code: c, label: st ? displayCode(c) : t ? `${displayCode(c)} ${t.title}` : u ? `${displayCode(c)} ${u.title} (all)` : c }; });
 
   return (
     <div className={className} data-testid="topic-picker">
@@ -92,15 +98,15 @@ export default function TopicPicker({ value = [], onChange, initialMode = "topic
               <li key={u.code} className="border-b border-[var(--color-line)]">
                 <div className="flex items-center">
                   <Caret open={isOpen(u.code)} onClick={() => flip(u.code)} label={`${isOpen(u.code) ? "Collapse" : "Expand"} ${u.code}`} />
-                  <Box state={stateOf(value, u.code)} label={`${u.code} ${u.title}`} testid={`tick-${u.code}`} onClick={() => onChange(toggle(value, u.code))} />
-                  <span className="text-sm font-medium"><span className="mr-1 font-mono text-xs text-[var(--color-muted)]">{u.code}</span>{u.title}</span>
+                  <Box state={stateOf(value, u.code)} label={`${displayCode(u.code)} ${u.title}`} testid={`tick-${u.code}`} onClick={() => onChange(toggle(value, u.code))} />
+                  <span className="text-sm font-medium"><span className="mr-1 font-mono text-xs text-[var(--color-muted)]">{displayCode(u.code)}</span>{u.title}</span>
                 </div>
                 {isOpen(u.code) && <ul className="pl-8">{u.subtopics.map((t) => (
                   <li key={t.code}>
                     <div className="flex items-center">
                       <Caret open={isOpen(t.code)} onClick={() => flip(t.code)} label={`${isOpen(t.code) ? "Collapse" : "Expand"} ${t.code}`} />
-                      <Box state={stateOf(value, t.code)} label={`${t.code} ${t.title}`} testid={`tick-${t.code}`} onClick={() => onChange(toggle(value, t.code))} />
-                      <span className="text-sm"><span className="mr-1 font-mono text-xs text-[var(--color-muted)]">{t.code}</span>{t.title}</span>
+                      <Box state={stateOf(value, t.code)} label={`${displayCode(t.code)} ${t.title}`} testid={`tick-${t.code}`} onClick={() => onChange(toggle(value, t.code))} />
+                      <span className="text-sm"><span className="mr-1 font-mono text-xs text-[var(--color-muted)]">{displayCode(t.code)}</span>{t.title}</span>
                     </div>
                     {isOpen(t.code) && <ul className="pl-8">{t.statements.map((s) => stmtRow(s.code))}</ul>}
                   </li>))}</ul>}

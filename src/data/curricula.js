@@ -18,6 +18,13 @@ export const CURRICULA = [
       // a "Coming Soon" card in the meantime, per the current release.
     ],
   },
+  {
+    id: "cambridge-as-a-level",
+    name: "Cambridge AS & A Level",
+    available: true,
+    levels: ["AS", "A"],
+    subjects: [{ id: "chemistry", name: "Chemistry (9701)", available: true, path: "/student/learn" }],
+  },
   // Future curricula (IB MYP, IGCSE, ...) are added here the same way.
 ];
 
@@ -43,7 +50,7 @@ export const OTHER_NAME_MAX = 60;
 export const PLATFORM_CURRICULA = Object.freeze([
   Object.freeze({ id: "ib-dp", label: "IB Diploma (DP)", shortLabel: "IB DP", profileName: "IB Diploma Programme", status: CURRICULUM_STATUS.AVAILABLE }),
   Object.freeze({ id: "cambridge-igcse", label: "Cambridge IGCSE", shortLabel: "IGCSE", profileName: "Cambridge IGCSE", status: CURRICULUM_STATUS.PLANNED }),
-  Object.freeze({ id: "cambridge-as-a-level", label: "Cambridge AS & A Level", shortLabel: "AS & A Level", profileName: "Cambridge AS & A Level", status: CURRICULUM_STATUS.PLANNED }),
+  Object.freeze({ id: "cambridge-as-a-level", label: "Cambridge AS & A Level", shortLabel: "AS & A Level", profileName: "Cambridge AS & A Level", status: CURRICULUM_STATUS.AVAILABLE, plannerId: "cambridge-9701" }),
   Object.freeze({ id: "other", label: "Other", shortLabel: "Other", profileName: "Other", status: CURRICULUM_STATUS.PLANNED, allowsFreeText: true }),
 ]);
 

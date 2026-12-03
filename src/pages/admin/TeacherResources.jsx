@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Upload, Plus, Folder, Loader2, X, Link2, Check, AlertTriangle } from "lucide-react";
+import { Trash2, Upload, Plus, Folder, Loader2, X, Link2, Check, AlertTriangle } from "lucide-react";
 import { useResourceFolders } from "../../lib/useResourceFolders.js";
 import { createFolder } from "../../lib/folderService.js";
 import { legacyCategoryForFolder, isSyntheticFolderId } from "../../lib/resourceFolders.js";
-import { listAllResourcesForAdmin, uploadResourceFile, createResource, updateResource, validateResourceFile, LEVEL_OPTIONS } from "../../lib/resourceService.js";
+import { listAllResourcesForAdmin, uploadResourceFile, createResource, updateResource, deleteResource, validateResourceFile, LEVEL_OPTIONS } from "../../lib/resourceService.js";
 import { detectResourceMeta } from "../../lib/resources/detectResourceMeta.js";
 import { TEACHER_FOLDERS, rowFromDetection, rowProblem, payloadForRow, legacyTopic, codesOfRow, coverage, untagged } from "../../lib/resources/teacherLibrary.js";
 import { codeLabel } from "../../lib/planner/lessonLibrary.js";
 import { saveMaster } from "../../lib/decks/deckService.js";
 import { newId } from "../../lib/decks/deckModel.js";
+import { syllabusIdOfCodes } from "../../lib/planner/syllabus.js";
+import CurriculumSwitch, { useCurriculumPref } from "../../components/planner/CurriculumSwitch.jsx";
 import TopicPicker from "../../components/planner/TopicPicker.jsx";
 
 // Admin > Teacher resources: one page to drop files into folders by type, tag them with syllabus topics, and see where the gaps are.
@@ -31,7 +33,8 @@ export default function TeacherResources() {
   const countIn = (id) => allRows.filter((r) => r.folder_id === id).length;
   const noTopic = useMemo(() => untagged(allRows), [allRows]);
   const shown = allRows.filter((r) => (sel === "all" || r.folder_id === sel) && (!needsTopic || !codesOfRow(r).length));
-  const cov = useMemo(() => coverage(allRows, teacherTop), [allRows, teacherTop]);
+  const [covCur, setCovCur] = useCurriculumPref({ id: "ib-dp", level: "AS & A" });
+  const cov = useMemo(() => coverage(allRows, teacherTop, covCur.id), [allRows, teacherTop, covCur.id]);
 
   async function addFiles(list) {
     const fresh = []; setErr("");
@@ -146,18 +149,20 @@ export default function TeacherResources() {
                     <div className="min-w-[200px] flex-1"><p className="text-sm font-semibold text-[var(--color-ink)]">{r.title}</p><p className="text-xs text-[var(--color-ink-faint)]">{r.resource_type}{r.level ? ` · ${r.level}` : ""} · {r.status}</p></div>
                     <p className={`max-w-[260px] truncate text-xs ${c.length ? "text-[#0c447c]" : "font-semibold text-amber-700"}`}>{c.length ? c.slice(0, 3).map(codeLabel).join(", ") + (c.length > 3 ? ` +${c.length - 3}` : "") : "No topic"}</p>
                     <button type="button" className={btn} onClick={() => setPicker({ type: "saved", id: r.id, value: c })} data-testid="tr-set-topics">{c.length ? "Change topics" : "Set topics"}</button>
+                    <button type="button" aria-label={`Delete ${r.title}`} data-testid="tr-delete" onClick={async () => { if (!window.confirm(`Delete "${r.title}"? Teachers will no longer see it. This cannot be undone.`)) return; try { await deleteResource(r); setMsg("Deleted."); await load(); } catch (e) { setErr(`Could not delete: ${e.message}`); } }} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-lg text-red-700"><Trash2 size={16} /></button>
                   </li>); })}</ul>)}
             </div>
           </>}
 
-          {tab === "coverage" && (
+          {tab === "coverage" && (<>
+            <CurriculumSwitch className="mb-3" value={covCur} onChange={(c) => setCovCur({ ...c })} />
             <div className="overflow-x-auto rounded-xl border border-[var(--color-line)]" data-testid="tr-coverage">
               <table className="w-full min-w-[760px] text-sm"><thead className="bg-black/[0.03] text-xs uppercase tracking-wide text-[var(--color-ink-faint)]"><tr><th className="p-2 text-left">Topic</th>{TEACHER_FOLDERS.map((f) => <th key={f.slug} className="p-2 text-center">{f.name.replace(" (presentable)", "").replace(" and mark schemes", "")}</th>)}</tr></thead>
                 <tbody>{cov.map((row) => (
                   <tr key={row.code} className="border-t border-[var(--color-line)]"><td className="p-2"><span className="mr-2 font-mono text-xs text-[var(--color-ink-faint)]">{row.code}</span>{row.title}</td>
                     {TEACHER_FOLDERS.map((f) => <td key={f.slug} className="p-1 text-center">{row.cells[f.slug] > 0 ? <span className="font-bold text-[#085041]" data-testid="cov-count">{row.cells[f.slug]}</span>
                       : <button type="button" aria-label={`Add ${f.name} for ${row.code}`} data-testid="cov-gap" onClick={() => { prefill.current = { slug: f.slug, code: row.code }; fileRef.current?.click(); }} className="mx-auto flex h-9 w-9 items-center justify-center rounded-md text-lg font-bold text-orange-500 hover:bg-orange-50">＋</button>}</td>)}</tr>))}</tbody></table>
-            </div>)}
+            </div></>)}
         </section>
       </div>
 
@@ -170,12 +175,13 @@ export default function TeacherResources() {
 }
 
 function TopicDialog({ value, onClose, onDone }) {
-  const [v, setV] = useState(value);
+  const [v, setV] = useState(value); const [cur, setCur] = useCurriculumPref({ id: syllabusIdOfCodes(value), level: "AS & A" });
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
       <div role="dialog" aria-label="Topics for this file" data-testid="tr-topic-dialog" onClick={(e) => e.stopPropagation()} className="max-h-[92vh] w-full max-w-2xl overflow-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-paper)] p-5">
         <p className="mb-1 text-base font-bold text-[var(--color-ink)]">Which topics is this for?</p><p className="mb-3 text-xs text-[var(--color-ink-faint)]">Tick a whole topic, or just the statements it covers.</p>
-        <TopicPicker value={v} onChange={setV} />
+        <CurriculumSwitch className="mb-3" value={cur} onChange={setCur} />
+        <TopicPicker key={`${cur.id}:${cur.level}`} value={v} onChange={setV} syllabusId={cur.id} level={cur.level} />
         <div className="mt-4 flex gap-2"><button type="button" className={btnP} onClick={() => onDone(v)} data-testid="tr-topics-done">Use these topics</button><button type="button" className={btn} onClick={onClose}>Cancel</button></div>
       </div>
     </div>

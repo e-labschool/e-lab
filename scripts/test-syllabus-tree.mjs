@@ -1,6 +1,6 @@
 // Tests for the statement-level syllabus, the "by topic" groups and the tick-selection model.
 import assert from "node:assert/strict";
-import { allStatements, allSubtopics, findSubtopic, topicOf, codesRelated, normalizeCode, searchCodes } from "../src/lib/planner/syllabus.js";
+import { SYLLABUS, syllabusById, sectionsForLevel, displayCode, syllabusIdOfCodes, allStatements, allSubtopics, findSubtopic, topicOf, codesRelated, normalizeCode, searchCodes } from "../src/lib/planner/syllabus.js";
 import { STATEMENTS } from "../src/data/curricula/dp-chemistry/statements.js";
 import { THEMES } from "../src/data/curricula/dp-chemistry/themes.js";
 import { stateOf, toggle, toggleMany, stateOfMany, topicsTouched, removeCode } from "../src/lib/planner/topicSelection.js";
@@ -10,7 +10,7 @@ t("165 statements; each sits under a topic of the curriculum map", () => {
   assert.equal(STATEMENTS.length, 165); for (const s of STATEMENTS) assert.ok(findSubtopic(topicOf(s.code)), s.code);
 });
 t("themes: every statement is a home statement of exactly one group; 'also' codes exist", () => {
-  const all = new Set(allStatements().map((s) => s.code)); const seen = {};
+  const all = new Set(allStatements(SYLLABUS).map((s) => s.code)); const seen = {};
   for (const th of THEMES) for (const c of th.clusters) { for (const k of c.codes) { assert.ok(all.has(k), k); seen[k] = (seen[k] || 0) + 1; } for (const k of c.also || []) assert.ok(all.has(k), k); }
   assert.deepEqual([...all].filter((k) => !seen[k]), []); assert.deepEqual(Object.values(seen).filter((v) => v > 1), []);
 });
@@ -20,7 +20,7 @@ t("codes relate across levels: R3.1 serves R3.1.4 and back; R3.1 does not serve 
 });
 t("ticking two statements gives a part-ticked topic; ticking all of a topic packs to the topic code", () => {
   let s = toggle([], "R3.1.1"); s = toggle(s, "R3.1.2"); assert.deepEqual(s.sort(), ["R3.1.1", "R3.1.2"]); assert.equal(stateOf(s, "R3.1"), "part");
-  const full = allStatements().filter((x) => topicOf(x.code) === "R3.1").map((x) => x.code); let f = []; for (const c of full) f = toggle(f, c);
+  const full = allStatements(SYLLABUS).filter((x) => topicOf(x.code) === "R3.1").map((x) => x.code); let f = []; for (const c of full) f = toggle(f, c);
   assert.deepEqual(f, ["R3.1"]); assert.equal(stateOf(f, "R3.1"), "on"); assert.equal(stateOf(f, "R3.1.7"), "on");
 });
 t("unticking one statement of a ticked topic leaves the rest; removeCode clears a topic", () => {
@@ -90,5 +90,29 @@ t("a reviewed file becomes a teacher row with codes, old-style topic text, folde
 });
 t("titles drop the codes and the words joining them", () => {
   assert.equal(titleWithoutCodes("R3.1.1 and R3.1.2 handout.pdf", "x"), "Handout"); assert.equal(titleWithoutCodes("R3.4 - SN1 or SN2 worksheet.docx", "x"), "SN1 or SN2 worksheet"); assert.equal(titleWithoutCodes("Plain name.pdf", "Plain name"), "Plain name");
+});
+import { itemsForCurriculum } from "../src/lib/planner/bank.js";
+import { codeLabel } from "../src/lib/planner/lessonLibrary.js";
+t("Cambridge 9701 tree: 37 topics (1-22 AS, 23-37 A), 90 sub-topics, 353 outcomes, unique codes that never clash with IB", () => {
+  const c = syllabusById("cambridge-9701"); const units = c.sections.flatMap((x) => x.units); assert.equal(units.length, 37);
+  assert.deepEqual(c.sections.map((x) => [x.label, x.units.length]), [["AS Level", 22], ["A Level", 15]]); assert.equal(c.sections[0].units.at(-1).code, "C22"); assert.equal(c.sections[1].units[0].code, "C23");
+  const subs = units.flatMap((u) => u.subtopics); assert.equal(subs.length, 90); const stm = subs.flatMap((x) => x.statements); assert.equal(stm.length, 353); assert.equal(new Set(stm.map((x) => x.code)).size, 353);
+  assert.ok(stm.every((x) => x.text.length > 8 && x.text.length < 1100)); assert.ok(subs.every((x) => x.title.length > 3 && x.statements.length > 0));
+  const ib = new Set(allStatements(SYLLABUS).map((x) => x.code)); assert.ok(stm.every((x) => !ib.has(x.code)));
+});
+t("Cambridge codes: shown without the C, found by search, related across levels, picked by level", () => {
+  assert.equal(displayCode("C5.1.3"), "5.1.3"); assert.equal(displayCode("R3.1"), "R3.1"); assert.equal(syllabusIdOfCodes(["C1.1"]), "cambridge-9701"); assert.equal(syllabusIdOfCodes(["R3.1"]), "ib-dp"); assert.equal(syllabusIdOfCodes([]), "ib-dp");
+  assert.equal(findSubtopic("C7.1").title.length > 3, true); assert.equal(normalizeCode("c7.1"), "C7.1"); assert.ok(codesRelated("C7.1", "C7.1.2")); assert.ok(searchCodes("equilibria").some((x) => x.startsWith("C")));
+  assert.deepEqual(sectionsForLevel("AS"), ["AS Level"]); assert.deepEqual(sectionsForLevel("A"), ["A Level"]); assert.deepEqual(sectionsForLevel("AS & A"), ["AS Level", "A Level"]);
+  assert.match(codeLabel("C7.1"), /^7\.1 /); let s = toggle([], "C7.1.1"); assert.equal(stateOf(s, "C7.1"), "part"); s = toggle(s, "C7.1"); assert.equal(stateOf(s, "C7.1"), "on");
+  const items = [{ id: 1, codes: ["R3.1"] }, { id: 2, codes: ["C7.1"] }, { id: 3, codes: [] }]; assert.deepEqual(itemsForCurriculum(items, "cambridge-9701").map((i) => i.id), [2, 3]); assert.deepEqual(itemsForCurriculum(items, "ib-dp").map((i) => i.id), [1, 3]); assert.equal(itemsForCurriculum(items, null).length, 3);
+});
+import { classLabel, planClasses, joinClasses, classProblem, groupByClass } from "../src/lib/classRules.js";
+t("classes and sections: labels, several classes on one lesson, duplicates, grouping by class", () => {
+  assert.equal(classLabel({ name: "DP1", section: "A" }), "DP1 · A"); assert.equal(classLabel({ name: "DP2", section: "" }), "DP2"); assert.deepEqual(planClasses({ class_group: "DP1 · A; DP1 · C" }), ["DP1 · A", "DP1 · C"]); assert.deepEqual(planClasses({}), []);
+  assert.equal(joinClasses(["DP1 · A", " DP1 · A", "DP1 · C"]), "DP1 · A; DP1 · C"); assert.match(classProblem([{ id: 1, name: "DP1", section: "A" }], { name: "dp1", section: "a" }), /already have/); assert.equal(classProblem([{ id: 1, name: "DP1", section: "A" }], { name: "DP1", section: "A" }, 1), null); assert.match(classProblem([], { name: " " }), /name/);
+  const plans = [{ id: "p1", class_group: "DP1 · A; DP1 · C", planned_date: "2026-12-05" }, { id: "p2", class_group: "DP2", planned_date: null }, { id: "p3" }, { id: "p4", class_group: "DP1 · A", planned_date: "2026-12-01" }];
+  const g = groupByClass(plans, [{ name: "DP1", section: "A" }, { name: "DP1", section: "C" }, { name: "AS1", section: "" }]);
+  assert.deepEqual(g.classes.map((c) => c.name), ["DP1", "AS1", "DP2"]); const dp1 = g.classes[0]; assert.deepEqual(dp1.sections.map((x) => [x.section, x.lessons.map((l) => l.id)]), [["A", ["p4", "p1"]], ["C", ["p1"]]]); assert.deepEqual(g.unassigned.map((p) => p.id), ["p3"]); assert.equal(g.classes[1].sections[0].lessons.length, 0);
 });
 console.log(`${n} passed`);

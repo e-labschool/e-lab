@@ -20,7 +20,20 @@ await t("calendar opens on a month grid of whole weeks, with a 'New lesson' butt
   assert.equal((await p.locator(sel("cal-day")).count()) % 7, 0); assert.match(await p.textContent(sel("cal-title")), /20\d\d/);
   await p.screenshot({ path: `${out}/calendar-empty.png` });
 });
+await t("Curriculum switch: AS & A Level shows the 9701 topics (AS and A separate), IB shows the IB list; the choice is remembered", async () => {
+  await p.goto(at("/teacher/class-planner/new?by=topic")); await p.waitForSelector(sel("curriculum-switch")); await p.waitForSelector(sel("topic-picker"));
+  assert.equal(await p.locator(sel("level-AS")).count(), 0);
+  await p.click(sel("cur-cambridge-9701")); await p.waitForSelector(sel("level-AS")); await p.waitForTimeout(250);
+  const both = await p.textContent(sel("topic-picker")); assert.match(both, /Atomic structure/i); assert.match(both, /Chemistry of transition elements/i); assert.doesNotMatch(both, /Reactivity 3/);
+  await p.screenshot({ path: `${out}/curriculum-as-a-both.png` });
+  await p.click(sel("level-AS")); await p.waitForTimeout(250); const as = await p.textContent(sel("topic-picker")); assert.match(as, /Atomic structure/i); assert.doesNotMatch(as, /Chemistry of transition elements|An introduction to A Level/i);
+  await p.click(sel("level-A")); await p.waitForTimeout(250); const a = await p.textContent(sel("topic-picker")); assert.match(a, /Chemistry of transition elements/i); assert.doesNotMatch(a, /Atomic structure/i);
+  await p.screenshot({ path: `${out}/curriculum-a-level.png` });
+  await p.reload(); await p.waitForSelector(sel("curriculum-switch")); assert.equal(await p.locator(sel("level-A")).getAttribute("aria-pressed"), "true");
+  await p.click(sel("cur-ib-dp")); await p.waitForTimeout(250); assert.match(await p.textContent(sel("topic-picker")), /Reactivity|Structure/); assert.equal(await p.locator(sel("level-AS")).count(), 0);
+});
 await t("New lesson > By topic: tick a big topic, see what is ready for it, build the lesson, then Save it with a name, class and date", async () => {
+  await p.goto(at("/teacher/class-planner")); await p.waitForSelector(sel("calendar"));
   await p.click(sel("new-lesson")); await p.waitForSelector(sel("new-menu")); await p.click(sel("new-by-topic")); await p.waitForSelector(sel("topic-picker"));
   await p.click(sel("tick-theme-polar")); await p.waitForSelector(sel("available-list")); assert.match(await p.textContent(sel("available")), /Slides/);
   await p.screenshot({ path: `${out}/new-lesson-step1.png` });

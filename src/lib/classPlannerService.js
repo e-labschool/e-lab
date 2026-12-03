@@ -75,6 +75,13 @@ export async function duplicateClassPlan(id, over = {}) {
   return copy;
 }
 
+/** Deletes a lesson and its blocks for good. (Archive hides it; this removes it.) */
+export async function deleteClassPlan(id) {
+  if (!supabase) { sb(lb().filter((b) => b.class_plan_id !== id)); sp(lp().filter((p) => p.id !== id)); return; }
+  const { error } = await supabase.from("class_plans").delete().eq("id", id); // lesson_blocks go with it (on delete cascade)
+  if (error) throw error;
+}
+
 export async function archiveClassPlan(id) {
   return updateClassPlan(id, { status: "archived" });
 }

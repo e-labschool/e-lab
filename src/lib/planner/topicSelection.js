@@ -1,4 +1,4 @@
-import { allSubtopics, allUnits, SYLLABUS } from "./syllabus.js";
+import { allSubtopics, allUnits, ALL as SYLLABUS } from "./syllabus.js";
 
 // A selection is a list of syllabus codes: unit ("R3"), topic ("R3.1") or statement ("R3.1.4").
 // Internally it is expanded to the smallest pieces (statements; a topic without statements counts as one piece),

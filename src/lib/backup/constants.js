@@ -394,6 +394,7 @@ export const BACKUP_DATASETS = [
   // the same note for why that distinction is deliberate.
   // Teachers' own lesson folders (supabase/migrations/teacher_library_incremental.sql). Parent of class_plans.folder_id, so restored first.
   { table: "lesson_folders", userIdColumn: "user_id", category: "F", group: "planning", required: false, deploymentTier: DEPLOYMENT_TIER.NOT_DEPLOYED_IF_MISSING },
+  { table: "teacher_classes", userIdColumn: "user_id", category: "F", group: "planning", required: false, deploymentTier: DEPLOYMENT_TIER.NOT_DEPLOYED_IF_MISSING },
   { table: "class_plans", userIdColumn: "user_id", category: "F", group: "planning", required: false, deploymentTier: DEPLOYMENT_TIER.NOT_DEPLOYED_IF_MISSING },
   { table: "lesson_blocks", userIdColumn: "user_id", category: "F", group: "planning", required: false, deploymentTier: DEPLOYMENT_TIER.NOT_DEPLOYED_IF_MISSING }, // also FKs class_plan_id
 

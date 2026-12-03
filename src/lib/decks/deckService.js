@@ -39,8 +39,17 @@ const asBundled = (d) => ({ ...d, status: "published", bundled: true, seedKey: d
 async function allMasters() { // bundled starters, replaced by any database master seeded from them
   let db = []; try { db = await be().masters(); } catch { db = []; }
   const seeded = new Set(db.map((d) => d.seedKey).filter(Boolean));
-  return [...BUNDLED.filter((b) => !seeded.has(b.id)).map(asBundled), ...db];
+  return [...BUNDLED.filter((b) => !seeded.has(b.id)).map(asBundled), ...db.filter((d) => d.status !== "archived")];
 }
+/** Admin "Delete" on a starter deck: starters live in the code, so deleting one leaves a hidden (archived) marker that stops it coming back.
+ *  Needs supabase/migrations/classes_and_removals_incremental.sql (adds 'archived' to the status check). */
+export async function removeMaster(deck) {
+  if (!deck.bundled) return deleteMaster(deck.id);
+  const b = BUNDLED.find((x) => x.id === deck.id); if (!b) return;
+  await saveMaster({ ...JSON.parse(JSON.stringify(b)), id: newId(), seedKey: b.id, status: "archived" });
+}
+export async function listRemovedStarters() { let db = []; try { db = await be().masters(); } catch { db = []; } return db.filter((d) => d.status === "archived"); }
+export async function restoreStarters() { for (const d of await listRemovedStarters()) await deleteMaster(d.id); }
 export const matchesPlacement = (deck, code, syllabus = SYL) => (deck.placements ?? []).some((p) => p.syllabus === syllabus && codesRelated(p.code, code)); // a deck placed on R3.4 also serves R3.4.2
 
 // ---- teachers -------------------------------------------------------------------------------------------------------------------------------------------

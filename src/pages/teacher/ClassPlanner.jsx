@@ -4,6 +4,8 @@ import { Plus, ChevronDown, Loader2, ChevronLeft, ChevronRight } from "lucide-re
 import { listClassPlans, createClassPlan } from "../../lib/classPlannerService.js";
 import { MONTHS, DAYS, monthGrid, weekDays, addDays, todayIso, parseIso, prettyDate } from "../../lib/planner/lessonModel.js";
 import MyLessons from "../../components/planner/MyLessons.jsx";
+import { ByClass, ClassesDialog } from "../../components/planner/ClassViews.jsx";
+import { listTeacherClasses } from "../../lib/teacherClassService.js";
 import { listLessonFolders } from "../../lib/lessonFolderService.js";
 import Container from "../../components/ui/Container.jsx";
 import Button from "../../components/ui/Button.jsx";
@@ -11,9 +13,9 @@ import Button from "../../components/ui/Button.jsx";
 // The Class Planner home: a calendar of lessons. Click a day to plan it, click a lesson to open it.
 export default function ClassPlanner() {
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams(); const view = params.get("view") === "lessons" ? "lessons" : "calendar";
+  const [params, setParams] = useSearchParams(); const view = ["lessons", "classes"].includes(params.get("view")) ? params.get("view") : "calendar"; const [classes, setClasses] = useState([]); const [classesOpen, setClassesOpen] = useState(false);
   const [plans, setPlans] = useState([]); const [folders, setFolders] = useState([]); const [loading, setLoading] = useState(true); const [menu, setMenu] = useState(false);
-  const reload = async () => { const [p, f] = await Promise.all([listClassPlans(), listLessonFolders().catch(() => [])]); setPlans(p); setFolders(f); };
+  const reload = async () => { const [p, f, c] = await Promise.all([listClassPlans(), listLessonFolders().catch(() => []), listTeacherClasses().catch(() => [])]); setPlans(p); setFolders(f); setClasses(c); };
   const [mode, setMode] = useState("month"); const [cursor, setCursor] = useState(todayIso()); const [newOn, setNewOn] = useState(null);
   useEffect(() => { reload().finally(() => setLoading(false)); }, []);
   const byDate = useMemo(() => { const m = {}; for (const p of plans) if (p.planned_date) (m[p.planned_date] ??= []).push(p); return m; }, [plans]);
@@ -44,10 +46,13 @@ export default function ClassPlanner() {
       </div>
 
       <div className="mt-4 inline-flex overflow-hidden rounded-lg border border-[var(--color-line)]" role="tablist" aria-label="Planner view">
-        {[["calendar", "Calendar"], ["lessons", "My lessons"]].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={view === k} data-testid={`tab-${k}`} onClick={() => setParams(k === "lessons" ? { view: "lessons" } : {})} className={`min-h-[44px] px-5 text-sm font-semibold ${view === k ? "bg-[#eaf1ff] text-[#1d5fd0]" : "text-[var(--color-ink-soft)]"}`}>{l}</button>)}
+        {[["calendar", "Calendar"], ["lessons", "Folders"], ["classes", "By class"]].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={view === k} data-testid={`tab-${k}`} onClick={() => setParams(k === "calendar" ? {} : { view: k })} className={`min-h-[44px] px-5 text-sm font-semibold ${view === k ? "bg-[#eaf1ff] text-[#1d5fd0]" : "text-[var(--color-ink-soft)]"}`}>{l}</button>)}
       </div>
 
+      <button type="button" onClick={() => setClassesOpen(true)} className="ml-2 min-h-[44px] rounded-lg border border-[var(--color-line)] px-4 text-sm font-semibold" data-testid="my-classes">My classes</button>
       {view === "lessons" && !loading && <MyLessons plans={plans} folders={folders} reload={reload} />}
+      {view === "classes" && !loading && <ByClass plans={plans} classes={classes} />}
+      {classesOpen && <ClassesDialog classes={classes} onClose={() => setClassesOpen(false)} onChanged={reload} />}
 
       {view === "calendar" && <><div className="mt-5 flex flex-wrap items-center gap-2">
         <button type="button" className={nav} onClick={() => step(-1)} aria-label="Previous"><ChevronLeft size={18} /></button>
