@@ -49,6 +49,12 @@ function Shell({ config }) {
   const play = useCallback((l) => { runLesson(scenes.current.learn, l, { instant: false }); }, []);
   const pickLearn = useCallback((i) => { const l = list[i]; if (!l) return; setLearnId(l.id); setPop(null); play(l); }, [list, play]);
   useEffect(() => { if (learn && learnId && !list.some((l) => l.id === learnId)) { scenes.current.learn.runId = (scenes.current.learn.runId ?? 0) + 1; scenes.current.learn.reset(); setLearnId(null); } }, [tab, ctx]); // eslint-disable-line react-hooks/exhaustive-deps -- a tab / choice change shows its own list (blank until a button is pressed)
+  const startDone = useRef(false);
+  useEffect(() => { // deck slides open a chosen example: config.start = lesson id
+    const id = config?.start; if (!id || startDone.current) return; const l = lessonById(id); if (!l) { startDone.current = true; return; }
+    if (lmode !== "learn") setLmode("learn"); if (tab !== l.tab) setTab(l.tab); if (l.ctx && ctx !== l.ctx) setCtx(l.ctx);
+    if (lmode === "learn" && tab === l.tab && (!l.ctx || ctx === l.ctx)) { startDone.current = true; setLearnId(l.id); play(l); }
+  }, [config?.start, lmode, tab, ctx, play]); // eslint-disable-line react-hooks/exhaustive-deps
   const setView = (patch) => setViewState((s) => ({ ...s, ...patch }));
   // ---- Explore: the tray --------------------------------------------------------------------------------------------------------------------------------
   const trayKeys = useMemo(() => { const alk = tab === "pi" ? ["ethene"] : tab === "mark" ? UNSYM : TRAY.alkenes.map((a) => a.key); const re = tab === "pi" ? ["HBr", "HCl", "HI"] : tab === "mark" ? [...REAG.hx, "H3O+", "H2O"] : REAG[ctx]; return { alk, re }; }, [tab, ctx]);

@@ -39,7 +39,7 @@ function Shell({ config }) {
   const [stage, setStage] = useSimulationSessionState("stage", "initiation", (v) => STAGES.some((s) => s.id === v));
   const [substrate, setSubstrate] = useSimulationSessionState("substrate", "methane", (v) => SUBSTRATES.some((s) => s.id === v));
   const [X, setX] = useSimulationSessionState("halogen", "Cl", (v) => !!HALOGENS[v]);
-  const [mode, setMode] = useSimulationSessionState("mode", "explore", (v) => MODES.some((m) => m.id === v));
+  const [mode, setMode] = useSimulationSessionState("mode", config?.mode === "learn" || config?.start ? "learn" : "explore", (v) => MODES.some((m) => m.id === v));
   const [mech, setMech] = useState(false); const [fine, setFine] = useState(false); const [trayOpen, setTrayOpen] = useState(true); const [fisEl, setFisEl] = useState(true);
   const [envKey, setEnvKey] = useState(null); const [series, setSeries] = useState(0); const [fmode, setFmode] = useState("homolytic"); const [molecule, setMolecule] = useState({ homolytic: "Cl2", heterolytic: "HCl", second: "HCl" });
   const [pop, setPop] = useState(null); const [present, setPresent] = useState(false); const [panel, setPanel] = useState({ selectivity: false, energy: false }); const [viewState, setViewState] = useState(DEFAULT_VIEW); const [, bump] = useState(0);
@@ -115,7 +115,7 @@ function Shell({ config }) {
         </div>)}
       <main className="fr-main">
         {tab === "fission" && <FissionWorkspace key="fission" scene={fis.current} view={view} apiRef={apiRef} reduced={reduced} fmode={fmode} molecule={molecule} present={present} mode={mode} onExplore={() => { setMode("explore"); setPop(null); }} mech={mech} onMech={() => setMech(false)} fine={fine} onFine={() => setFine((v) => !v)} trayOpen={trayOpen} onTray={() => setTrayOpen((v) => !v)} />}
-        {tab === "frs" && (<Workspace key="frs" scene={scene} view={view} apiRef={apiRef} reduced={reduced} stage={stage} X={X} opts={opts} substrateLabel={label} mode={mode} onStage={onStage} onExplore={() => { setMode("explore"); setPop(null); }} onBlank={() => blank(scene, stage)}
+        {tab === "frs" && (<Workspace key="frs" startStage={config?.start} scene={scene} view={view} apiRef={apiRef} reduced={reduced} stage={stage} X={X} opts={opts} substrateLabel={label} mode={mode} onStage={onStage} onExplore={() => { setMode("explore"); setPop(null); }} onBlank={() => blank(scene, stage)}
           present={present} energy={panel.energy} onEnergy={(v) => setPanel((p) => ({ ...p, energy: v }))} mech={mech} onMech={() => setMech(false)} fine={fine} onFine={() => setFine((v) => !v)} trayOpen={trayOpen} onTray={() => setTrayOpen((v) => !v)}
           panels={panel.selectivity && !present && envs.length > 0 ? <Selectivity substrateId={substrate} smiles={smiles} X={X} envKey={key} onPick={(k) => setEnvKey(k)} onClose={() => setPanel((p) => ({ ...p, selectivity: false }))} /> : null}>
           {noCH && <p className="fr-unsupported" role="status" data-testid="fr-noch">{label}: this molecule has no C–H bond, so a halogen radical has nothing to abstract: the series stops here. The molecule and the radical can still be moved, but no reaction is offered.</p>}

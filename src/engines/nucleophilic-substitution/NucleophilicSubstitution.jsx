@@ -83,6 +83,12 @@ function Shell({ config }) {
   // a nucleophile dropped ON the canvas lands under the pointer (the existing free drag, so contact repulsion and engagement behave exactly as in a manual drag)
   useEffect(() => { const d = pendingDrop.current; if (!d || !ctl || !placed.nuc) return undefined; let n = 0;
     const id = setInterval(() => { n += 1; const api = apiRef.current; if (api?.screenOfFrame && api.basisAt && !ctl.engaged) { clearInterval(id); pendingDrop.current = null; const nu = ctl.frame.coords[ctl.sys.Nu]; const sc = api.screenOfFrame(nu); if (sc) { ctl.dragFree(d.x - sc.clientX, d.y - sc.clientY, api.basisAt(ctl.worldOf(nu))); api.invalidate?.(); } } else if (n > 30) { clearInterval(id); pendingDrop.current = null; } }, 100); return () => clearInterval(id); }, [ctl, placed.nuc]); // eslint-disable-line react-hooks/exhaustive-deps
+  const startDone = useRef(false);
+  useEffect(() => { // deck slides open a chosen example: config.start = example id
+    if (startDone.current || !config?.start) return; startDone.current = true;
+    const ix = LEARN_ITEMS.findIndex((it) => it.id === config.start); if (ix < 0) return;
+    setLmode("learn"); pickLearn(ix);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { globalThis.__NUC_TEST = { ctl: () => ctl, ctls: ctls.current, api: () => apiRef.current, advance: (ms) => stepClock(ms), state: () => ({ selMol, tab, exId, mode: lmode, present, layout, drawer, camMode, pop, learnIx, placed, hideNu, view: { ...viewState } }), setMode: setLmode, setTab: (t) => { setLmode("learn"); const i = LEARN_ITEMS.findIndex((x) => x.tab === t); pickLearn(i, { play: false }); }, setExample: (id, { play = false } = {}) => { const i = LEARN_ITEMS.findIndex((x) => x.id === id); if (i >= 0) { setLmode("learn"); pickLearn(i, { play }); } }, setView: (v) => setViewState((s) => ({ ...s, ...v })), items: LEARN_ITEMS }; return () => { delete globalThis.__NUC_TEST; }; }, [ctl, selMol, tab, exId, lmode, present, layout, drawer, camMode, pop, viewState, learnIx, placed, hideNu, pickLearn, setLmode]);
   useEffect(() => { if (!present) return undefined; const esc = (e) => { if (e.key === "Escape") setPresent(false); }; document.addEventListener("keydown", esc, true); return () => document.removeEventListener("keydown", esc, true); }, [present]);
   useEffect(() => () => { for (const c of ctls.current.values()) c.cancelTween(); }, []);

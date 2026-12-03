@@ -5,6 +5,7 @@ import { getAllResources } from "../../data/resources-registry.js";
 import { getConcept } from "../../data/concepts/index.js";
 import { getLearnTree } from "../../lib/learn-tree.js";
 import { listClassPlans, createClassPlan, addLessonBlock, listLessonBlocks } from "../../lib/classPlannerService.js";
+import DeckCards from "./DecksHome.jsx";
 import Container from "../../components/ui/Container.jsx";
 import Card from "../../components/ui/Card.jsx";
 import Button from "../../components/ui/Button.jsx";
@@ -69,6 +70,7 @@ function CurriculumNav({ selected, onSelect }) {
 export default function Teach() {
   const { subject } = useOutletContext();
   const [selectedSubtopic, setSelectedSubtopic] = useState(null);
+  const [noDecks, setNoDecks] = useState(false);
   const teacherResources = getAllResources().filter((r) => r.audience === "teacher");
 
   const grouped = teacherResources.reduce((acc, resource) => {
@@ -99,13 +101,15 @@ export default function Teach() {
 
         <div>
           {selectedSubtopic ? (
-            <div className="rounded-md border border-dashed border-[var(--color-line)] p-8 text-center">
-              <p className="text-sm font-semibold text-[var(--color-ink)]">{selectedSubtopic.code} {selectedSubtopic.label}</p>
-              <p className="mt-2 text-sm text-[var(--color-ink-faint)]">Teacher content for this topic will be added soon.</p>
+            <div className="rounded-md border border-[var(--color-line)] p-6">
+              <p className="text-base font-semibold text-[var(--color-ink)]">{selectedSubtopic.code} {selectedSubtopic.label}</p>
+              <div className="mt-3"><DeckCards key={selectedSubtopic.code} code={selectedSubtopic.code} heading={false} onEmpty={setNoDecks} /></div>
+              {noDecks && <p className="mt-2 text-sm text-[var(--color-ink-faint)]">Teaching decks for this topic will be added soon.</p>}
               <AddToClassButton subtopic={selectedSubtopic} />
             </div>
           ) : (
             <div className="flex flex-col gap-6">
+              <DeckCards />
               {topics.length === 0 && (
                 <EmptyStatePanel icon={Presentation} title="Teaching experiences are on the way" description="Teacher-led simulations will appear here, organized by topic, as they're built." />
               )}

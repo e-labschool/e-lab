@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useSessionState, sessionKey } from "../../lib/sessionState.js";
 import { useScrollRestoration, documentNavigationType } from "../../lib/scrollRestore.js";
-import { LayoutDashboard, BookOpen, FolderOpen, FolderTree, FlaskConical, HelpCircle, Users, Lock, DatabaseBackup, Settings, Menu, X, ArrowLeft } from "lucide-react";
+import { LayoutDashboard, BookOpen, FolderOpen, FolderTree, FlaskConical, HelpCircle, Users, Lock, DatabaseBackup, Settings, Presentation, Menu, X, ArrowLeft } from "lucide-react";
 import ProtectedRoute from "../../components/auth/ProtectedRoute.jsx";
 import Wordmark from "../../components/layout/Wordmark.jsx";
 import AccountMenu from "../../components/auth/AccountMenu.jsx";
@@ -18,6 +18,7 @@ import CopyrightNotice from "../../components/layout/CopyrightNotice.jsx";
 const NAV = [
   { to: "/admin", end: true, label: "Dashboard", icon: LayoutDashboard },
   { to: "/admin/learn-content", label: "Learn Content", icon: BookOpen },
+  { to: "/admin/decks", label: "Teaching decks", icon: Presentation },
   { to: "/admin/resources", label: "Resources", icon: FolderOpen },
   { to: "/admin/folders", label: "Folders", icon: FolderTree },
   { to: "/admin/simulations", label: "Simulations", icon: FlaskConical },

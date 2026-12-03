@@ -19,7 +19,7 @@ import { KIND_LABEL } from "../lib/scene.js";
 //   LEARN    a left list of ONE reaction per button for the current stage.  A button puts ONLY that reaction on the canvas and plays it (the same engine transitions).
 const tween = (ms, fn, done, reduced) => { if (reduced || ms <= 0) { fn(1); done?.(); return () => {}; } let raf = 0; let t0 = null; const step = (t) => { if (t0 == null) t0 = t; const k = Math.min(1, (t - t0) / ms); fn(k * k * (3 - 2 * k)); if (k < 1) raf = requestAnimationFrame(step); else done?.(); }; raf = requestAnimationFrame(step); return () => cancelAnimationFrame(raf); };
 
-export default function Workspace({ scene, view, apiRef, reduced, stage, X, opts, substrateLabel, mode, onStage, onExplore, onBlank, present, energy, onEnergy, mech, onMech, fine, onFine, trayOpen, onTray, panels, children }) {
+export default function Workspace({ scene, view, apiRef, reduced, stage, X, opts, substrateLabel, mode, onStage, onExplore, onBlank, present, energy, onEnergy, startStage, mech, onMech, fine, onFine, trayOpen, onTray, panels, children }) {
   useScene(scene); const [msg, setMsg] = useState(null); const cancel = useRef(() => {}); const learn = mode === "learn";
   view.current.mode = "move"; view.current.depth = false; view.current.reduced = reduced; view.current.uv = stage === "initiation"; view.current.locked = learn;
   useEffect(() => () => cancel.current(), []);
@@ -38,6 +38,8 @@ export default function Workspace({ scene, view, apiRef, reduced, stage, X, opts
   // the tray steps aside while the Mechanism drawer is open (the 3D view needs the room) and comes back, exactly as it was, when the drawer closes
   const autoTray = useRef(false);
   useEffect(() => { if (learn) return; if (mech) { if (trayOpen) { autoTray.current = true; onTray(); } } else if (autoTray.current) { autoTray.current = false; if (!trayOpen) onTray(); } }, [mech, learn]); // eslint-disable-line react-hooks/exhaustive-deps
+  const startDone = useRef(false);
+  useEffect(() => { if (startDone.current || !startStage || !learn) return; const i = rxRef.current.findIndex((r) => r.stage === startStage); if (i < 0) return; startDone.current = true; play(i); }, [startStage, learn]); // eslint-disable-line react-hooks/exhaustive-deps -- a deck slide opens Learn on the first reaction of the chosen stage
   const learnNote = sel >= 0 ? STAGE_TEXT[stage]?.takeaway : null;
   // ---- Explore: Fine control (collapsed) -------------------------------------------------------------------------------------------------------------------
   const f = scene.frame; const cx0 = f.cxs[0]; const entry = scene.cxs[0]; const kind = cx0?.kind ?? null; const cnt = scene.counters();

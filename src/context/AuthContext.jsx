@@ -3,7 +3,7 @@ import { supabase, isSupabaseConfigured } from "../lib/supabaseClient.js";
 import { sameJson, mergeSameUserSession } from "../lib/authSessionMerge.js";
 import { confirmationRedirectUrl } from "../lib/signupFlow.js";
 
-const AuthContext = createContext(null);
+export const AuthContext = createContext(null);
 
 // Single source of truth for "who is signed in and what is their profile"
 // across the whole app. When Supabase isn't configured (see

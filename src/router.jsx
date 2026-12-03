@@ -35,6 +35,9 @@ import TeacherTeach from "./pages/teacher/Teach.jsx";
 import ClassPlanner from "./pages/teacher/ClassPlanner.jsx";
 import ClassPlanWorkspace from "./pages/teacher/ClassPlanWorkspace.jsx";
 import PresentClass from "./pages/teacher/PresentClass.jsx";
+import DeckEditor from "./pages/teacher/DeckEditor.jsx";
+import DeckPresent from "./pages/teacher/DeckPresent.jsx";
+import AdminDecks from "./pages/admin/AdminDecks.jsx";
 import TeacherResources from "./pages/teacher/Resources.jsx";
 import TeacherProfilePage from "./pages/teacher/TeacherProfilePage.jsx";
 
@@ -193,11 +196,28 @@ const router = createBrowserRouter([
     ),
   },
   {
+    path: "/admin/decks/:deckId/present",
+    element: (
+      <ProtectedRoute role="admin">
+        <DeckPresent />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/teacher/decks/:deckId/present",
+    element: (
+      <ProtectedRoute role="teacher">
+        <DeckPresent />
+      </ProtectedRoute>
+    ),
+  },
+  {
     path: "/teacher",
     element: <TeacherLayout />,
     children: [
       { index: true, element: <RoleIndexRedirect role="teacher" fallback="/teacher/teach" /> },
       { path: "teach", element: <TeacherTeach /> },
+      { path: "decks/:deckId", element: <DeckEditor /> },
       { path: "class-planner", element: <ClassPlanner /> },
       { path: "class-planner/:planId", element: <ClassPlanWorkspace /> },
       { path: "question-builder", element: <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center"><ELabLoader /></div>}><TeacherQBuilder /></Suspense> },
@@ -216,6 +236,8 @@ const router = createBrowserRouter([
       { path: "learn-content/overview", element: <ContentOverview /> },
       { path: "learn-content/new", element: <LessonEditor /> },
       { path: "learn-content/:pageId", element: <LessonEditor /> },
+      { path: "decks", element: <AdminDecks /> },
+      { path: "decks/:deckId", element: <DeckEditor admin /> },
       { path: "resources", element: <AdminResources /> },
       { path: "folders", element: <AdminFolders /> },
       { path: "question-bank", element: <AdminQuestionBank /> },

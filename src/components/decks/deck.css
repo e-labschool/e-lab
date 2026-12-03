@@ -1,0 +1,2 @@
+.deck-theme { --deck-ink:#14233a; --deck-soft:#51607a; --deck-line:#cfd7e3; --deck-panel:#eef3fa; --deck-accent:#1d5fd0; --deck-bg:#ffffff; }
+.deck-theme.deck-dark { --deck-ink:#f2f6fc; --deck-soft:#b6c2d6; --deck-line:#3a4d6b; --deck-panel:#22344f; --deck-accent:#6aa5ff; --deck-bg:#14233a; }
