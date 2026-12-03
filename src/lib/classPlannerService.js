@@ -30,29 +30,30 @@ export async function getClassPlan(id) {
   return data;
 }
 
-export async function createClassPlan({ title, classGroup, topicCode, level, durationMinutes, plannedDate, notes }) {
+export async function createClassPlan({ title, classGroup, topicCode, topicCodes, folderId, level, durationMinutes, plannedDate, notes }) {
   if (!supabase) {
-    const plan = { id: newId(), user_id: "local", title, class_group: classGroup || null, topic_code: topicCode || null, level: level || null, duration_minutes: durationMinutes ?? 60, planned_date: plannedDate || null, notes: notes ?? null, status: "draft", created_at: now(), updated_at: now() };
+    const plan = { id: newId(), user_id: "local", title, class_group: classGroup || null, topic_code: topicCode || topicCodes?.[0] || null, topic_codes: topicCodes ?? (topicCode ? [topicCode] : []), folder_id: folderId ?? null, level: level || null, duration_minutes: durationMinutes ?? 60, planned_date: plannedDate || null, notes: notes ?? null, status: "draft", created_at: now(), updated_at: now() };
     sp([...lp(), plan]); return plan;
   }
   const { data: userData } = await supabase.auth.getUser();
   const userId = userData?.user?.id;
   if (!userId) throw new Error("You need to be signed in to create a class plan.");
 
-  const { data, error } = await supabase
-    .from("class_plans")
-    .insert({ user_id: userId, title, class_group: classGroup || null, topic_code: topicCode || null, level: level || null, duration_minutes: durationMinutes, planned_date: plannedDate || null, ...(notes ? { notes } : {}) })
-    .select()
-    .single();
-  if (error) throw error;
-  return data;
+  const row = { user_id: userId, title, class_group: classGroup || null, topic_code: topicCode || topicCodes?.[0] || null, level: level || null, duration_minutes: durationMinutes, planned_date: plannedDate || null, ...(notes ? { notes } : {}) };
+  const extra = { ...(topicCodes ? { topic_codes: topicCodes } : {}), ...(folderId ? { folder_id: folderId } : {}) };
+  let res = await supabase.from("class_plans").insert({ ...row, ...extra }).select().single();
+  if (res.error && isMissingPlanColumn(res.error)) res = await supabase.from("class_plans").insert(row).select().single();   // teacher_library_incremental.sql not run yet
+  if (res.error) throw res.error;
+  return res.data;
 }
 
+const isMissingPlanColumn = (e) => /folder_id|topic_codes/.test(e?.message ?? "");
 export async function updateClassPlan(id, fields) {
   if (!supabase) { const next = lp().map((p) => (p.id === id ? { ...p, ...fields, updated_at: now() } : p)); sp(next); return next.find((p) => p.id === id); }
-  const { data, error } = await supabase.from("class_plans").update(fields).eq("id", id).select().single();
-  if (error) throw error;
-  return data;
+  let res = await supabase.from("class_plans").update(fields).eq("id", id).select().single();
+  if (res.error && isMissingPlanColumn(res.error)) { const { folder_id, topic_codes, ...rest } = fields; res = await supabase.from("class_plans").update(rest).eq("id", id).select().single(); }
+  if (res.error) throw res.error;
+  return res.data;
 }
 
 /** "Duplicate" — a real, independent copy: its own plan row and its own
@@ -61,7 +62,7 @@ export async function duplicateClassPlan(id, over = {}) {
   const original = await getClassPlan(id);
   const blocks = await listLessonBlocks(id);
   const copy = await createClassPlan({
-    title: over.title ?? `${original.title} (Copy)`, classGroup: over.classGroup ?? original.class_group, topicCode: original.topic_code,
+    title: over.title ?? `${original.title} (Copy)`, classGroup: over.classGroup ?? original.class_group, topicCode: original.topic_code, topicCodes: original.topic_codes, folderId: over.folderId ?? original.folder_id,
     level: original.level, durationMinutes: original.duration_minutes, plannedDate: over.plannedDate ?? null, notes: original.notes,
   });
   for (const b of blocks) {

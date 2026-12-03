@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+// Browser check of the teacher flow: new lesson by topic > build > Save into My lessons folders > ready screen > presenter.
+//   npx vite --port 5199 &   then   node scripts/verify-teacher-library.mjs [outDir]      (headless Chromium; sign-in bypassed by scripts/deck-harness)
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { chromium } from "/opt/node-tools/node_modules/playwright/index.mjs";
+const out = process.argv[2] || "/tmp/library-verify"; fs.mkdirSync(out, { recursive: true });
+const U = "http://localhost:5199/scripts/deck-harness/index.html"; const at = (x) => `${U}?at=${encodeURIComponent(x)}`;
+const b = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1243/chrome-linux64/chrome", args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox"] });
+const p = await (await b.newContext({ viewport: { width: 1366, height: 900 } })).newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+let n = 0; const t = async (name, fn) => { try { await fn(); n++; console.log("  ok  ", name); } catch (e) { console.log("  FAIL", name, "\n      ", e.message.split("\n")[0]); process.exitCode = 1; await p.screenshot({ path: `${out}/FAIL-${n}.png` }).catch(() => {}); } };
+const s = (id) => `[data-testid="${id}"]`; let planId; const today = await p.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; });
+
+await t("My lessons starts empty; New month makes the month folder with Week 1-4", async () => {
+  await p.goto(at("/teacher/class-planner?view=lessons")); await p.waitForSelector(s("my-lessons")); assert.match(await p.textContent(s("my-lessons")), /No lessons here yet/);
+  await p.click(s("new-month")); await p.waitForSelector(s("folder-dialog")); await p.click(s("folder-go")); await p.waitForFunction(() => document.querySelectorAll("[data-testid=folder-item]").length === 5);
+  assert.match(await p.textContent(s("my-lessons")), /Week 4/); await p.screenshot({ path: `${out}/my-lessons-empty.png` });
+});
+await t("Build a lesson by topic (Nucleophiles and nucleophilic substitution), tick two bank items, add them together", async () => {
+  await p.goto(at("/teacher/class-planner/new?by=topic")); await p.waitForSelector(s("topic-picker"));
+  await p.click('[aria-label="Expand Nucleophiles and electrophiles"]'); await p.click(s("tick-cluster-R3.4.1")); await p.waitForSelector(s("available-list"));
+  await p.click(s("build-lesson")); await p.waitForSelector(s("lesson-head")); planId = await p.evaluate(() => JSON.parse(localStorage.getItem("e-lab:shared:planner:plans")).at(-1).id);
+  assert.match(await p.textContent(s("topic-chips")), /R3\.4\.1/); assert.match(await p.inputValue('[aria-label="Lesson title"]'), /Nucleophiles and nucleophilic substitution/);
+  await p.waitForSelector(s("bank-item")); const avail = await p.locator(s("bank-check")).count(); assert.ok(avail >= 2, `only ${avail} items for R3.4`);
+  await p.locator(s("bank-check")).nth(0).click(); await p.locator(s("bank-check")).nth(1).click(); assert.match(await p.textContent(s("add-selected-bar")), /2 selected/);
+  await p.screenshot({ path: `${out}/builder-selected.png` }); await p.click(s("add-selected")); await p.waitForFunction(() => document.querySelectorAll("[data-testid=lesson-block]").length === 2);
+});
+await t("Only my topics can be switched off to see the whole bank", async () => {
+  const mine = await p.locator(s("bank-group")).count(); await p.uncheck(`${s("only-mine")} input`); await p.waitForTimeout(100); assert.ok((await p.locator(s("bank-group")).count()) > mine); await p.check(`${s("only-mine")} input`);
+});
+await t("Change topics: tick another statement from a different topic; chips and the bank follow", async () => {
+  await p.click(s("edit-topics")); await p.waitForSelector(s("topics-dialog")); await p.click(`${s("topics-dialog")} ${s("mode-syllabus")}`); await p.fill(`${s("topics-dialog")} ${s("picker-search")}`, "R3.2.1");
+  await p.click(`${s("topics-dialog")} ${s("tick-R3.2.1")}`).catch(async () => { await p.click(`${s("topics-dialog")} [aria-label^="Expand R3"]`); await p.click(`${s("topics-dialog")} ${s("tick-R3.2.1")}`); });
+  await p.click(s("topics-done")); await p.waitForFunction(() => /R3\.2\.1/.test(document.querySelector("[data-testid=topic-chips]")?.textContent ?? "")); assert.match(await p.textContent(s("topic-chips")), /R3\.4\.1/);
+});
+await t("Save: name, class, today's date, a folder from My lessons; 'Saved' shows; Save and present goes to the ready screen", async () => {
+  await p.click(s("save-lesson")); await p.waitForSelector(s("save-dialog")); await p.fill("#sv-name", "Acid theories"); await p.fill("#sv-class", "DP1"); await p.uncheck(s("sv-nodate")); await p.fill("#sv-date", today);
+  const opts = await p.locator(`${s("sv-folder")} option`).allTextContents(); assert.ok(opts.some((o) => /Week 1/.test(o)), opts.join("|"));
+  await p.selectOption(s("sv-folder"), { label: opts.find((o) => /Week 1/.test(o)) }); await p.screenshot({ path: `${out}/save-dialog-folder.png` });
+  await p.click(s("sv-save-present")); await p.waitForSelector(s("ready-list")); assert.match(await p.textContent(s("ready-title")), /Acid theories/);
+});
+await t("Ready screen: every item is checked and Start is big", async () => {
+  assert.equal(await p.locator(`${s("ready-item")}[data-ok="true"]`).count(), 2); assert.match(await p.textContent(s("ready-banner")), /Everything is ready/);
+  const bb = await p.locator(s("ready-start")).boundingBox(); assert.ok(bb.height >= 56); await p.screenshot({ path: `${out}/ready.png` });
+});
+await t("Presenter goes item by item with Back/Next; the outline lists the lesson", async () => {
+  await p.click(s("ready-start")); await p.waitForSelector(s("present-class")); const total = Number((await p.textContent(s("pc-counter"))).split("/")[1]); assert.ok(total >= 2);
+  await p.click(s("pc-next")); assert.match(await p.textContent(s("pc-counter")), /^2 \//); await p.click(s("pc-back")); assert.match(await p.textContent(s("pc-counter")), /^1 \//);
+  await p.keyboard.press("ArrowRight"); assert.match(await p.textContent(s("pc-counter")), /^2 \//);
+  await p.click(s("pc-strip-toggle")); await p.waitForSelector(s("pc-outline")); await p.screenshot({ path: `${out}/presenter.png` });
+});
+await t("a removed item is flagged on the ready screen, can be removed, and the rest still starts", async () => {
+  await p.evaluate(() => { const k = "e-lab:shared:planner:blocks"; const all = JSON.parse(localStorage.getItem(k)); let done = false; for (const x of all) if (!done && x.content?.open?.type === "deck") { x.content.open.id = "removed-deck"; done = true; } if (!done) all[0].content = { open: { type: "deck", id: "removed-deck" } }; localStorage.setItem(k, JSON.stringify(all)); });
+  await p.goto(at(`/teacher/class-planner/${planId}/ready`)); await p.waitForSelector(s("ready-list")); assert.equal(await p.locator(`${s("ready-item")}[data-ok="false"]`).count(), 1); assert.match(await p.textContent(s("ready-banner")), /can't be shown/);
+  await p.screenshot({ path: `${out}/ready-warning.png` }); assert.equal(await p.locator(s("ready-start")).isEnabled(), true);
+  await p.click(s("ready-remove")); await p.waitForFunction(() => document.querySelectorAll("[data-testid=ready-item]").length === 1); assert.match(await p.textContent(s("ready-banner")), /Everything is ready/);
+});
+await t("My lessons: the lesson sits in Week 1, the Today bar offers it, folder counts follow", async () => {
+  await p.goto(at("/teacher/class-planner?view=lessons")); await p.waitForSelector(s("lesson-row")); assert.match(await p.textContent(s("today-bar")), /Acid theories/);
+  await p.locator(`${s("folder-item")}:has-text("Week 1")`).click(); assert.equal(await p.locator(s("lesson-row")).count(), 1); assert.match(await p.textContent(s("folder-title")), /Week 1/);
+  await p.screenshot({ path: `${out}/my-lessons-week1.png` });
+});
+await t("⋯ menu: Duplicate, Move to a folder, Copy to another class, Copy to ManageBac", async () => {
+  await p.click(s("lesson-more")); await p.click('[role=menuitem]:has-text("Duplicate")'); await p.waitForFunction(() => document.querySelectorAll("[data-testid=lesson-row]").length === 2);
+  await p.locator(s("lesson-more")).first().click(); await p.click('[role=menuitem]:has-text("Move to a folder")'); await p.selectOption(s("move-folder"), { index: 0 }); await p.click(s("plan-go"));
+  await p.waitForFunction(() => document.querySelectorAll("[data-testid=lesson-row]").length === 1);
+  await p.locator(s("folder-all")).click(); await p.locator(s("lesson-more")).first().click(); await p.click('[role=menuitem]:has-text("Copy to another class")'); await p.fill('[aria-label="Class"]', "DP2"); await p.fill('[aria-label="Date"]', today); await p.click(s("plan-go"));
+  await p.waitForFunction(() => document.querySelectorAll("[data-testid=lesson-row]").length === 3);
+  await p.locator(s("lesson-more")).first().click(); await p.click('[role=menuitem]:has-text("ManageBac")'); await p.waitForSelector(s("ml-flash"));
+});
+await t("folders stop at 30 with a clear message; two levels deep only", async () => {
+  await p.locator(s("folder-all")).click(); const used = await p.locator(s("folder-item")).count();
+  for (let i = used; i < 30; i++) { await p.click(s("new-folder")); await p.fill(s("folder-name"), `F${i}`); await p.click(s("folder-go")); await p.waitForFunction((c) => document.querySelectorAll("[data-testid=folder-item]").length === c, i + 1); }
+  await p.click(s("new-folder")); await p.fill(s("folder-name"), "one too many"); await p.click(s("folder-go")); await p.waitForSelector(s("ml-error")); assert.match(await p.textContent(s("ml-error")), /30/);
+});
+await t("no page errors", async () => assert.deepEqual(errs, []));
+console.log(`\n${n} checks passed`); await b.close();

@@ -18,6 +18,7 @@ import CopyrightNotice from "../../components/layout/CopyrightNotice.jsx";
 const NAV = [
   { to: "/admin", end: true, label: "Dashboard", icon: LayoutDashboard },
   { to: "/admin/learn-content", label: "Learn Content", icon: BookOpen },
+  { to: "/admin/teacher-resources", label: "Teacher resources", icon: FolderOpen },
   { to: "/admin/decks", label: "Teaching decks", icon: Presentation },
   { to: "/admin/resources", label: "Resources", icon: FolderOpen },
   { to: "/admin/folders", label: "Folders", icon: FolderTree },

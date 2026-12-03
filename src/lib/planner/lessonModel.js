@@ -36,9 +36,10 @@ export const totalMinutes = (blocks) => blocks.reduce((s, b) => s + (b.duration_
 
 // ---- plain text for ManageBac ----
 export function lessonText(plan, blocks) {
-  const st = plan.topic_code ? findSubtopic(plan.topic_code) : null;
+  const codes = plan.topic_codes?.length ? plan.topic_codes : plan.topic_code ? [plan.topic_code] : [];
+  const topics = [...new Set(codes.map((c) => c.split(".").slice(0, 2).join(".")))].map((t) => { const st = findSubtopic(t); return st ? `${st.code} ${st.title}` : t; });
   const when = plan.planned_date ? prettyDate(plan.planned_date) : "No date";
-  const lines = [`${when}${plan.class_group ? " — " + plan.class_group : ""} (${plan.duration_minutes} min)`, `${plan.title}${st ? ` (${st.code} ${st.title})` : plan.topic_code ? ` (${plan.topic_code})` : ""}`];
+  const lines = [`${when}${plan.class_group ? " — " + plan.class_group : ""} (${plan.duration_minutes} min)`, `${plan.title}${topics.length ? ` (${topics.join("; ")})` : ""}`];
   for (const b of withStarts(blocks)) lines.push(`• ${clock(b.start)} ${b.block_type}: ${b.title} (${b.duration_minutes || 0} min)`);
   if (plan.notes?.trim()) lines.push("", `Notes: ${plan.notes.trim()}`);
   return lines.join("\n");

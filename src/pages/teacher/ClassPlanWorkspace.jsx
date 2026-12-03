@@ -1,47 +1,48 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { ChevronLeft, ChevronUp, ChevronDown, Trash2, Loader2, Play, Archive, Copy, CalendarDays, Minus, Plus, ExternalLink, Check } from "lucide-react";
+import { Save, Pencil, ChevronLeft, ChevronUp, ChevronDown, Trash2, Loader2, Play, Archive, Copy, CalendarDays, Minus, Plus, ExternalLink, Check } from "lucide-react";
 import { getClassPlan, listClassPlans, listLessonBlocks, addLessonBlock, updateLessonBlock, deleteLessonBlock, reorderLessonBlocks, updateClassPlan, duplicateClassPlan, archiveClassPlan } from "../../lib/classPlannerService.js";
 import { usePlannerBank } from "../../lib/planner/usePlannerBank.js";
 import { blockFromItem, withStarts, clock, totalMinutes, lessonText, weekText, weekDays, prettyDate } from "../../lib/planner/lessonModel.js";
-import { findSubtopic } from "../../lib/planner/syllabus.js";
+import { copyText } from "../../lib/planner/clipboard.js";
+import { planCodes, codeLabel } from "../../lib/planner/lessonLibrary.js";
+import { folderPath, listLessonFolders } from "../../lib/lessonFolderService.js";
+import TopicPicker from "../../components/planner/TopicPicker.jsx";
+import SaveLessonDialog from "../../components/planner/SaveLessonDialog.jsx";
 import { viewResource } from "../../lib/resourceActions.js";
 import ResourceBank, { DRAG_ITEM } from "../../components/planner/ResourceBank.jsx";
 import PreviewModal from "../../components/planner/PreviewModal.jsx";
-import TopicSelect from "../../components/planner/TopicSelect.jsx";
 import { BLOCK_STYLE } from "../../components/planner/kinds.js";
 
 const DRAG_BLOCK = "text/elab-lesson-block";
-async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); return true; } catch { /* fall back */ }
-  const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
-  let ok = false; try { ok = document.execCommand("copy"); } catch { ok = false; } ta.remove(); return ok;
-}
 const btn = "inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--color-line)] bg-[var(--color-paper-raised)] px-3.5 text-sm font-semibold text-[var(--color-ink)] hover:border-[var(--color-ink)]/50";
 const btnP = "inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#2647C4] px-4 text-sm font-semibold text-white disabled:opacity-40";
 
 export default function ClassPlanWorkspace() {
   const { planId } = useParams(); const navigate = useNavigate();
   const [plan, setPlan] = useState(null); const [blocks, setBlocks] = useState([]); const [loading, setLoading] = useState(true);
-  const [preview, setPreview] = useState(null); const [dialog, setDialog] = useState(null); const [flash, setFlash] = useState(""); const [noteErr, setNoteErr] = useState("");
+  const [savedAt, setSavedAt] = useState(null); const [folders, setFolders] = useState([]); const [preview, setPreview] = useState(null); const [dialog, setDialog] = useState(null); const [flash, setFlash] = useState(""); const [noteErr, setNoteErr] = useState("");
   const { items, loading: bankLoading } = usePlannerBank(); const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const blocksRef = useRef(blocks); blocksRef.current = blocks;
+  useEffect(() => { listLessonFolders().then(setFolders).catch(() => {}); }, []);
+  const codes = useMemo(() => planCodes(plan), [plan?.topic_codes, plan?.topic_code]);
 
   useEffect(() => { setLoading(true); Promise.all([getClassPlan(planId), listLessonBlocks(planId)]).then(([p, b]) => { setPlan(p); setBlocks(b); }).finally(() => setLoading(false)); }, [planId]);
   const flashTimer = useRef(null);
   const say = (m) => { setFlash(m); clearTimeout(flashTimer.current); flashTimer.current = setTimeout(() => setFlash(""), 3500); };
   const timeline = withStarts(blocks); const used = totalMinutes(blocks); const over = used - (plan?.duration_minutes ?? 0);
 
-  async function saveField(fields) { setPlan((p) => ({ ...p, ...fields })); try { await updateClassPlan(planId, fields); setNoteErr(""); } catch (e) { if ("notes" in fields) setNoteErr("Notes could not be saved: run class_planner_calendar_incremental.sql in Supabase."); else throw e; } }
+  async function saveField(fields) { setPlan((p) => ({ ...p, ...fields })); try { await updateClassPlan(planId, fields); setSavedAt(Date.now()); setNoteErr(""); } catch (e) { if ("notes" in fields) setNoteErr("Notes could not be saved: run class_planner_calendar_incremental.sql in Supabase."); else throw e; } }
 
   async function addItem(item, at = null) {
     const b = blockFromItem(item);
     const row = await addLessonBlock(planId, { position: blocksRef.current.length, blockType: b.blockType, title: b.title, content: b.content, durationMinutes: b.durationMinutes, sourceType: b.sourceType, sourceRef: b.sourceRef });
     const next = [...blocksRef.current]; next.splice(at == null ? next.length : at, 0, row);
     setBlocks(next); if (at != null) await reorderLessonBlocks(next.map((x) => x.id));
-    say(`Added: ${b.title}`);
+    setSavedAt(Date.now()); say(`Added: ${b.title}`);
   }
-  async function moveBlock(id, to) { const cur = [...blocksRef.current]; const from = cur.findIndex((b) => b.id === id); if (from < 0 || to < 0 || to >= cur.length) return; const [x] = cur.splice(from, 1); cur.splice(to, 0, x); setBlocks(cur); await reorderLessonBlocks(cur.map((b) => b.id)); }
+  async function addMany(list) { for (const it of list) await addItem(it); say(`Added ${list.length} item${list.length === 1 ? "" : "s"}`); }
+  async function moveBlock(id, to) { const cur = [...blocksRef.current]; const from = cur.findIndex((b) => b.id === id); if (from < 0 || to < 0 || to >= cur.length) return; const [x] = cur.splice(from, 1); cur.splice(to, 0, x); setBlocks(cur); await reorderLessonBlocks(cur.map((b) => b.id)); setSavedAt(Date.now()); }
   async function remove(id) { await deleteLessonBlock(id); setBlocks((p) => p.filter((b) => b.id !== id)); }
   async function setMinutes(id, minutes) { const v = Math.max(0, minutes); setBlocks((p) => p.map((b) => (b.id === id ? { ...b, duration_minutes: v } : b))); await updateLessonBlock(id, { duration_minutes: v }); }
 
@@ -69,7 +70,7 @@ export default function ClassPlanWorkspace() {
 
   if (loading) return <div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-[var(--color-ink-faint)]" /></div>;
   if (!plan) return <p className="p-10 text-sm text-[var(--color-ink-faint)]">Class plan not found.</p>;
-  const st = plan.topic_code ? findSubtopic(plan.topic_code) : null; const field = "min-h-[44px] rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 text-sm";
+  const field = "min-h-[44px] rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 text-sm";
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 py-6 md:px-6">
@@ -79,15 +80,21 @@ export default function ClassPlanWorkspace() {
           <section className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-4" data-testid="lesson-head">
             <div className="flex flex-wrap items-center gap-2">
               <input aria-label="Lesson title" value={plan.title} onChange={(e) => setPlan({ ...plan, title: e.target.value })} onBlur={(e) => saveField({ title: e.target.value.trim() || "Untitled lesson" })} className="min-h-[48px] min-w-[220px] flex-1 rounded-md bg-transparent px-2 font-display text-2xl font-bold text-[var(--color-ink)] outline-none focus:bg-[var(--color-paper)]" />
-              <Link to={`/teacher/class-planner/${planId}/present`} className={`${btnP} ${blocks.length === 0 ? "pointer-events-none opacity-40" : ""}`}><Play size={15} /> Start lesson</Link>
+              <span className="text-sm text-[var(--color-ink-faint)]" role="status" data-testid="save-status">{savedAt ? (Date.now() - savedAt < 60000 ? "Saved just now" : `Saved at ${new Date(savedAt).toTimeString().slice(0, 5)}`) : plan.folder_id ? `In ${folderPath(folders, plan.folder_id)}` : "Changes save as you go"}</span>
+              <button type="button" onClick={() => setDialog("save")} className={btn} data-testid="save-lesson"><Save size={15} /> Save…</button>
+              <Link to={`/teacher/class-planner/${planId}/ready`} className={`${btnP} ${blocks.length === 0 ? "pointer-events-none opacity-40" : ""}`} data-testid="start-lesson"><Play size={15} /> Start lesson</Link>
             </div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_150px_110px_100px]">
-              <div><label className="mb-1 block text-xs font-semibold text-[var(--color-ink-soft)]" htmlFor="ws-topic">Topic</label><TopicSelect id="ws-topic" value={plan.topic_code} onChange={(v) => saveField({ topic_code: v })} /></div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-[150px_1fr_100px]">
               <div><label className="mb-1 block text-xs font-semibold text-[var(--color-ink-soft)]" htmlFor="ws-date">Date</label><input id="ws-date" type="date" value={plan.planned_date ?? ""} onChange={(e) => saveField({ planned_date: e.target.value || null })} className={`${field} w-full`} /></div>
               <div><label className="mb-1 block text-xs font-semibold text-[var(--color-ink-soft)]" htmlFor="ws-class">Class</label><input id="ws-class" value={plan.class_group ?? ""} onChange={(e) => setPlan({ ...plan, class_group: e.target.value })} onBlur={(e) => saveField({ class_group: e.target.value.trim() || null })} className={`${field} w-full`} /></div>
               <div><label className="mb-1 block text-xs font-semibold text-[var(--color-ink-soft)]" htmlFor="ws-min">Minutes</label><input id="ws-min" type="number" min={5} step={5} value={plan.duration_minutes} onChange={(e) => setPlan({ ...plan, duration_minutes: Number(e.target.value) })} onBlur={(e) => saveField({ duration_minutes: Math.max(5, Number(e.target.value) || 60) })} className={`${field} w-full`} /></div>
             </div>
-            {st && <p className="mt-2 text-sm text-[var(--color-ink-soft)]"><span className="rounded-md bg-[#e0ecff] px-1.5 py-0.5 text-xs font-bold text-[#0c447c]">{st.code}</span> {st.title}</p>}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5" data-testid="topic-chips">
+              <span className="text-xs font-semibold text-[var(--color-ink-soft)]">Topics</span>
+              {codes.length === 0 && <span className="text-sm text-[var(--color-ink-faint)]">No topic yet</span>}
+              {codes.map((c) => <span key={c} className="rounded-full bg-[#e0ecff] px-2.5 py-1 text-xs font-bold text-[#0c447c]">{codeLabel(c)}</span>)}
+              <button type="button" onClick={() => setDialog("topics")} data-testid="edit-topics" className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-[var(--color-line)] px-3 text-sm font-semibold"><Pencil size={14} /> {codes.length ? "Change topics" : "Pick topics"}</button>
+            </div>
           </section>
 
           <section onDragOver={allow} onDrop={(e) => onDropAt(e, null)} className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-4" data-testid="timeline" aria-label="Lesson timeline">
@@ -139,11 +146,28 @@ export default function ClassPlanWorkspace() {
           </div>
         </div>
 
-        <ResourceBank items={items} loading={bankLoading} topicCode={plan.topic_code} onAdd={(it) => addItem(it)} onPreview={setPreview} />
+        <ResourceBank items={items} loading={bankLoading} topicCode={codes.length === 1 ? codes[0] : null} selected={codes} onAdd={(it) => addItem(it)} onAddMany={addMany} onPreview={setPreview} />
       </div>
 
       {preview && <PreviewModal item={preview} onClose={() => setPreview(null)} onAdd={(it) => addItem(it)} />}
-      {dialog && <CopyMoveDialog mode={dialog} plan={plan} onClose={() => setDialog(null)} onMove={async (d) => { await saveField({ planned_date: d }); setDialog(null); say(`Moved to ${prettyDate(d)}`); }} onCopy={async (cls, d) => { const c = await duplicateClassPlan(planId, { title: plan.title, classGroup: cls, plannedDate: d }); setDialog(null); say(`Copied to ${cls || "another class"} on ${prettyDate(d)}`); return c; }} />}
+      {dialog === "topics" && <TopicsDialog value={codes} onClose={() => setDialog(null)} onDone={async (next) => { await saveField({ topic_codes: next, topic_code: next[0] ?? null }); setDialog(null); }} />}
+      {dialog === "save" && <SaveLessonDialog plan={plan} onClose={() => setDialog(null)} onSave={async (fields, copy, present) => {
+        await saveField(fields); if (copy) await duplicateClassPlan(planId, { title: fields.title, classGroup: copy.cls, plannedDate: copy.date, folderId: fields.folder_id });
+        setDialog(null); say(copy ? `Saved, and copied to ${copy.cls}` : "Saved"); if (present) navigate(`/teacher/class-planner/${planId}/ready`); }} />}
+      {(dialog === "copy" || dialog === "move") && <CopyMoveDialog mode={dialog} plan={plan} onClose={() => setDialog(null)} onMove={async (d) => { await saveField({ planned_date: d }); setDialog(null); say(`Moved to ${prettyDate(d)}`); }} onCopy={async (cls, d) => { const c = await duplicateClassPlan(planId, { title: plan.title, classGroup: cls, plannedDate: d }); setDialog(null); say(`Copied to ${cls || "another class"} on ${prettyDate(d)}`); return c; }} />}
+    </div>
+  );
+}
+
+function TopicsDialog({ value, onClose, onDone }) {
+  const [v, setV] = useState(value);
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div role="dialog" aria-label="Lesson topics" data-testid="topics-dialog" onClick={(e) => e.stopPropagation()} className="max-h-[92vh] w-full max-w-2xl overflow-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
+        <p className="mb-3 text-base font-bold text-[var(--color-ink)]">What does this lesson cover?</p>
+        <TopicPicker value={v} onChange={setV} />
+        <div className="mt-4 flex gap-2"><button type="button" onClick={() => onDone(v)} data-testid="topics-done" className={btnP}>Use these topics</button><button type="button" onClick={onClose} className={btn}>Cancel</button></div>
+      </div>
     </div>
   );
 }

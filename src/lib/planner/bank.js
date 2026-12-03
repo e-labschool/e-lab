@@ -1,4 +1,4 @@
-import { allSubtopics, allUnits, findSubtopic, findUnit, normalizeCode, unitOf, codesForConcepts, SYLLABUS } from "./syllabus.js";
+import { allSubtopics, allUnits, findSubtopic, findUnit, normalizeCode, unitOf, topicOf, codesRelated, codesForConcepts, SYLLABUS } from "./syllabus.js";
 
 // The teacher's resource bank: one flat list of items from every source, grouped on demand
 // by topic title (default) or by the syllabus tree. Pure functions, so they are unit-tested.
@@ -14,8 +14,8 @@ export function buildBank({ decks = [], resources = [], sims = [], questions = [
     items.push({ id: `deck:${d.id}`, kind: "Slides", title: d.title, sub: `${d.slides?.length ?? 0} slides`, codes, open: { type: "deck", id: d.id }, source: "elab_teach" });
   }
   for (const r of resources) {
-    const code = normalizeCode(r.topic);
-    items.push({ id: `res:${r.id}`, kind: kindOfResourceType(r.resourceType), title: r.title, sub: [r.resourceType, r.fileType].filter(Boolean).join(" · "), codes: code ? [code] : [], open: { type: "resource", id: r.id }, source: "resource", raw: r, desc: r.description });
+    const codes = r.topicCodes?.length ? r.topicCodes : [normalizeCode(r.topic)].filter(Boolean);
+    items.push({ id: `res:${r.id}`, kind: kindOfResourceType(r.resourceType), title: r.title, sub: [r.resourceType, r.fileType].filter(Boolean).join(" · "), codes, open: { type: "resource", id: r.id }, source: "resource", raw: r, desc: r.description });
   }
   for (const s of sims) {
     if (s.status && s.status !== "live") continue;
@@ -27,26 +27,28 @@ export function buildBank({ decks = [], resources = [], sims = [], questions = [
   return items;
 }
 
-const matches = (it, kind, q, codes) => (kind === "All" || it.kind === kind)
-  && (!q || `${it.title} ${it.sub}`.toLowerCase().includes(q) || (codes && it.codes.some((c) => codes.includes(c) || codes.some((x) => c === unitOf(x)))));
+const matches = (it, kind, q, codes, selected) => (kind === "All" || it.kind === kind)
+  && (!selected?.length || it.codes.some((c) => selected.some((w) => codesRelated(c, w))))
+  && (!q || `${it.title} ${it.sub}`.toLowerCase().includes(q) || (codes && it.codes.some((c) => codes.includes(topicOf(c)) || codes.some((x) => c === unitOf(x)))));
 
 /** Groups by topic: one group per sub-topic (title + code) in syllabus order; unit-level and unlinked items get their own groups. */
-export function groupByTopic(items, { kind = "All", query = "", codes = null, first = null, syllabus = SYLLABUS } = {}) {
+export function groupByTopic(items, { kind = "All", query = "", codes = null, first = null, selected = null, syllabus = SYLLABUS } = {}) {
   const q = String(query).trim().toLowerCase();
-  const shown = items.filter((it) => matches(it, kind, q, codes));
+  const shown = items.filter((it) => matches(it, kind, q, codes, selected));
   const groups = [];
-  for (const st of allSubtopics(syllabus)) { const its = shown.filter((i) => i.codes.includes(st.code)); if (its.length) groups.push({ key: st.code, code: st.code, title: st.title, items: its }); }
-  for (const u of allUnits(syllabus)) { const its = shown.filter((i) => i.codes.includes(u.code) && !i.codes.some((c) => findSubtopic(c, syllabus))); if (its.length) groups.push({ key: u.code, code: u.code, title: `${u.title} (whole unit)`, items: its }); }
-  const loose = shown.filter((i) => !i.codes.some((c) => findSubtopic(c, syllabus) || findUnit(c, syllabus)));
+  for (const st of allSubtopics(syllabus)) { const its = shown.filter((i) => i.codes.some((c) => topicOf(c) === st.code)); if (its.length) groups.push({ key: st.code, code: st.code, title: st.title, items: its }); }
+  for (const u of allUnits(syllabus)) { const its = shown.filter((i) => i.codes.includes(u.code) && !i.codes.some((c) => findSubtopic(topicOf(c), syllabus))); if (its.length) groups.push({ key: u.code, code: u.code, title: `${u.title} (whole unit)`, items: its }); }
+  const loose = shown.filter((i) => !i.codes.some((c) => findSubtopic(topicOf(c), syllabus) || findUnit(c, syllabus)));
   if (loose.length) groups.push({ key: "none", code: null, title: "Not linked to a topic yet", items: loose });
   if (first) groups.sort((a, b) => (b.code === first) - (a.code === first)); // the lesson's own topic first (stable)
   return groups;
 }
 
-/** Counts per sub-topic code, for the syllabus tree. A unit-level item counts toward its unit only. */
+/** Counts per topic code, and per statement code, for the syllabus tree. A unit-level item counts toward its unit only. */
 export function countsByCode(items, { kind = "All" } = {}) {
-  const n = {}; for (const it of items) if (kind === "All" || it.kind === kind) for (const c of new Set(it.codes)) n[c] = (n[c] ?? 0) + 1;
-  for (const u of allUnits()) n[u.code] = (n[u.code] ?? 0) + allSubtopics().filter((s) => s.unitCode === u.code).reduce((a, s) => a + (n[s.code] ?? 0), 0);
+  const n = {}; const pool = items.filter((it) => kind === "All" || it.kind === kind);
+  for (const st of allSubtopics()) { n[st.code] = pool.filter((i) => i.codes.some((c) => topicOf(c) === st.code)).length; for (const x of st.statements) n[x.code] = pool.filter((i) => i.codes.some((c) => codesRelated(c, x.code))).length; }
+  for (const u of allUnits()) n[u.code] = new Set(pool.filter((i) => i.codes.some((c) => c === u.code || c.startsWith(u.code + "."))).map((i) => i.id)).size;
   return n;
 }
-export const itemsForCode = (items, code, { kind = "All" } = {}) => items.filter((i) => (kind === "All" || i.kind === kind) && i.codes.includes(code));
+export const itemsForCode = (items, code, { kind = "All" } = {}) => items.filter((i) => (kind === "All" || i.kind === kind) && i.codes.some((c) => codesRelated(c, code)));

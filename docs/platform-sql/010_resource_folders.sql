@@ -210,7 +210,11 @@ on conflict do nothing;
 -- 5b. point every existing resource at the folder of its legacy category.  Only rows without a folder_id
 --     are touched; resources.category and file_path are NOT modified.  The updated_at trigger is
 --     suspended for this statement so updated_at is not bumped on every row.
-alter table public.resources disable trigger set_updated_at;
+do $$ begin
+  if exists (select 1 from pg_trigger where tgrelid = 'public.resources'::regclass and tgname = 'set_updated_at' and not tgisinternal) then
+    alter table public.resources disable trigger set_updated_at;
+  end if;   -- the live project has no such trigger (preflight showed 0), so there is nothing to suspend
+end $$;
 update public.resources r
    set folder_id = f.id
   from public.resource_folders f
@@ -219,7 +223,11 @@ update public.resources r
    and f.slug = r.category
    and f.audience = case when r.category in ('ib-documents', 'study-materials') then 'student'
                          when r.category in ('ib-resources', 'worksheets-other') then 'teacher' end;
-alter table public.resources enable trigger set_updated_at;
+do $$ begin
+  if exists (select 1 from pg_trigger where tgrelid = 'public.resources'::regclass and tgname = 'set_updated_at' and not tgisinternal) then
+    alter table public.resources enable trigger set_updated_at;
+  end if;
+end $$;
 -- Resources with any OTHER category value keep folder_id NULL; the app shows them under "All resources"
 -- and the admin can file them via Resources -> Edit -> Folder.  (The preflight lists them beforehand.)
 -- A resource with audience 'both' is placed in the folder matching its stored category; the app maps it to

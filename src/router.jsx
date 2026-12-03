@@ -34,10 +34,13 @@ import TeacherLayout from "./pages/teacher/TeacherLayout.jsx";
 import TeacherTeach from "./pages/teacher/Teach.jsx";
 import ClassPlanner from "./pages/teacher/ClassPlanner.jsx";
 import ClassPlanWorkspace from "./pages/teacher/ClassPlanWorkspace.jsx";
+import NewLessonByTopic from "./pages/teacher/NewLessonByTopic.jsx";
+import ReadyLesson from "./pages/teacher/ReadyLesson.jsx";
 import PresentClass from "./pages/teacher/PresentClass.jsx";
 import DeckEditor from "./pages/teacher/DeckEditor.jsx";
 import DeckPresent from "./pages/teacher/DeckPresent.jsx";
 import AdminDecks from "./pages/admin/AdminDecks.jsx";
+import AdminTeacherResources from "./pages/admin/TeacherResources.jsx";
 import TeacherResources from "./pages/teacher/Resources.jsx";
 import TeacherProfilePage from "./pages/teacher/TeacherProfilePage.jsx";
 
@@ -219,7 +222,9 @@ const router = createBrowserRouter([
       { path: "teach", element: <TeacherTeach /> },
       { path: "decks/:deckId", element: <DeckEditor /> },
       { path: "class-planner", element: <ClassPlanner /> },
+      { path: "class-planner/new", element: <NewLessonByTopic /> },
       { path: "class-planner/:planId", element: <ClassPlanWorkspace /> },
+      { path: "class-planner/:planId/ready", element: <ReadyLesson /> },
       { path: "question-builder", element: <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center"><ELabLoader /></div>}><TeacherQBuilder /></Suspense> },
       { path: "simulations", element: <Suspense fallback={pageFallback}><SimulationsLibraryPage role="teacher" /></Suspense> },
       { path: "simulations/:simulationId", element: <Suspense fallback={pageFallback}><SimulationViewPage role="teacher" /></Suspense> },
@@ -236,6 +241,7 @@ const router = createBrowserRouter([
       { path: "learn-content/overview", element: <ContentOverview /> },
       { path: "learn-content/new", element: <LessonEditor /> },
       { path: "learn-content/:pageId", element: <LessonEditor /> },
+      { path: "teacher-resources", element: <AdminTeacherResources /> },
       { path: "decks", element: <AdminDecks /> },
       { path: "decks/:deckId", element: <DeckEditor admin /> },
       { path: "resources", element: <AdminResources /> },

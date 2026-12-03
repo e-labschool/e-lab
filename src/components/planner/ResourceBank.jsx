@@ -6,10 +6,11 @@ import { KIND_STYLE } from "./kinds.js";
 
 export const DRAG_ITEM = "text/elab-bank-item";
 
-function Row({ item, onAdd, onPreview }) {
+function Row({ item, onAdd, onPreview, checked, onCheck }) {
   return (
     <div draggable onDragStart={(e) => { e.dataTransfer.setData(DRAG_ITEM, item.id); e.dataTransfer.effectAllowed = "copy"; }}
       className="flex items-center gap-2 border-t border-[var(--color-line)] bg-[var(--color-paper-raised)] px-3 py-2" data-testid="bank-item" data-kind={item.kind}>
+      {onCheck && <button type="button" role="checkbox" aria-checked={!!checked} aria-label={`Select ${item.title}`} data-testid="bank-check" onClick={() => onCheck(item)} className="flex h-11 w-11 shrink-0 items-center justify-center"><span className={`flex h-5 w-5 items-center justify-center rounded border text-xs font-bold ${checked ? "border-[#1d5fd0] bg-[#1d5fd0] text-white" : "border-[var(--color-line)] bg-[var(--color-paper)]"}`}>{checked ? "✓" : ""}</span></button>}
       <span className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase text-white" style={{ background: KIND_STYLE[item.kind] }}>{item.kind === "Sims" ? "Sim" : item.kind.replace(/s$/, "")}</span>
       <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-[var(--color-ink)]">{item.title}</p>{item.sub && <p className="truncate text-xs text-[var(--color-ink-faint)]">{item.sub}</p>}</div>
       <button type="button" onClick={() => onPreview(item)} aria-label={`Preview ${item.title}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--color-line)] text-[var(--color-ink-soft)] hover:border-[var(--color-ink)]"><Eye size={17} /></button>
@@ -19,15 +20,20 @@ function Row({ item, onAdd, onPreview }) {
 }
 
 /** The teacher's bank. By topic (default): groups headed by the topic title. By syllabus: the Structure/Reactivity tree with codes. */
-export default function ResourceBank({ items, loading, topicCode, onAdd, onPreview }) {
+export default function ResourceBank({ items, loading, topicCode, selected = null, onAdd, onAddMany, onPreview }) {
   const [view, setView] = useState("topic"); const [kind, setKind] = useState("All"); const [query, setQuery] = useState("");
+  const [onlyMine, setOnlyMine] = useState(true); const [picked, setPicked] = useState({});
   const [syl, setSyl] = useState(SYLLABUS.id); const [open, setOpen] = useState({}); const [pick, setPick] = useState(null);
   const syllabus = SYLLABI.find((s) => s.id === syl) ?? SYLLABUS;
   const codes = useMemo(() => searchCodes(query, syllabus), [query, syllabus]);
-  const groups = useMemo(() => groupByTopic(items, { kind, query, codes, first: topicCode, syllabus }), [items, kind, query, codes, topicCode, syllabus]);
+  const hasPick = !!selected?.length; const filterBy = hasPick && onlyMine ? selected : null;
+  const groups = useMemo(() => groupByTopic(items, { kind, query, codes, first: topicCode, selected: filterBy, syllabus }), [items, kind, query, codes, topicCode, filterBy, syllabus]);
+  const pickedItems = Object.values(picked); const check = (it) => setPicked((p) => { const n = { ...p }; if (n[it.id]) delete n[it.id]; else n[it.id] = it; return n; });
+  const addPicked = () => { onAddMany?.(pickedItems); setPicked({}); };
+  const shownCount = groups.reduce((n, g) => n + g.items.length, 0);
   const counts = useMemo(() => countsByCode(items, { kind }), [items, kind]);
   const searching = !!query.trim() || kind !== "All";
-  const isOpen = (key) => open[key] ?? (key === topicCode || searching);
+  const isOpen = (key) => open[key] ?? (key === topicCode || searching || (!!filterBy && groups.length <= 4));
   const toggle = (key) => setOpen((o) => ({ ...o, [key]: !isOpen(key) }));
   const seg = (id, label) => <button type="button" onClick={() => setView(id)} aria-pressed={view === id} className={`min-h-[44px] px-4 text-sm font-semibold ${view === id ? "bg-[var(--color-indigo-soft,#eaf1ff)] text-[#1d5fd0]" : "text-[var(--color-ink-soft)]"}`}>{label}</button>;
 
@@ -45,6 +51,11 @@ export default function ResourceBank({ items, loading, topicCode, onAdd, onPrevi
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search topic, title or code (e.g. R3.1)" aria-label="Search the bank" className="w-full bg-transparent text-sm outline-none" />
       </label>
 
+      {hasPick && (
+        <label className="flex min-h-[44px] items-center gap-2 rounded-lg bg-[#eaf6f1] px-3 text-sm text-[#085041]" data-testid="only-mine">
+          <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} className="h-5 w-5" /> Only my topics<span className="ml-auto text-xs font-semibold">{onlyMine ? `${shownCount} found` : "showing everything"}</span>
+        </label>)}
+
       {loading && <p className="flex items-center gap-2 text-sm text-[var(--color-ink-faint)]"><Loader2 size={14} className="animate-spin" /> Loading the bank…</p>}
 
       {view === "topic" ? (
@@ -59,7 +70,7 @@ export default function ResourceBank({ items, loading, topicCode, onAdd, onPrevi
                 {g.code === topicCode && <span className="rounded-md bg-[#d8f2e4] px-1.5 py-0.5 text-[11px] font-bold text-[#085041]">This lesson</span>}
                 <span className="ml-auto text-xs font-semibold text-[var(--color-ink-faint)]">{g.items.length} resource{g.items.length === 1 ? "" : "s"}</span>
               </button>
-              {isOpen(g.key) && g.items.map((it) => <Row key={it.id} item={it} onAdd={onAdd} onPreview={onPreview} />)}
+              {isOpen(g.key) && g.items.map((it) => <Row key={it.id} item={it} onAdd={onAdd} onPreview={onPreview} checked={!!picked[it.id]} onCheck={onAddMany ? check : null} />)}
             </section>))}
         </div>
       ) : (
@@ -88,6 +99,12 @@ export default function ResourceBank({ items, loading, topicCode, onAdd, onPrevi
             </div>))}
         </div>
       )}
+      {pickedItems.length > 0 && (
+        <div className="sticky bottom-2 z-10 flex items-center gap-2 rounded-xl bg-[#14335f] p-2 pl-4 text-white shadow-lg" data-testid="add-selected-bar">
+          <span className="text-sm font-semibold">{pickedItems.length} selected</span>
+          <button type="button" onClick={() => setPicked({})} className="ml-auto min-h-[44px] px-3 text-sm underline">Clear</button>
+          <button type="button" onClick={addPicked} data-testid="add-selected" className="min-h-[44px] rounded-lg bg-white px-4 text-sm font-bold text-[#14335f]">Add {pickedItems.length} to lesson</button>
+        </div>)}
     </aside>
   );
 }

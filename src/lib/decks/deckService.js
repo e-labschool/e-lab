@@ -2,6 +2,7 @@ import { MASTER_DECKS as BUNDLED } from "../../data/decks/index.js";
 import { loadUserScopedValue, saveUserScopedValue } from "../userScopedStorage.js";
 import { supabase } from "../supabaseClient.js";
 import { cloneDeck, newId, newSlide } from "./deckModel.js";
+import { codesRelated } from "../planner/syllabus.js";
 
 // Everything async. Two backends behind one interface:
 //   database  - Supabase table teaching_decks (masters written by admins, copies by their teacher)
@@ -40,7 +41,7 @@ async function allMasters() { // bundled starters, replaced by any database mast
   const seeded = new Set(db.map((d) => d.seedKey).filter(Boolean));
   return [...BUNDLED.filter((b) => !seeded.has(b.id)).map(asBundled), ...db];
 }
-export const matchesPlacement = (deck, code, syllabus = SYL) => (deck.placements ?? []).some((p) => p.syllabus === syllabus && p.code === code);
+export const matchesPlacement = (deck, code, syllabus = SYL) => (deck.placements ?? []).some((p) => p.syllabus === syllabus && codesRelated(p.code, code)); // a deck placed on R3.4 also serves R3.4.2
 
 // ---- teachers -------------------------------------------------------------------------------------------------------------------------------------------
 export async function listMasters({ includeDrafts = false } = {}) { return (await allMasters()).filter((d) => includeDrafts || d.status === "published"); }

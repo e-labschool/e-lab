@@ -25,6 +25,7 @@ function normalizeSupabaseResource(row) {
     createdAt: row.created_at ?? null,
     accessTier: row.access_tier ?? "free",
     topic: row.subtopic || row.topic || null,
+    topicCodes: Array.isArray(row.topic_codes) ? row.topic_codes : [], // ticked syllabus codes (topic or statement); empty on older rows, which fall back to `topic`
     resourceType: row.resource_type,
     fileType,
     fileSizeLabel: row.file_size ? `${(row.file_size / 1024).toFixed(0)} KB` : undefined,

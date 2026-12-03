@@ -107,12 +107,17 @@ function withoutFolderId(fields) {
   return rest;
 }
 
+// `topic_codes` (multi-topic tags) needs teacher_library_incremental.sql; before it is run the save still works, without them.
+const isMissingTopicCodes = (error) => /topic_codes/i.test(error?.message ?? "") && /(column|schema cache)/i.test(error?.message ?? "");
+const withoutTopicCodes = (fields) => { const { topic_codes: _t, ...rest } = fields; return rest; }; // eslint-disable-line no-unused-vars
+
 export async function createResource(fields) {
   if (!supabase) throw new Error("Not connected to Supabase.");
   const { data: userData } = await supabase.auth.getUser();
   const insert = (f) => supabase.from("resources").insert({ ...f, created_by: userData?.user?.id }).select().single();
   let { data, error } = await insert(fields);
   if (error && "folder_id" in fields && isMissingFolderIdColumn(error)) ({ data, error } = await insert(withoutFolderId(fields)));
+  if (error && "topic_codes" in fields && isMissingTopicCodes(error)) ({ data, error } = await insert(withoutTopicCodes(fields)));
   if (error) throw error;
   return data;
 }
@@ -122,6 +127,7 @@ export async function updateResource(id, fields) {
   const update = (f) => supabase.from("resources").update(f).eq("id", id).select().single();
   let { data, error } = await update(fields);
   if (error && "folder_id" in fields && isMissingFolderIdColumn(error)) ({ data, error } = await update(withoutFolderId(fields)));
+  if (error && "topic_codes" in fields && isMissingTopicCodes(error)) ({ data, error } = await update(withoutTopicCodes(fields)));
   if (error) throw error;
   return data;
 }

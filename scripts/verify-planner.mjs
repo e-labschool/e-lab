@@ -20,11 +20,15 @@ await t("calendar opens on a month grid of whole weeks, with a 'New lesson' butt
   assert.equal((await p.locator(sel("cal-day")).count()) % 7, 0); assert.match(await p.textContent(sel("cal-title")), /20\d\d/);
   await p.screenshot({ path: `${out}/calendar-empty.png` });
 });
-await t("planning a lesson: choose the topic, title, class, date, then land in the lesson", async () => {
-  await p.click(sel("new-lesson")); await p.waitForSelector(sel("new-dialog"));
-  await p.selectOption(`${sel("new-dialog")} ${sel("topic-select")}`, "R3.4"); await p.fill("#nl-title", "SN1 or SN2? Predicting the mechanism"); await p.fill("#nl-class", "DP1"); await p.fill("#nl-date", DATE);
-  await p.click(`${sel("new-dialog")} button[type=submit]`); await p.waitForSelector(sel("lesson-head")); planId = await p.evaluate(() => JSON.parse(localStorage.getItem("e-lab:shared:planner:plans"))[0].id);
-  assert.equal(await p.inputValue('[aria-label="Lesson title"]'), "SN1 or SN2? Predicting the mechanism"); assert.equal(await p.inputValue("#ws-topic"), "R3.4");
+await t("New lesson > By topic: tick a big topic, see what is ready for it, build the lesson, then Save it with a name, class and date", async () => {
+  await p.click(sel("new-lesson")); await p.waitForSelector(sel("new-menu")); await p.click(sel("new-by-topic")); await p.waitForSelector(sel("topic-picker"));
+  await p.click(sel("tick-theme-polar")); await p.waitForSelector(sel("available-list")); assert.match(await p.textContent(sel("available")), /Slides/);
+  await p.screenshot({ path: `${out}/new-lesson-step1.png` });
+  await p.click(sel("build-lesson")); await p.waitForSelector(sel("lesson-head")); planId = await p.evaluate(() => JSON.parse(localStorage.getItem("e-lab:shared:planner:plans"))[0].id);
+  assert.match(await p.textContent(sel("topic-chips")), /R3\.4/);
+  await p.click(sel("save-lesson")); await p.waitForSelector(sel("save-dialog")); await p.fill("#sv-name", "SN1 or SN2? Predicting the mechanism"); await p.fill("#sv-class", "DP1"); await p.uncheck(sel("sv-nodate")); await p.fill("#sv-date", DATE);
+  await p.screenshot({ path: `${out}/save-dialog.png` }); await p.click(sel("sv-save")); await p.waitForFunction(() => /Saved/.test(document.querySelector("[data-testid=save-status]")?.textContent ?? ""));
+  assert.equal(await p.inputValue('[aria-label="Lesson title"]'), "SN1 or SN2? Predicting the mechanism");
 });
 await t("bank groups resources under topic titles; the lesson's own topic is open first and marked", async () => {
   await p.waitForSelector(sel("bank-group"));
@@ -62,7 +66,8 @@ await t("browse by syllabus: typing R3.4 finds it in the Structure/Reactivity tr
   await p.fill('[aria-label="Search the bank"]', ""); await p.click('button:has-text("By topic")');
 });
 await t("a type tab narrows the bank (Labs shows no deck; Slides shows decks)", async () => {
-  await p.click('[role=tab]:has-text("Slides")'); assert.ok((await p.locator(sel("bank-item")).count()) >= 3);
+  await p.click('[role=tab]:has-text("Slides")'); assert.ok((await p.locator(sel("bank-item")).count()) >= 1);
+  await p.uncheck(`${sel("only-mine")} input`); await p.waitForTimeout(100); assert.ok((await p.locator(sel("bank-item")).count()) >= 3); await p.check(`${sel("only-mine")} input`);
   await p.click('[role=tab]:has-text("Labs")'); assert.equal(await p.locator(sel("bank-item")).count(), 0); await p.click('[role=tab]:has-text("All")');
 });
 await t("notes and the ManageBac text; copy confirms", async () => {
