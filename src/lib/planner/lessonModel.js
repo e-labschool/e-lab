@@ -22,7 +22,7 @@ export function blockFromItem(item) {
   const [blockType, durationMinutes] = BLOCK[item.kind] ?? ["Custom", 10];
   const ids = item.open?.ids ? item.open.ids.slice(0, 5) : null;
   return {
-    blockType, durationMinutes, sourceType: item.source ?? "custom",
+    blockType, durationMinutes, sourceType: item.source ?? "custom", ...(item.teacherOnly ? { studentFacing: false } : {}),
     sourceRef: ids ? ids.join(",") : item.open?.id ?? item.id,
     title: ids ? `${ids.length} question${ids.length === 1 ? "" : "s"} from the question bank` : item.title,
     content: { kind: item.kind, open: ids ? { type: "questions", ids } : item.open, codes: item.codes ?? [], sub: item.sub ?? "", ...(item.open?.type === "resource" && item.raw ? { resource: item.raw } : {}) },

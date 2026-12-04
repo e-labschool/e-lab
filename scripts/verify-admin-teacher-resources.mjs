@@ -4,6 +4,7 @@
 //   npx vite --port 5199 &   then   node scripts/verify-admin-teacher-resources.mjs [outDir]
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import JSZip from "/home/claude/e-lab/node_modules/jszip/lib/index.js";
 import { chromium } from "/opt/node-tools/node_modules/playwright/index.mjs";
 const out = process.argv[2] || "/tmp/admin-tr-verify"; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1243/chrome-linux64/chrome", args: ["--no-sandbox"] });
@@ -36,6 +37,17 @@ await t("Coverage map: every topic is a row, folders are columns, a gap is an or
   await p.screenshot({ path: `${out}/admin-coverage.png` });
   const [chooser] = await Promise.all([p.waitForEvent("filechooser"), p.locator('[aria-label="Add Lab manuals for R2.2"]').click()]); await chooser.setFiles([file("kinetics practical.pdf")]);
   await p.waitForSelector(s("tr-review")); const last = p.locator(s("tr-row")).last(); assert.equal(await last.locator(s("tr-folder-select")).inputValue(), "lab-manuals"); assert.match(await last.locator(s("tr-topics")).textContent(), /R2\.2/);
+});
+await t("Bundle: a zip opens into one bundle — shared title, files with guessed roles, junk skipped; changing a role moves the folder", async () => {
+  await p.reload(); await p.waitForSelector(s("tr-drop"));
+  const z = new JSZip(); z.file("R3.4 Substitution/Lesson slides.pptx", "x"); z.file("R3.4 Substitution/Worksheet.docx", "x"); z.file("R3.4 Substitution/Exit ticket.pdf", "x"); z.file("R3.4 Substitution/Worksheet answers.pdf", "x"); z.file("R3.4 Substitution/.DS_Store", "x"); z.file("R3.4 Substitution/tool.exe", "x");
+  const buffer = await z.generateAsync({ type: "nodebuffer" });
+  await p.setInputFiles(s("tr-file"), [{ name: "R3.4 Substitution.zip", mimeType: "application/zip", buffer }]);
+  await p.waitForSelector(s("tr-bundle")); assert.equal(await p.locator(s("tr-row")).count(), 4);
+  assert.match(await p.locator(s("tr-bundle-skipped")).textContent(), /tool\.exe/); assert.equal(await p.locator(`${s("tr-bundle")} input[aria-label="Bundle title"]`).inputValue(), "R3.4 Substitution");
+  const roles = await p.locator(s("tr-role")).evaluateAll((els) => els.map((e) => e.value)); assert.deepEqual([...roles].sort(), ["answers", "exit-ticket", "slides", "worksheet"]);
+  const i = roles.indexOf("worksheet"); await p.locator(s("tr-role")).nth(i).selectOption("quiz"); assert.equal(await p.locator(s("tr-row")).nth(i).locator(s("tr-folder-select")).inputValue(), "assessments");
+  await p.screenshot({ path: `${out}/admin-bundle.png` });
 });
 await t("no page errors", async () => assert.deepEqual(errs, []));
 console.log(`\n${n} checks passed`); await b.close();

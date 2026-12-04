@@ -1,8 +1,9 @@
+import { roleById } from "../resources/teacherLibrary.js";
 import { allSubtopics, allUnits, findSubtopic, findUnit, normalizeCode, unitOf, topicOf, codesRelated, codesForConcepts, ALL, syllabusIdOfCodes } from "./syllabus.js";
 
 // The teacher's resource bank: one flat list of items from every source, grouped on demand
 // by topic title (default) or by the syllabus tree. Pure functions, so they are unit-tested.
-export const KINDS = ["Slides", "Worksheets", "Notes", "Labs", "Sims", "Questions"];
+export const KINDS = ["Bundles", "Slides", "Worksheets", "Notes", "Labs", "Sims", "Questions"];
 const RES_KIND = { Worksheet: "Worksheets", "Lab Practical": "Labs", Questions: "Questions", Presentation: "Slides", Notes: "Notes" };
 export const kindOfResourceType = (t) => RES_KIND[t] ?? "Notes"; // guides, reference sheets, data etc. sit with Notes
 
@@ -10,12 +11,21 @@ export const kindOfResourceType = (t) => RES_KIND[t] ?? "Notes"; // guides, refe
 export function buildBank({ decks = [], resources = [], sims = [], questions = [] }) {
   const items = [];
   for (const d of decks) {
-    const codes = (d.placements ?? []).filter((p) => p.syllabus === "ib-dp").map((p) => p.code);
+    const codes = (d.placements ?? []).filter((p) => p.syllabus === "ib-dp" || p.syllabus === "cambridge-9701").map((p) => p.code);
     items.push({ id: `deck:${d.id}`, kind: "Slides", title: d.title, sub: `${d.slides?.length ?? 0} slides`, codes, open: { type: "deck", id: d.id }, source: "elab_teach" });
   }
+  const deckIds = new Set(decks.map((d) => d.id)); const bundles = new Map();
   for (const r of resources) {
+    if (r.deckId && deckIds.has(r.deckId)) { (bundles.get(r.bundleId) ?? bundles.set(r.bundleId, []).get(r.bundleId)).push({ r, member: `deck:${r.deckId}` }); continue; } // a bundle's slides are offered as the presentable deck, not as a second file
     const codes = r.topicCodes?.length ? r.topicCodes : [normalizeCode(r.topic)].filter(Boolean);
-    items.push({ id: `res:${r.id}`, kind: kindOfResourceType(r.resourceType), title: r.title, sub: [r.resourceType, r.fileType].filter(Boolean).join(" · "), codes, open: { type: "resource", id: r.id }, source: "resource", raw: r, desc: r.description });
+    const role = r.fileRole ? roleById(r.fileRole) : null; const teacherOnly = r.fileRole === "answers" || r.fileRole === "teacher-guide" || r.fileRole === "prep";
+    items.push({ id: `res:${r.id}`, kind: kindOfResourceType(r.resourceType), title: r.title, sub: [role?.label ?? r.resourceType, r.fileType].filter(Boolean).join(" · "), codes, open: { type: "resource", id: r.id }, source: "resource", raw: r, desc: r.description, ...(r.bundleId ? { bundleId: r.bundleId } : {}), ...(teacherOnly ? { teacherOnly: true } : {}) });
+    if (r.bundleId) (bundles.get(r.bundleId) ?? bundles.set(r.bundleId, []).get(r.bundleId)).push({ r, member: `res:${r.id}` });
+  }
+  // One row per bundle that adds all of its files to a lesson at once (the files are still listed one by one too).
+  for (const [id, list] of bundles) {
+    if (list.length < 2) continue; const codes = [...new Set(list.flatMap(({ r }) => (r.topicCodes?.length ? r.topicCodes : [normalizeCode(r.topic)].filter(Boolean))))];
+    items.push({ id: `bundle:${id}`, kind: "Bundles", title: `Bundle: ${list[0].r.bundleTitle}`, sub: `${list.length} files · add them all`, codes, open: { type: "bundle", id, members: list.map((x) => x.member) }, source: "bundle" });
   }
   for (const s of sims) {
     if (s.status && s.status !== "live") continue;

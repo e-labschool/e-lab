@@ -49,7 +49,7 @@ export { test, mount, click, $, $$, T, txt, tick, until, assert, h, React, mount
 
 console.log("Registration");
 await test("registered: live, NOT featured, curriculum ib-dp only, topic Organic chemistry, a real syllabus code, thumbnail path", () => {
-  const e = getCatalogueEntry("isomerism-explorer"); assert.ok(e); assert.equal(e.status, "live"); assert.equal(e.featured, false); assert.deepEqual([...e.curriculum], ["ib-dp"]); assert.equal(e.topic, "Organic chemistry"); assert.deepEqual([...e.syllabus], ["S3.2"]); assert.equal(e.thumbnail, "/sim-thumbs/isomerism-explorer.webp");
+  const e = getCatalogueEntry("isomerism-explorer"); assert.ok(e); assert.equal(e.status, "live"); assert.equal(e.featured, false); assert.deepEqual([...e.curriculum], ["ib-dp", "cambridge-as-a-level"]); assert.equal(e.topic, "Organic chemistry"); assert.deepEqual([...e.syllabus], ["S3.2"]); assert.equal(e.thumbnail, "/sim-thumbs/isomerism-explorer.webp");
   assert.ok(SIMULATION_REGISTRY["isomerism-explorer"]); assert.ok(SIMULATION_COMPONENTS["isomerism-explorer"]); assert.ok(resourcesById?.["isomerism-explorer"] ?? true); assert.equal(getSimulationIdForTitle("Isomerism Explorer"), "isomerism-explorer");
   assert.equal(SIMULATION_CATALOGUE.filter((x) => x.status === "live").length, 35); });
 await mount();

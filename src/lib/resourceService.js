@@ -5,6 +5,7 @@ const SIGNED_URL_TTL_SECONDS = 60 * 10; // 10 minutes — short-lived, generated
 const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB
 const ALLOWED_MIME_TYPES = [
   "application/pdf",
+  "application/msword", "application/vnd.ms-powerpoint", "application/vnd.ms-excel", "image/png", "image/jpeg", "text/plain", "text/csv", // bundles hold any everyday teaching file
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document", // .docx
   "application/vnd.openxmlformats-officedocument.presentationml.presentation", // .pptx
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", // .xlsx
@@ -17,7 +18,7 @@ const ALLOWED_MIME_TYPES = [
 
 export function validateResourceFile(file) {
   if (file.size > MAX_FILE_SIZE) return `File is too large (max ${MAX_FILE_SIZE / (1024 * 1024)}MB).`;
-  if (!ALLOWED_MIME_TYPES.includes(file.type)) return "Unsupported file type — use PDF, DOCX, PPTX, or XLSX.";
+  if (!ALLOWED_MIME_TYPES.includes(file.type)) return "Unsupported file type. Use PDF, Word, PowerPoint, Excel, PNG, JPEG, text or CSV.";
   return null;
 }
 
@@ -111,6 +112,10 @@ function withoutFolderId(fields) {
 const isMissingTopicCodes = (error) => /topic_codes/i.test(error?.message ?? "") && /(column|schema cache)/i.test(error?.message ?? "");
 const withoutTopicCodes = (fields) => { const { topic_codes: _t, ...rest } = fields; return rest; }; // eslint-disable-line no-unused-vars
 
+// Bundle columns (bundle_id, bundle_title, file_role, deck_id) need resource_bundles_incremental.sql; before it is run a save still works, without the bundle link.
+const isMissingBundleCols = (error) => /bundle_id|bundle_title|file_role|deck_id/i.test(error?.message ?? "") && /(column|schema cache)/i.test(error?.message ?? "");
+const withoutBundleCols = (fields) => { const { bundle_id: _a, bundle_title: _b, file_role: _c, deck_id: _d, ...rest } = fields; return rest; }; // eslint-disable-line no-unused-vars
+
 export async function createResource(fields) {
   if (!supabase) throw new Error("Not connected to Supabase.");
   const { data: userData } = await supabase.auth.getUser();
@@ -118,6 +123,7 @@ export async function createResource(fields) {
   let { data, error } = await insert(fields);
   if (error && "folder_id" in fields && isMissingFolderIdColumn(error)) ({ data, error } = await insert(withoutFolderId(fields)));
   if (error && "topic_codes" in fields && isMissingTopicCodes(error)) ({ data, error } = await insert(withoutTopicCodes(fields)));
+  if (error && "bundle_id" in fields && isMissingBundleCols(error)) ({ data, error } = await insert(withoutBundleCols(fields)));
   if (error) throw error;
   return data;
 }

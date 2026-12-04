@@ -1,7 +1,7 @@
 import { findSubtopic, findStatement, findUnit, topicOf, displayCode } from "./syllabus.js";
 import { THEMES } from "../../data/curricula/dp-chemistry/themes.js";
 import { codesRelated } from "./syllabus.js";
-import { todayIso } from "./lessonModel.js";
+import { todayIso, addDays } from "./lessonModel.js";
 
 // Pure helpers for "My lessons": which topics a lesson covers, folder contents, the Today bar, and the ready-to-teach check.
 export const planCodes = (plan) => (plan?.topic_codes?.length ? plan.topic_codes : plan?.topic_code ? [plan.topic_code] : []);
@@ -36,4 +36,17 @@ export function readiness(blocks, { bankIds, deckIds, simIds }) {
     else if (o?.type === "resource") { ok = !!b.content?.resource && bankIds.has(`res:${b.content.resource.id}`); why = "This file was removed or hidden."; }
     return { block: b, ok, why: ok ? "" : why };
   });
+}
+
+/** "Coming up" groups for the planner home: today, the next 7 days, later, no date yet, and earlier (past, newest first). Past lessons are never lost, just tucked into "Earlier". */
+export function groupUpcoming(plans, today = todayIso()) {
+  const week = addDays(today, 7); const byDate = (a, b) => (a.planned_date < b.planned_date ? -1 : a.planned_date > b.planned_date ? 1 : String(a.title).localeCompare(String(b.title)));
+  const dated = plans.filter((p) => p.planned_date);
+  return {
+    today: dated.filter((p) => p.planned_date === today).sort(byDate),
+    week: dated.filter((p) => p.planned_date > today && p.planned_date <= week).sort(byDate),
+    later: dated.filter((p) => p.planned_date > week).sort(byDate),
+    undated: plans.filter((p) => !p.planned_date).sort((a, b) => String(a.title).localeCompare(String(b.title))),
+    earlier: dated.filter((p) => p.planned_date < today).sort((a, b) => byDate(b, a)),
+  };
 }

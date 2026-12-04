@@ -25,3 +25,15 @@ export function groupByClass(plans, classes) {
   const out = [...groups].map(([name, secs]) => ({ name, sections: [...secs].map(([section, list]) => ({ section, lessons: list.sort(byDate) })).sort((a, b) => a.section.localeCompare(b.section)) }));
   return { classes: out, unassigned: none.sort(byDate) };
 }
+
+/** The small tag on a class card: IB, AS LEVEL, A LEVEL, AS & A, or CAMBRIDGE when the level is not set. */
+export function classTag(meta) {
+  if (!meta || meta.curriculum_id === "ib-dp") return "IB";
+  if (meta.curriculum_id === "cambridge-as-a-level") return { AS: "AS LEVEL", A: "A LEVEL", "AS & A": "AS & A" }[meta.level] ?? "CAMBRIDGE";
+  return "";
+}
+/** Numbers for a section block: lessons, taught, next date (today or later). */
+export function sectionStats(lessons, today) {
+  const dated = lessons.filter((l) => l.planned_date && l.planned_date >= today && !l.taught_on).map((l) => l.planned_date).sort();
+  return { lessons: lessons.length, taught: lessons.filter((l) => l.taught_on).length, next: dated[0] ?? null };
+}

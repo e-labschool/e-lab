@@ -5,7 +5,8 @@ import { createFolder } from "../../lib/folderService.js";
 import { legacyCategoryForFolder, isSyntheticFolderId } from "../../lib/resourceFolders.js";
 import { listAllResourcesForAdmin, uploadResourceFile, createResource, updateResource, deleteResource, validateResourceFile, LEVEL_OPTIONS } from "../../lib/resourceService.js";
 import { detectResourceMeta } from "../../lib/resources/detectResourceMeta.js";
-import { TEACHER_FOLDERS, rowFromDetection, rowProblem, payloadForRow, legacyTopic, codesOfRow, coverage, untagged } from "../../lib/resources/teacherLibrary.js";
+import { TEACHER_FOLDERS, FILE_ROLES, rowFromDetection, rowProblem, payloadForRow, legacyTopic, codesOfRow, coverage, untagged, sortZipEntries, bundleTitleFromZip, bundleRows, withRole, bundleFields, mimeForName } from "../../lib/resources/teacherLibrary.js";
+import { codesFromName as codesFromBundleName } from "../../lib/resources/teacherLibrary.js";
 import { codeLabel } from "../../lib/planner/lessonLibrary.js";
 import { saveMaster } from "../../lib/decks/deckService.js";
 import { newId } from "../../lib/decks/deckModel.js";
@@ -22,7 +23,7 @@ export default function TeacherResources() {
   const { folders, tree, source, loading: foldersLoading, refetch } = useResourceFolders("admin", { strict: true });
   const [rows, setRows] = useState([]); const [files, setFiles] = useState([]); const [tab, setTab] = useState("files"); const [sel, setSel] = useState("all"); const [needsTopic, setNeedsTopic] = useState(false);
   const [over, setOver] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [picker, setPicker] = useState(null); const [link, setLink] = useState(null);
-  const fileRef = useRef(null); const prefill = useRef(null);
+  const fileRef = useRef(null); const prefill = useRef(null); const [bundles, setBundles] = useState({}); // bundleId -> { title, skipped }
   const load = () => listAllResourcesForAdmin().then((r) => setRows(r.filter((x) => x.audience === "teacher" || x.audience === "both"))).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
 
@@ -39,6 +40,7 @@ export default function TeacherResources() {
   async function addFiles(list) {
     const fresh = []; setErr("");
     for (const f of list) {
+      if (/\.zip$/i.test(f.name)) { try { fresh.push(...(await unzipBundle(f))); } catch (e) { setErr(`${f.name}: ${e.message || "could not be opened as a zip."}`); } continue; }
       const bad = validateResourceFile?.(f); if (bad && typeof bad === "string") { setErr(`${f.name}: ${bad}`); continue; }
       const d = await detectResourceMeta(f); const row = rowFromDetection(f, d);
       const pf = prefill.current; if (pf) { row.folderSlug = pf.slug; if (pf.code) row.codes = [pf.code]; }
@@ -47,6 +49,19 @@ export default function TeacherResources() {
     }
     prefill.current = null; setFiles((cur) => [...cur, ...fresh.filter((r) => !cur.some((c) => c.id === r.id))]); setTab("files");
   }
+  // One zip = one bundle: every file inside becomes a row that shares the bundle's title and topics. Folders inside the zip are ignored.
+  async function unzipBundle(zipFile) {
+    const JSZip = (await import("jszip")).default; const zip = await JSZip.loadAsync(await zipFile.arrayBuffer());
+    const { keep, skipped } = sortZipEntries(Object.keys(zip.files).filter((n) => !zip.files[n].dir));
+    if (!keep.length) throw new Error("No supported files inside. Use PDF, Word, PowerPoint, Excel, PNG, JPEG, text or CSV.");
+    const bundleId = newId(); const title = bundleTitleFromZip(zipFile.name); const files = [];
+    for (const n of keep) { const base = n.replace(/^.*\//, ""); const blob = await zip.files[n].async("blob"); files.push(new File([blob], base, { type: mimeForName(base) ?? "", lastModified: zip.files[n].date?.getTime?.() ?? 0 })); }
+    const tooBig = files.filter((f) => validateResourceFile?.(f)); const okFiles = files.filter((f) => !validateResourceFile?.(f));
+    const codes = codesFromBundleName(title);
+    setBundles((b) => ({ ...b, [bundleId]: { title, codes, skipped: [...skipped.map((x) => `${x} (type not supported)`), ...tooBig.map((f) => `${f.name} (${validateResourceFile(f)})`)] } }));
+    return bundleRows(bundleId, title, okFiles, codes).map((r) => ({ ...r, status: "ready" }));
+  }
+  const setBundle = (id, p) => { setBundles((b) => ({ ...b, [id]: { ...b[id], ...p } })); setFiles((cur) => cur.map((r) => (r.bundleId === id ? { ...r, ...(p.title !== undefined ? { bundleTitle: p.title } : {}), ...(p.codes ? { codes: p.codes } : {}) } : r))); };
   const patch = (id, p) => setFiles((cur) => cur.map((r) => (r.id === id ? { ...r, ...p } : r)));
   const ready = files.filter((r) => r.status !== "done" && !rowProblem(r));
 
@@ -57,18 +72,19 @@ export default function TeacherResources() {
       patch(r.id, { status: "working", error: null });
       try {
         const category = legacyCategoryForFolder(tree, folder.id, "teacher"); const status = asDraft ? "draft" : "published";
-        const common = payloadForRow(r, { folderId: source === "database" && !isSyntheticFolderId(folder.id) ? folder.id : null, category, status });
-        let payload;
-        if (r.link) payload = { ...common, external_url: r.link };
-        else { const up = await uploadResourceFile(r.file, { audience: "teacher", category }); payload = { ...common, external_url: null, file_path: up.filePath, original_file_name: up.originalFileName, mime_type: up.mimeType, file_size: up.fileSize }; }
-        await createResource(payload);
-        let warnings = [];
+        const common = { ...payloadForRow(r, { folderId: source === "database" && !isSyntheticFolderId(folder.id) ? folder.id : null, category, status }) };
+        let warnings = []; let deckId = null;
         if (r.presentable && r.file && /\.pptx$/i.test(r.file.name)) {
           const { importPptx, prepareImageInBrowser } = await import("../../lib/decks/importPptx.js");
           const res = await importPptx(await r.file.arrayBuffer(), { parse: (x) => new DOMParser().parseFromString(x, "application/xml"), prepareImage: prepareImageInBrowser, fileName: r.file.name });
-          await saveMaster({ id: newId(), title: r.title.trim() || res.title, summary: "", topicKey: null, placements: r.codes.map((code) => ({ syllabus: "ib-dp", code })), status, version: 1, slides: res.slides, seedKey: null });
+          deckId = newId();
+          await saveMaster({ id: deckId, title: r.title.trim() || res.title, summary: "", topicKey: null, placements: r.codes.map((code) => ({ syllabus: syllabusIdOfCodes([code]), code })), status, version: 1, slides: res.slides, seedKey: null });
           warnings = res.warnings; patch(r.id, { slides: res.slides.length });
         }
+        let payload;
+        if (r.link) payload = { ...common, external_url: r.link };
+        else { const up = await uploadResourceFile(r.file, { audience: "teacher", category }); payload = { ...common, external_url: null, file_path: up.filePath, original_file_name: up.originalFileName, mime_type: up.mimeType, file_size: up.fileSize }; }
+        await createResource({ ...payload, ...bundleFields(r, deckId) });
         patch(r.id, { status: "done", warnings }); done++;
       } catch (e) { patch(r.id, { status: "error", error: e.message || "Could not save this file." }); }
     }
@@ -104,8 +120,8 @@ export default function TeacherResources() {
         <section className="min-w-0">
           {tab === "files" && <>
             <div className={`rounded-xl border-2 border-dashed p-6 text-center ${over ? "border-[var(--color-ink)] bg-black/5" : "border-[var(--color-line)]"}`} data-testid="tr-drop">
-              <Upload className="mx-auto text-[var(--color-ink-faint)]" size={22} /><p className="mt-1 text-sm font-semibold text-[var(--color-ink)]">Drop files here (as many as you like)</p>
-              <p className="text-xs text-[var(--color-ink-faint)]">Kind, title, folder and topic are filled in from the file name. You check them before anything is published.</p>
+              <Upload className="mx-auto text-[var(--color-ink-faint)]" size={22} /><p className="mt-1 text-sm font-semibold text-[var(--color-ink)]">Drop files or a bundle .zip here (as many as you like)</p>
+              <p className="text-xs text-[var(--color-ink-faint)]">Kind, title, folder and topic are filled in from the file name. A .zip becomes one bundle: a lesson’s slides, worksheet, exit ticket and so on, published together. You check everything before it goes live.</p>
               <div className="mt-3 flex flex-wrap justify-center gap-2"><button type="button" className={btn} onClick={() => fileRef.current?.click()}>Choose files</button><button type="button" className={btn} onClick={() => setLink({ title: "", url: "" })} data-testid="tr-add-link"><Link2 size={15} /> Add a video or link</button></div>
             </div>
 
@@ -115,16 +131,25 @@ export default function TeacherResources() {
                 <input className={inp} placeholder="Title" value={link.title} onChange={(e) => setLink({ ...link, title: e.target.value })} aria-label="Link title" /><input className={inp} placeholder="https://…" value={link.url} onChange={(e) => setLink({ ...link, url: e.target.value })} aria-label="Link address" required /><button className={btnP} type="submit">Add</button><button type="button" className={btn} onClick={() => setLink(null)}>Cancel</button>
               </form>)}
 
+            {Object.entries(bundles).filter(([id]) => files.some((f) => f.bundleId === id)).map(([id, b]) => { const mine = files.filter((f) => f.bundleId === id); return (
+              <div key={id} className="mt-4 rounded-xl border border-[#bcd0fb] bg-[#eef3ff] p-3" data-testid="tr-bundle" data-bundle={id}>
+                <div className="flex flex-wrap items-center gap-2"><span className="rounded-md bg-[#2647C4] px-2 py-1 text-xs font-bold text-white">BUNDLE</span><span className="text-sm font-semibold text-[var(--color-ink)]">{mine.length} file{mine.length === 1 ? "" : "s"}</span>
+                  <input className={`${inp} max-w-sm`} value={b.title} onChange={(e) => setBundle(id, { title: e.target.value })} aria-label="Bundle title" data-testid="tr-bundle-title" />
+                  <button type="button" className={btn} onClick={() => setPicker({ type: "bundle", id, value: b.codes ?? [] })} data-testid="tr-bundle-topics">{b.codes?.length ? `Topics: ${b.codes.slice(0, 3).map(codeLabel).join(", ")}${b.codes.length > 3 ? ` +${b.codes.length - 3}` : ""}` : "＋ Pick topics for the whole bundle"}</button></div>
+                <p className="mt-2 text-xs text-[var(--color-ink-soft)]">Everything in this bundle shares the title and topics above. Only teachers can see bundle files. Change a file’s type if the guess is wrong.</p>
+                {b.skipped?.length > 0 && <p className="mt-1 text-xs text-amber-800" data-testid="tr-bundle-skipped">Skipped: {b.skipped.join("; ")}</p>}
+              </div>); })}
+
             {files.length > 0 && (
               <div className="mt-4 overflow-x-auto rounded-xl border border-[var(--color-line)]" data-testid="tr-review">
                 <table className="w-full min-w-[820px] text-sm">
-                  <thead className="bg-black/[0.03] text-left text-xs uppercase tracking-wide text-[var(--color-ink-faint)]"><tr><th className="p-2">File</th><th className="p-2">Title</th><th className="p-2">Folder</th><th className="p-2">Topics</th><th className="p-2">Level</th><th className="p-2" /></tr></thead>
+                  <thead className="bg-black/[0.03] text-left text-xs uppercase tracking-wide text-[var(--color-ink-faint)]"><tr><th className="p-2">File</th><th className="p-2">Title</th><th className="p-2">Type / folder</th><th className="p-2">Topics</th><th className="p-2">Level</th><th className="p-2" /></tr></thead>
                   <tbody>{files.map((r) => { const problem = rowProblem(r); return (
                     <tr key={r.id} className={`border-t border-[var(--color-line)] align-top ${r.status === "done" ? "bg-[#eaf6f1]" : problem ? "bg-amber-50" : ""}`} data-testid="tr-row" data-problem={problem ?? ""} data-status={r.status}>
                       <td className="max-w-[170px] p-2"><p className="truncate text-xs text-[var(--color-ink-faint)]" title={r.file?.name ?? r.link}>{r.file?.name ?? r.link}</p>
                         {r.file && /\.pptx$/i.test(r.file.name) && <label className="mt-1 flex min-h-[44px] items-center gap-1 text-xs"><input type="checkbox" className="h-4 w-4" checked={r.presentable} onChange={(e) => patch(r.id, { presentable: e.target.checked })} data-testid="tr-presentable" /> Present inside e-Lab (original file kept)</label>}</td>
                       <td className="p-2"><input className={inp} value={r.title} onChange={(e) => patch(r.id, { title: e.target.value })} aria-label="Title" data-testid="tr-title" /></td>
-                      <td className="p-2"><select className={inp} value={r.folderSlug} onChange={(e) => patch(r.id, { folderSlug: e.target.value })} aria-label="Folder" data-testid="tr-folder-select">{TEACHER_FOLDERS.map((f) => <option key={f.slug} value={f.slug}>{f.name}</option>)}</select></td>
+                      <td className="p-2">{r.bundleId && <select className={`${inp} mb-1`} value={r.role} onChange={(e) => patch(r.id, withRole(r, e.target.value))} aria-label="Type" data-testid="tr-role">{FILE_ROLES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>}<select className={inp} value={r.folderSlug} onChange={(e) => patch(r.id, { folderSlug: e.target.value })} aria-label="Folder" data-testid="tr-folder-select">{TEACHER_FOLDERS.map((f) => <option key={f.slug} value={f.slug}>{f.name}</option>)}</select></td>
                       <td className="p-2"><button type="button" onClick={() => setPicker({ type: "row", id: r.id, value: r.codes })} data-testid="tr-topics" className={`min-h-[44px] w-full rounded-md border px-2 text-left text-xs ${problem === "Needs a topic" ? "border-amber-400 font-semibold text-amber-900" : "border-[var(--color-line)]"}`}>{r.codes.length ? r.codes.slice(0, 3).map(codeLabel).join(", ") + (r.codes.length > 3 ? ` +${r.codes.length - 3}` : "") : "＋ Pick topics (needed)"}</button></td>
                       <td className="p-2"><select className={inp} value={r.level} onChange={(e) => patch(r.id, { level: e.target.value })} aria-label="Level"><option value="">SL and HL</option>{LEVEL_OPTIONS.map((l) => <option key={l} value={l}>{l}</option>)}</select></td>
                       <td className="p-2 text-right">
@@ -168,6 +193,7 @@ export default function TeacherResources() {
 
       {picker && <TopicDialog value={picker.value} onClose={() => setPicker(null)} onDone={async (codes) => {
         if (picker.type === "row") patch(picker.id, { codes });
+        else if (picker.type === "bundle") setBundle(picker.id, { codes });
         else { try { await updateResource(picker.id, { topic_codes: codes, ...legacyTopic(codes[0] ?? "") }); await load(); } catch (e) { setErr(e.message); } }
         setPicker(null); }} />}
     </div>

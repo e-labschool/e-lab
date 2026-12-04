@@ -76,3 +76,67 @@ export function payloadForRow(r, { folderId = null, category, status }) {
   return { title: r.title.trim(), audience: "teacher", category, ...(folderId ? { folder_id: folderId } : {}), curriculum: "dp-chemistry", ...legacyTopic(r.codes[0] ?? ""), topic_codes: r.codes,
     level: r.level || null, resource_type: resourceTypeForFolder(r.folderSlug, r.kind), status, is_locked: false, access_tier: "free" };
 }
+
+// ---- Bundles: one zip per topic, any mix of files ----
+// A role says what a file is for. The role picks the folder and whether it is meant for printing. Anything not recognised is "other".
+export const FILE_ROLES = [
+  { id: "slides", label: "Lesson slides", folder: "ppts", print: false }, { id: "teacher-guide", label: "Teacher guide", folder: "notes", print: false },
+  { id: "starter", label: "Starter activity", folder: "notes", print: false }, { id: "recap", label: "Recap sheet", folder: "notes", print: true },
+  { id: "worksheet", label: "Worksheet", folder: "worksheets", print: true }, { id: "exit-ticket", label: "Exit ticket", folder: "worksheets", print: true },
+  { id: "homework", label: "Homework", folder: "worksheets", print: true }, { id: "revision", label: "Revision sheet", folder: "worksheets", print: true },
+  { id: "glossary", label: "Glossary", folder: "notes", print: true }, { id: "organiser", label: "Graphic organiser", folder: "worksheets", print: true },
+  { id: "quiz", label: "Quiz", folder: "assessments", print: true }, { id: "test", label: "Topic test", folder: "assessments", print: true },
+  { id: "exam", label: "Exam-style questions", folder: "question-sets", print: true }, { id: "rubric", label: "Rubric", folder: "assessments", print: true },
+  { id: "lab", label: "Lab or practical sheet", folder: "lab-manuals", print: true }, { id: "prep", label: "Technician prep sheet", folder: "lab-manuals", print: false },
+  { id: "support", label: "Support version", folder: "worksheets", print: true }, { id: "extension", label: "Extension version", folder: "worksheets", print: true },
+  { id: "answers", label: "Answer key", folder: "assessments", print: false }, { id: "video", label: "Video or link", folder: "videos-links", print: false },
+  { id: "other", label: "Other", folder: "notes", print: false },
+];
+export const roleById = (id) => FILE_ROLES.find((r) => r.id === id) ?? FILE_ROLES.at(-1);
+const ROLE_RULES = [ // first match wins; answer keys before the thing they answer
+  ["answers", /\b(answers?|answer[- ]?key|mark[- ]?scheme|markscheme|solutions?|worked)\b/i], ["exit-ticket", /\bexit[- ]?(ticket|slip|card)s?\b/i], ["teacher-guide", /\b(teacher|lesson[- ]?plan|guide|notes for teachers)\b/i],
+  ["prep", /\b(prep|technician|risk assessment|safety)\b/i], ["lab", /\b(lab|practical|experiment|investigation)\b/i], ["homework", /\b(homework|prep work|home[- ]?learning)\b/i],
+  ["support", /\b(support|scaffold(ed)?|simplified|eal)\b/i], ["extension", /\b(extension|challenge|stretch|higher)\b/i], ["worksheet", /\b(worksheet|work[- ]?sheet|handout|activity sheet)\b/i],
+  ["revision", /\b(revision|review|cheat[- ]?sheet|summary)\b/i], ["glossary", /\b(glossary|key terms|vocabulary|vocab)\b/i], ["organiser", /\b(organi[sz]er|concept map|mind ?map)\b/i],
+  ["rubric", /\b(rubric|criteria)\b/i], ["test", /\b(test|assessment|exam paper|paper)\b/i], ["quiz", /\bquiz\b/i], ["exam", /\b(exam|past paper|questions?)\b/i],
+  ["starter", /\b(starter|hook|warm[- ]?up|do[- ]?now)\b/i], ["recap", /\b(recap|plenary)\b/i], ["video", /\b(video|clip|animation)\b|\.(mp4|mov|webm)$/i],
+];
+/** What a file is, from its name (a .pptx is slides unless the name says otherwise). */
+export function guessRole(name) {
+  const base = String(name).replace(/^.*[\\/]/, "");
+  const hit = ROLE_RULES.find(([, re]) => re.test(base)); if (hit) return hit[0];
+  return /\.pptx?$/i.test(base) ? "slides" : "other";
+}
+const MIME_BY_EXT = { pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", doc: "application/msword", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", ppt: "application/vnd.ms-powerpoint",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xls: "application/vnd.ms-excel", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", txt: "text/plain", csv: "text/csv" };
+export const mimeForName = (name) => MIME_BY_EXT[String(name).split(".").pop().toLowerCase()] ?? null;
+/** Zip entries that are folders, system junk or temp files are ignored; unsupported types are reported, not silently lost. */
+export function sortZipEntries(names) {
+  const keep = [], skipped = [];
+  for (const n of names) {
+    const base = n.replace(/^.*\//, ""); if (n.endsWith("/") || /^__MACOSX\//.test(n) || /^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(base) || base.startsWith("~$") || base.startsWith("._")) continue;
+    (mimeForName(base) ? keep : skipped).push(n);
+  }
+  return { keep, skipped };
+}
+/** "R3.4 Nucleophilic substitution (v2).zip" -> "R3.4 Nucleophilic substitution (v2)". */
+export const bundleTitleFromZip = (name) => String(name).replace(/\.zip$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
+/** A bundle's files, as review rows: one shared id, title and topics; each file has its own role, which sets its folder. */
+export function bundleRows(bundleId, bundleTitle, files, codes) {
+  return files.map((f) => { const role = guessRole(f.name); const r = roleById(role); const pptx = /\.pptx$/i.test(f.name);
+    return { id: `${bundleId}:${f.name}:${f.size}`, file: f, bundleId, bundleTitle, role, title: titleFromFile(f.name, bundleTitle, r.label), kind: r.folder === "ppts" ? "Presentation" : r.folder === "worksheets" ? "Worksheet" : r.folder === "lab-manuals" ? "Lab Practical" : "Notes",
+      folderSlug: r.folder, codes: [...codes], level: "", presentable: pptx && role === "slides", notes: [] }; });
+}
+const titleFromFile = (name, bundleTitle, roleLabel) => { const base = name.replace(/^.*[\\/]/, "").replace(/\.[a-z0-9]+$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim(); return base || `${bundleTitle} ${roleLabel}`; };
+/** Apply a new role to a row: the folder follows the role. */
+export const withRole = (row, role) => { const r = roleById(role); return { ...row, role, folderSlug: r.folder, kind: r.folder === "ppts" ? "Presentation" : r.folder === "worksheets" ? "Worksheet" : r.folder === "lab-manuals" ? "Lab Practical" : "Notes", presentable: row.presentable && role === "slides" }; };
+/** Bundle fields for the database row (all null for a single file). */
+export const bundleFields = (r, deckId = null) => (r.bundleId ? { bundle_id: r.bundleId, bundle_title: r.bundleTitle, file_role: r.role, ...(deckId ? { deck_id: deckId } : {}) } : {});
+/** Resources that came from one bundle upload, grouped; files are in role order (slides first, answers last). Plain files are left out. */
+export function groupBundles(resources) {
+  const order = FILE_ROLES.map((r) => r.id), by = new Map();
+  for (const r of resources ?? []) { if (!r.bundleId) continue; if (!by.has(r.bundleId)) by.set(r.bundleId, { id: r.bundleId, title: r.bundleTitle || r.title, codes: new Set(), files: [] }); const b = by.get(r.bundleId); (r.topicCodes ?? []).forEach((c) => b.codes.add(c)); b.files.push(r); }
+  return [...by.values()].map((b) => ({ ...b, codes: [...b.codes], files: b.files.sort((x, y) => order.indexOf(x.fileRole) - order.indexOf(y.fileRole)) }));
+}
+/** Does a bundle belong to this syllabus code? A bundle on R3.4 shows under R3.4.2 and under R3. */
+export const bundleMatchesCode = (b, code) => !code || b.codes.some((c) => c === code || c.startsWith(`${code}.`) || code.startsWith(`${c}.`));

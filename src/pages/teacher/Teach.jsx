@@ -6,6 +6,7 @@ import { getConcept } from "../../data/concepts/index.js";
 import { getLearnTree } from "../../lib/learn-tree.js";
 import { listClassPlans, createClassPlan, addLessonBlock, listLessonBlocks } from "../../lib/classPlannerService.js";
 import DeckCards from "./DecksHome.jsx";
+import BundleCards from "./BundleCards.jsx";
 import Container from "../../components/ui/Container.jsx";
 import Card from "../../components/ui/Card.jsx";
 import Button from "../../components/ui/Button.jsx";
@@ -103,12 +104,14 @@ export default function Teach() {
           {selectedSubtopic ? (
             <div className="rounded-md border border-[var(--color-line)] p-6">
               <p className="text-base font-semibold text-[var(--color-ink)]">{selectedSubtopic.code} {selectedSubtopic.label}</p>
+              <div className="mt-3"><BundleCards code={selectedSubtopic.code} /></div>
               <div className="mt-3"><DeckCards key={selectedSubtopic.code} code={selectedSubtopic.code} heading={false} onEmpty={setNoDecks} /></div>
               {noDecks && <p className="mt-2 text-sm text-[var(--color-ink-faint)]">Teaching decks for this topic will be added soon.</p>}
               <AddToClassButton subtopic={selectedSubtopic} />
             </div>
           ) : (
             <div className="flex flex-col gap-6">
+              <BundleCards />
               <DeckCards />
               {topics.length === 0 && (
                 <EmptyStatePanel icon={Presentation} title="Teaching experiences are on the way" description="Teacher-led simulations will appear here, organized by topic, as they're built." />

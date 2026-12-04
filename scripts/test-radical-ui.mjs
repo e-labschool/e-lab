@@ -41,7 +41,7 @@ const sc = () => globalThis.__FRS_TEST.scene(); const fis = () => globalThis.__F
 
 console.log("Registration");
 await test("registered: live, NOT featured, curriculum ib-dp only, topic Organic chemistry, syllabus R3.3, title matches, 35 live simulations", () => {
-  const e = getCatalogueEntry("free-radical-substitution"); assert.ok(e); assert.equal(e.status, "live"); assert.equal(e.featured, false); assert.deepEqual([...e.curriculum], ["ib-dp"]); assert.equal(e.topic, "Organic chemistry"); assert.deepEqual([...e.syllabus], ["R3.3"]);
+  const e = getCatalogueEntry("free-radical-substitution"); assert.ok(e); assert.equal(e.status, "live"); assert.equal(e.featured, false); assert.deepEqual([...e.curriculum], ["ib-dp", "cambridge-as-a-level"]); assert.equal(e.topic, "Organic chemistry"); assert.deepEqual([...e.syllabus], ["R3.3"]);
   assert.ok(SIMULATION_REGISTRY["free-radical-substitution"]); assert.ok(SIMULATION_COMPONENTS["free-radical-substitution"]); assert.equal(getSimulationIdForTitle("Free Radical Substitution — Reactions & Mechanisms"), "free-radical-substitution"); assert.equal(SIMULATION_CATALOGUE.filter((x) => x.status === "live").length, 35);
   assert.ok(fs.existsSync(new URL("../public/sim-thumbs/free-radical-substitution.webp", import.meta.url)), "thumbnail exists"); });
 await mount();

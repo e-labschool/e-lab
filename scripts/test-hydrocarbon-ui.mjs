@@ -65,7 +65,7 @@ await test("registered in the simulation registry, the component map, the resour
   assert.equal(SIMULATION_REGISTRY["hydrocarbon-studio"].label, "Hydrocarbon Studio"); assert.ok(SIMULATION_COMPONENTS["hydrocarbon-studio"]);
   assert.equal(getSimulationIdForTitle("Hydrocarbon Studio"), "hydrocarbon-studio");
   const r = resourcesById["hydrocarbon-studio"]; assert.ok(r && r.status === "live" && r.resourceType === "simulation"); assert.equal(r.title, "Hydrocarbon Studio");
-  const c = SIMULATION_CATALOGUE.find((x) => x.id === "hydrocarbon-studio"); assert.ok(c); assert.deepEqual([...c.curriculum], ["ib-dp"]); assert.ok(!c.featured, "not featured"); assert.equal(c.topic, "Organic chemistry"); assert.ok(c.syllabus.includes("S3.2"));
+  const c = SIMULATION_CATALOGUE.find((x) => x.id === "hydrocarbon-studio"); assert.ok(c); assert.deepEqual([...c.curriculum], ["ib-dp", "cambridge-as-a-level"]); assert.ok(!c.featured, "not featured"); assert.equal(c.topic, "Organic chemistry"); assert.ok(c.syllabus.includes("S3.2"));
 });
 
 console.log("Guided naming logic");

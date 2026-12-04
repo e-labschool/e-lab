@@ -47,7 +47,8 @@ await t("Presenter goes item by item with Back/Next; the outline lists the lesso
   await p.click(s("ready-start")); await p.waitForSelector(s("present-class")); const total = Number((await p.textContent(s("pc-counter"))).split("/")[1]); assert.ok(total >= 2);
   await p.click(s("pc-next")); assert.match(await p.textContent(s("pc-counter")), /^2 \//); await p.click(s("pc-back")); assert.match(await p.textContent(s("pc-counter")), /^1 \//);
   await p.keyboard.press("ArrowRight"); assert.match(await p.textContent(s("pc-counter")), /^2 \//);
-  await p.click(s("pc-strip-toggle")); await p.waitForSelector(s("pc-outline")); await p.screenshot({ path: `${out}/presenter.png` });
+  await p.waitForSelector(s("pc-outline")); assert.ok((await p.locator(s("pc-item")).count()) >= 1); assert.equal(await p.locator(s("pc-item")).first().getAttribute("data-state"), "current"); await p.screenshot({ path: `${out}/presenter.png` });
+  await p.click(s("pc-strip-toggle")); assert.equal(await p.locator(s("pc-outline")).count(), 0); await p.click(s("pc-strip-toggle")); await p.waitForSelector(s("pc-outline"));
 });
 await t("a removed item is flagged on the ready screen, can be removed, and the rest still starts", async () => {
   await p.evaluate(() => { const k = "e-lab:shared:planner:blocks"; const all = JSON.parse(localStorage.getItem(k)); let done = false; for (const x of all) if (!done && x.content?.open?.type === "deck") { x.content.open.id = "removed-deck"; done = true; } if (!done) all[0].content = { open: { type: "deck", id: "removed-deck" } }; localStorage.setItem(k, JSON.stringify(all)); });
@@ -78,8 +79,28 @@ await t("My classes: add DP1 sections A and C and a Cambridge AS class; duplicat
 await t("Save one lesson for both sections; By class shows it under DP1 section A and section C", async () => {
   await p.goto(at(`/teacher/class-planner/${planId}`)); await p.waitForSelector(s("lesson-head")); await p.click(s("save-lesson")); await p.waitForSelector(s("sv-classes"));
   await p.locator(s("sv-class-chip")).filter({ hasText: "DP1 · A" }).click(); await p.locator(s("sv-class-chip")).filter({ hasText: "DP1 · C" }).click(); await p.click(s("sv-save")); await p.waitForFunction(() => /Saved/.test(document.querySelector("[data-testid=save-status]")?.textContent ?? ""));
-  await p.goto(at("/teacher/class-planner?view=classes")); await p.waitForSelector(s("class-group"));
-  assert.equal(await p.locator(`${s("class-section")} ${s("class-lesson")}`).count() >= 2, true); assert.equal(await p.locator(s("class-section")).count() >= 3, true); await p.screenshot({ path: `${out}/by-class.png` });
+  await p.goto(at("/teacher/class-planner?view=classes")); await p.waitForSelector(s("class-card"));
+  const names = await p.locator(s("class-card")).evaluateAll((e) => e.map((x) => x.getAttribute("data-class"))); assert.ok(names.includes("DP1") && names.includes("AS1"), names.join());
+  assert.equal(await p.locator(`${s("class-card")}[data-class="DP1"] ${s("section-block")}`).count(), 2); assert.match(await p.textContent(`${s("class-card")}[data-class="AS1"] ${s("class-tag")}`), /AS LEVEL/); assert.match(await p.textContent(`${s("class-card")}[data-class="DP1"] ${s("class-tag")}`), /^IB$/);
+  await p.screenshot({ path: `${out}/by-class-choose.png` });
+  await p.click(`${s("class-card")}[data-class="DP1"] ${s("class-open")}`); await p.waitForSelector(s("class-inside")); assert.match(await p.textContent(s("class-heading")), /^DP1$/);
+  assert.deepEqual(await p.locator(s("section-pill")).evaluateAll((e) => e.map((x) => x.getAttribute("data-section"))), ["", "A", "C"]);
+  const inAll = await p.locator(`${s("class-inside")} ${s("lesson-line")}`).count(); assert.ok(inAll >= 1);
+  await p.locator(`${s("section-pill")}[data-section="A"]`).click(); assert.equal(await p.locator(`${s("class-inside")} ${s("lesson-line")}`).count() >= 1, true); await p.locator(`${s("section-pill")}[data-section="C"]`).click(); assert.equal(await p.locator(`${s("class-inside")} ${s("lesson-line")}`).count() >= 1, true);
+  assert.equal(await p.locator(`${s("class-inside")} ${s("class-chip")}`).first().textContent().then((x) => /DP1/.test(x)), false, "inside a class only the section chip shows");
+  await p.screenshot({ path: `${out}/by-class-inside.png` }); await p.click(s("class-back")); await p.waitForSelector(s("class-card"));
+});
+await t("Share and copy: share a lesson with another class; make an independent copy; remove it from one class; delete says how many classes it is in", async () => {
+  await p.click(`${s("class-card")}[data-class="DP1"] ${s("class-open")}`); await p.waitForSelector(s("class-inside"));
+  const line = p.locator(`${s("class-inside")} ${s("lesson-line")}`).first(); await line.locator(s("line-more")).click(); await p.click(s("menu-share")); await p.waitForSelector(s("share-chips"));
+  await p.locator(s("share-class")).filter({ hasText: "AS1" }).click(); await p.click(s("line-dialog-go")); await p.waitForFunction(() => !document.querySelector("[data-testid=line-dialog]"));
+  await p.click(s("class-back")); await p.waitForSelector(s("class-card")); await p.click(`${s("class-card")}[data-class="AS1"] ${s("class-open")}`); await p.waitForSelector(s("class-inside")); assert.equal(await p.locator(`${s("class-inside")} ${s("lesson-line")}`).count(), 1);
+  await p.locator(`${s("class-inside")} ${s("lesson-line")}`).first().locator(s("line-more")).click(); await p.click(s("menu-remove")); await p.click(s("line-dialog-go")); await p.waitForFunction(() => !document.querySelector("[data-testid=line-dialog]"));
+  assert.equal(await p.locator(`${s("class-inside")} ${s("lesson-line")}`).count(), 0);
+  await p.click(s("class-back")); await p.click(`${s("class-card")}[data-class="DP1"] ${s("class-open")}`); await p.waitForSelector(s("class-inside"));
+  const n0 = await p.locator(`${s("class-inside")} ${s("lesson-line")}`).count(); await p.locator(`${s("class-inside")} ${s("lesson-line")}`).first().locator(s("line-more")).click(); await p.click(s("menu-copy")); await p.fill(s("copy-class"), "DP1 · A"); await p.click(s("line-dialog-go"));
+  await p.waitForFunction((c) => document.querySelectorAll("[data-testid=class-inside] [data-testid=lesson-line]").length > c, n0);
+  await p.locator(`${s("class-inside")} ${s("lesson-line")}`).first().locator(s("line-more")).click(); await p.click(s("menu-delete")); await p.waitForSelector(s("delete-note")); assert.match(await p.textContent(s("delete-note")), /cannot be undone/); await p.screenshot({ path: `${out}/line-delete.png` }); await p.click(`${s("line-dialog")} button:has-text("Cancel")`);
 });
 await t("New lesson here: opened from a folder, the lesson is already filed there", async () => {
   await p.goto(at("/teacher/class-planner?view=lessons")); await p.waitForSelector(s("my-lessons")); await p.locator(`${s("folder-item")}:has-text("Week 2")`).click(); await p.click(s("new-here"));

@@ -39,7 +39,7 @@ export default function ReadyLesson() {
             <span className="w-12 text-right text-sm font-bold text-[var(--color-ink-soft)]">{clock(b.start)}</span>
             <span className="h-3 w-3 rounded-full" style={{ background: BLOCK_STYLE[b.block_type] ?? "#64748b" }} />
             <div className="min-w-[180px] flex-1"><p className="text-sm font-bold text-[var(--color-ink)]">{b.title}</p><p className="text-xs text-[var(--color-ink-faint)]">{b.block_type} · {b.duration_minutes || 0} min{c.ok ? "" : ` · ${c.why}`}</p></div>
-            {c.ok ? <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#085041]"><Check size={16} /> Ready</span>
+            {c.ok ? <><span className="inline-flex items-center gap-1 text-sm font-semibold text-[#085041]"><Check size={16} /> Ready</span><button type="button" onClick={() => navigate(`/teacher/class-planner/${planId}/present?block=${b.id}`)} className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-[#cfdaec] px-3 text-sm font-semibold text-[#1d4fd0]" data-testid="present-from-here"><Play size={14} /> Present from here</button></>
               : <button type="button" onClick={async () => { await deleteLessonBlock(b.id); setBlocks((x) => x.filter((y) => y.id !== b.id)); }} className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-amber-400 px-3 text-sm font-semibold text-amber-900" data-testid="ready-remove"><Trash2 size={15} /> Remove it</button>}
           </li>); })}
         {blocks.length === 0 && <li className="rounded-xl border border-dashed border-[var(--color-line)] p-6 text-center text-sm text-[var(--color-ink-faint)]">This lesson is empty. Go back and add something.</li>}

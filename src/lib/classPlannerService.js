@@ -47,14 +47,17 @@ export async function createClassPlan({ title, classGroup, topicCode, topicCodes
   return res.data;
 }
 
-const isMissingPlanColumn = (e) => /folder_id|topic_codes/.test(e?.message ?? "");
+const isMissingPlanColumn = (e) => /folder_id|topic_codes|taught_on/.test(e?.message ?? "");
 export async function updateClassPlan(id, fields) {
   if (!supabase) { const next = lp().map((p) => (p.id === id ? { ...p, ...fields, updated_at: now() } : p)); sp(next); return next.find((p) => p.id === id); }
   let res = await supabase.from("class_plans").update(fields).eq("id", id).select().single();
-  if (res.error && isMissingPlanColumn(res.error)) { const { folder_id, topic_codes, ...rest } = fields; res = await supabase.from("class_plans").update(rest).eq("id", id).select().single(); }
+  if (res.error && isMissingPlanColumn(res.error)) { const { folder_id, topic_codes, taught_on, ...rest } = fields; res = await supabase.from("class_plans").update(rest).eq("id", id).select().single(); }
   if (res.error) throw res.error;
   return res.data;
 }
+
+/** A lesson counts as taught once it has been run to the end in classroom mode. Needs class_plans.taught_on (migration 07); without it nothing breaks, the count just stays 0. */
+export const markTaught = (id, date) => updateClassPlan(id, { taught_on: date }).catch(() => null);
 
 /** "Duplicate" — a real, independent copy: its own plan row and its own
  * copies of every lesson block, never sharing rows with the original. */

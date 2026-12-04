@@ -19,7 +19,7 @@ export default function NewLessonByTopic() {
   const byKind = useMemo(() => KINDS.map((k) => [k, found.filter((i) => i.kind === k).length]).filter(([, n]) => n), [found]);
   async function build() {
     setBusy(true); setErr("");
-    try { const p = await createClassPlan({ title: pickTitle(codes) || "New lesson", topicCodes: codes, folderId, durationMinutes: 60, plannedDate: null }); navigate(`/teacher/class-planner/${p.id}`); }
+    try { const p = await createClassPlan({ title: pickTitle(codes) || "New lesson", topicCodes: codes, folderId, classGroup: params.get("class") || undefined, durationMinutes: 40, plannedDate: null }); navigate(`/teacher/class-planner/${p.id}`); }
     catch (e) { setErr(e.message || "Could not start the lesson."); setBusy(false); }
   }
   return (

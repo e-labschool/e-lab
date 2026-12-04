@@ -37,8 +37,9 @@ export default function ClassPlanWorkspace() {
   async function saveField(fields) { setPlan((p) => ({ ...p, ...fields })); try { await updateClassPlan(planId, fields); setSavedAt(Date.now()); setNoteErr(""); } catch (e) { if ("notes" in fields) setNoteErr("Notes could not be saved: run class_planner_calendar_incremental.sql in Supabase."); else throw e; } }
 
   async function addItem(item, at = null) {
+    if (item.open?.type === "bundle") { const list = item.open.members.map((id) => byId.get(id)).filter(Boolean); for (const it of list) await addItem(it); say(`Added the bundle: ${list.length} file${list.length === 1 ? "" : "s"}`); return; }
     const b = blockFromItem(item);
-    const row = await addLessonBlock(planId, { position: blocksRef.current.length, blockType: b.blockType, title: b.title, content: b.content, durationMinutes: b.durationMinutes, sourceType: b.sourceType, sourceRef: b.sourceRef });
+    const row = await addLessonBlock(planId, { position: blocksRef.current.length, blockType: b.blockType, title: b.title, content: b.content, durationMinutes: b.durationMinutes, sourceType: b.sourceType, sourceRef: b.sourceRef, ...(b.studentFacing === false ? { studentFacing: false } : {}) });
     const next = [...blocksRef.current]; next.splice(at == null ? next.length : at, 0, row);
     setBlocks(next); if (at != null) await reorderLessonBlocks(next.map((x) => x.id));
     setSavedAt(Date.now()); say(`Added: ${b.title}`);

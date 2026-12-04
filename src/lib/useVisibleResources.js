@@ -27,6 +27,7 @@ function normalizeSupabaseResource(row) {
     topic: row.subtopic || row.topic || null,
     topicCodes: Array.isArray(row.topic_codes) ? row.topic_codes : [], // ticked syllabus codes (topic or statement); empty on older rows, which fall back to `topic`
     resourceType: row.resource_type,
+    bundleId: row.bundle_id ?? null, bundleTitle: row.bundle_title ?? null, fileRole: row.file_role ?? null, deckId: row.deck_id ?? null, // set when the file came from a bundle upload
     fileType,
     fileSizeLabel: row.file_size ? `${(row.file_size / 1024).toFixed(0)} KB` : undefined,
     filePath: null, // never a direct path for Supabase-stored files — see needsSignedUrl

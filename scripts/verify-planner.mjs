@@ -15,10 +15,13 @@ const sel = (id) => `[data-testid=${id}]`; const blocks = () => p.locator(sel("l
 const DATE = "2026-12-03"; let planId;
 const goPlan = async () => { await p.goto(at(`/teacher/class-planner/${planId}`)); await p.waitForSelector(sel("lesson-head")); };
 
-await t("calendar opens on a month grid of whole weeks, with a 'New lesson' button", async () => {
-  await p.goto(at("/teacher/class-planner")); await p.waitForSelector(sel("calendar"));
+await t("planner home: two big buttons, calendar closed by default and opened by its button, blank list says what to do", async () => {
+  await p.goto(at("/teacher/class-planner")); await p.waitForSelector(sel("planner-home")); await p.waitForSelector(sel("empty-upcoming"));
+  assert.equal(await p.locator(sel("calendar")).count(), 0); assert.match(await p.textContent(sel("new-lesson")), /Plan a lesson/); assert.match(await p.textContent(sel("ready-to-teach")), /Ready to teach/);
+  await p.screenshot({ path: `${out}/home-empty.png` });
+  await p.click(sel("calendar-toggle")); await p.waitForSelector(sel("calendar"));
   assert.equal((await p.locator(sel("cal-day")).count()) % 7, 0); assert.match(await p.textContent(sel("cal-title")), /20\d\d/);
-  await p.screenshot({ path: `${out}/calendar-empty.png` });
+  await p.screenshot({ path: `${out}/calendar-empty.png` }); await p.click(sel("calendar-toggle")); assert.equal(await p.locator(sel("calendar")).count(), 0);
 });
 await t("Curriculum switch: AS & A Level shows the 9701 topics (AS and A separate), IB shows the IB list; the choice is remembered", async () => {
   await p.goto(at("/teacher/class-planner/new?by=topic")); await p.waitForSelector(sel("curriculum-switch")); await p.waitForSelector(sel("topic-picker"));
@@ -33,7 +36,7 @@ await t("Curriculum switch: AS & A Level shows the 9701 topics (AS and A separat
   await p.click(sel("cur-ib-dp")); await p.waitForTimeout(250); assert.match(await p.textContent(sel("topic-picker")), /Reactivity|Structure/); assert.equal(await p.locator(sel("level-AS")).count(), 0);
 });
 await t("New lesson > By topic: tick a big topic, see what is ready for it, build the lesson, then Save it with a name, class and date", async () => {
-  await p.goto(at("/teacher/class-planner")); await p.waitForSelector(sel("calendar"));
+  await p.goto(at("/teacher/class-planner")); await p.waitForSelector(sel("planner-home"));
   await p.click(sel("new-lesson")); await p.waitForSelector(sel("new-menu")); await p.click(sel("new-by-topic")); await p.waitForSelector(sel("topic-picker"));
   await p.click(sel("tick-theme-polar")); await p.waitForSelector(sel("available-list")); assert.match(await p.textContent(sel("available")), /Slides/);
   await p.screenshot({ path: `${out}/new-lesson-step1.png` });
@@ -51,7 +54,7 @@ await t("bank groups resources under topic titles; the lesson's own topic is ope
 });
 await t("+ adds a block; minutes add up against the lesson length", async () => {
   await p.locator(`${sel("bank-item")} button[aria-label^="Add"]`).first().click(); await p.waitForSelector(sel("lesson-block"));
-  assert.equal(await blocks().count(), 1); assert.match(await p.textContent(sel("planned")), /Planned: 15 \/ 60 min/); assert.equal(await p.locator(sel("drop-empty")).count(), 0);
+  assert.equal(await blocks().count(), 1); assert.match(await p.textContent(sel("planned")), /Planned: 15 \/ 40 min/); assert.equal(await p.locator(sel("drop-empty")).count(), 0);
 });
 await t("drag from the bank onto the timeline adds a block; dropping on a block inserts before it", async () => {
   const src = p.locator(sel("bank-item")).nth(1); const title = (await src.locator("p").first().textContent()).trim();
@@ -85,7 +88,7 @@ await t("a type tab narrows the bank (Labs shows no deck; Slides shows decks)", 
 });
 await t("notes and the ManageBac text; copy confirms", async () => {
   await p.fill("#ws-notes", "Collect ideas first. Homework: Q4-6."); await p.locator("#ws-notes").blur();
-  const txt = await p.textContent(sel("mb-text")); assert.match(txt, /^Thu 3 Dec 2026 — DP1 \(60 min\)/); assert.match(txt, /SN1 or SN2\? Predicting the mechanism \(R3\.4/); assert.match(txt, /• 0:00 /); assert.match(txt, /Notes: Collect ideas first/);
+  const txt = await p.textContent(sel("mb-text")); assert.match(txt, /^Thu 3 Dec 2026 — DP1 \(40 min\)/); assert.match(txt, /SN1 or SN2\? Predicting the mechanism \(R3\.4/); assert.match(txt, /• 0:00 /); assert.match(txt, /Notes: Collect ideas first/);
   await p.click(sel("copy-lesson")); await p.waitForFunction(() => /Copied|Could not/.test(document.querySelector("[data-testid=flash]")?.textContent ?? "")); assert.match(await p.textContent(sel("flash")), /Copied/);
   assert.equal(await p.evaluate(() => navigator.clipboard.readText()), txt);
 });
@@ -94,24 +97,27 @@ await t("everything is still there after a reload", async () => {
   assert.equal(await blocks().count(), 3); assert.match(await p.inputValue("#ws-notes"), /Homework/);
   await p.screenshot({ path: `${out}/planned-day.png` });
 });
-await t("a deck block presents its deck", async () => {
-  await p.locator(`${sel("lesson-block")} a:has-text("Present")`).first().click(); await p.waitForTimeout(300); assert.match(p.url() + (await p.content()).slice(0, 0), /./);
+await t("Teach opens classroom mode with only the lesson: no planner navigation, a list on the right", async () => {
+  await p.goto(at(`/teacher/class-planner/${planId}/present`)); await p.waitForSelector(sel("present-class")); await p.waitForSelector(sel("pc-outline"));
+  assert.ok((await p.locator(sel("pc-item")).count()) >= 1); assert.equal(await p.locator(sel("lesson-head")).count(), 0); assert.equal(await p.locator("nav a:has-text('Simulations')").count(), 0);
+  await p.screenshot({ path: `${out}/classroom.png` }); await p.click(sel("pc-strip-toggle")); assert.equal(await p.locator(sel("pc-outline")).count(), 0); await p.click(sel("pc-strip-toggle"));
+  await p.click(sel("pc-timer")); await p.waitForSelector(sel("pc-timer-show")); await p.click(sel("pc-timer-show")); await p.waitForSelector(sel("pc-timer"));
   await goPlan();
 });
 await t("copy to another class makes an independent lesson with the same blocks", async () => {
   await p.click(sel("open-copy")); await p.fill("#cm-class", "DP2"); await p.fill("#cm-date", "2026-12-04"); await p.click(`${sel("copy-dialog")} button[type=submit]`);
   await p.waitForSelector(sel("flash")); assert.match(await p.textContent(sel("flash")), /DP2/);
-  await p.goto(at("/teacher/class-planner")); await p.waitForSelector(sel("cal-lesson"));
+  await p.goto(at("/teacher/class-planner")); await p.waitForSelector(sel("lesson-line"));
 });
-await t("calendar shows both lessons on their dates; week view keeps them; opening one goes to it", async () => {
-  await p.goto(at("/teacher/class-planner")); await p.waitForSelector(sel("cal-lesson"));
-  await p.evaluate(() => 0); // the harness clock is today's; step to the lessons' month
-  for (let i = 0; i < 40 && (await p.locator(`${sel("cal-day")}[data-date="${DATE}"]`).count()) === 0; i++) await p.click('[aria-label="Next"]');
-  for (let i = 0; i < 40 && (await p.locator(`${sel("cal-day")}[data-date="${DATE}"]`).count()) === 0; i++) await p.click('[aria-label="Previous"]');
-  assert.equal(await p.locator(`${sel("cal-day")}[data-date="${DATE}"] ${sel("cal-lesson")}`).count(), 1); assert.equal(await p.locator(`${sel("cal-day")}[data-date="2026-12-04"] ${sel("cal-lesson")}`).count(), 1);
-  await p.screenshot({ path: `${out}/calendar-month.png` });
-  await p.click('button:has-text("week")'); assert.equal(await p.locator(sel("cal-day")).count(), 7); assert.ok((await p.locator(sel("cal-lesson")).count()) >= 1);
-  await p.screenshot({ path: `${out}/calendar-week.png` });
+await t("Coming up shows both lessons as date-card lines; the calendar button shows them on their days", async () => {
+  await p.goto(at("/teacher/class-planner")); await p.waitForSelector(sel("lesson-line"));
+  const dates = await p.locator(sel("date-card")).evaluateAll((e) => e.map((x) => x.getAttribute("data-date"))); assert.ok(dates.includes(DATE), "first lesson's date card"); assert.ok(dates.includes("2026-12-04"), "copy's date card");
+  assert.equal(await p.locator(sel("line-teach")).first().isVisible(), true); await p.screenshot({ path: `${out}/home-lessons.png` });
+  await p.click(sel("calendar-toggle")); await p.waitForSelector(sel("calendar"));
+  for (let i = 0; i < 40 && (await p.locator(`${sel("cal-day")}[data-date="${DATE}"][data-has="1"]`).count()) === 0; i++) await p.click('[aria-label="Next month"]');
+  for (let i = 0; i < 40 && (await p.locator(`${sel("cal-day")}[data-date="${DATE}"][data-has="1"]`).count()) === 0; i++) await p.click('[aria-label="Previous month"]');
+  assert.equal(await p.locator(`${sel("cal-day")}[data-date="${DATE}"][data-has="1"]`).count(), 1); assert.equal(await p.locator(`${sel("cal-day")}[data-date="2026-12-04"][data-has="1"]`).count(), 1);
+  await p.click(`${sel("cal-day")}[data-date="${DATE}"]`); assert.ok((await p.locator(`${sel("calendar-panel")} ${sel("lesson-line")}`).count()) >= 1); await p.screenshot({ path: `${out}/calendar-open.png` });
 });
 await t("targets are 44 px or larger for the planner's buttons", async () => {
   await goPlan(); await p.waitForSelector(sel("lesson-block"));

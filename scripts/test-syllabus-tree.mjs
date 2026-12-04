@@ -115,4 +115,42 @@ t("classes and sections: labels, several classes on one lesson, duplicates, grou
   const g = groupByClass(plans, [{ name: "DP1", section: "A" }, { name: "DP1", section: "C" }, { name: "AS1", section: "" }]);
   assert.deepEqual(g.classes.map((c) => c.name), ["DP1", "AS1", "DP2"]); const dp1 = g.classes[0]; assert.deepEqual(dp1.sections.map((x) => [x.section, x.lessons.map((l) => l.id)]), [["A", ["p4", "p1"]], ["C", ["p1"]]]); assert.deepEqual(g.unassigned.map((p) => p.id), ["p3"]); assert.equal(g.classes[1].sections[0].lessons.length, 0);
 });
+import { classTag, sectionStats } from "../src/lib/classRules.js";
+import { groupUpcoming } from "../src/lib/planner/lessonLibrary.js";
+t("class tags: IB, AS LEVEL, A LEVEL, AS & A; section stats count taught and find the next date", () => {
+  assert.equal(classTag({ curriculum_id: "ib-dp" }), "IB"); assert.equal(classTag(undefined), "IB"); assert.equal(classTag({ curriculum_id: "cambridge-as-a-level", level: "AS" }), "AS LEVEL"); assert.equal(classTag({ curriculum_id: "cambridge-as-a-level", level: "A" }), "A LEVEL"); assert.equal(classTag({ curriculum_id: "cambridge-as-a-level", level: "AS & A" }), "AS & A"); assert.equal(classTag({ curriculum_id: "cambridge-as-a-level" }), "CAMBRIDGE");
+  const l = [{ planned_date: "2026-12-01", taught_on: "2026-12-01" }, { planned_date: "2026-12-09" }, { planned_date: "2026-12-05" }, { planned_date: null }];
+  assert.deepEqual(sectionStats(l, "2026-12-03"), { lessons: 4, taught: 1, next: "2026-12-05" }); assert.deepEqual(sectionStats([], "2026-12-03"), { lessons: 0, taught: 0, next: null });
+});
+t("Coming up groups: today, next 7 days, later, no date, earlier (newest first); nothing is dropped", () => {
+  const P = (id, d) => ({ id, title: id, planned_date: d }); const plans = [P("a", "2026-12-03"), P("b", "2026-12-10"), P("c", "2026-12-11"), P("d", null), P("e", "2026-12-01"), P("f", "2026-11-20"), P("g", "2026-12-04")];
+  const g = groupUpcoming(plans, "2026-12-03");
+  assert.deepEqual(g.today.map((x) => x.id), ["a"]); assert.deepEqual(g.week.map((x) => x.id), ["g", "b"]); assert.deepEqual(g.later.map((x) => x.id), ["c"]); assert.deepEqual(g.undated.map((x) => x.id), ["d"]); assert.deepEqual(g.earlier.map((x) => x.id), ["e", "f"]);
+  assert.equal(Object.values(g).flat().length, plans.length);
+});
+import { guessRole, sortZipEntries, bundleTitleFromZip, bundleRows, withRole, bundleFields, groupBundles, bundleMatchesCode, mimeForName } from "../src/lib/resources/teacherLibrary.js";
+t("bundle: file roles are guessed from names; answer keys beat worksheets; pptx defaults to slides", () => {
+  assert.equal(guessRole("R3.4 Worksheet.docx"), "worksheet"); assert.equal(guessRole("Worksheet answers.pdf"), "answers"); assert.equal(guessRole("Exit ticket.pdf"), "exit-ticket");
+  assert.equal(guessRole("R3.4 Lesson.pptx"), "slides"); assert.equal(guessRole("Teacher guide.docx"), "teacher-guide"); assert.equal(guessRole("random.pdf"), "other");
+});
+t("bundle: zip entries — junk and folders skipped, unsupported types reported, titles tidied", () => {
+  const { keep, skipped } = sortZipEntries(["a/", "__MACOSX/x.pdf", "a/.DS_Store", "a/~$tmp.docx", "a/._x.pdf", "a/Lesson.pptx", "a/Sheet.pdf", "a/movie.exe"]);
+  assert.deepEqual(keep, ["a/Lesson.pptx", "a/Sheet.pdf"]); assert.deepEqual(skipped, ["a/movie.exe"]);
+  assert.equal(bundleTitleFromZip("R3.4_Substitution  (v2).zip"), "R3.4 Substitution (v2)"); assert.ok(mimeForName("x.PNG"));
+});
+t("bundle: rows share id/title/topics; changing role moves the folder; db fields only for bundles; groups come out in role order", () => {
+  const rows = bundleRows("b1", "R3.4", [{ name: "Exit ticket.pdf", size: 1 }, { name: "Lesson.pptx", size: 2 }, { name: "Answers.pdf", size: 3 }], ["R3.4"]);
+  assert.ok(rows.every((r) => r.bundleId === "b1" && r.codes[0] === "R3.4")); const ex = rows[0]; assert.equal(ex.folderSlug, "worksheets");
+  const q = withRole(ex, "quiz"); assert.equal(q.folderSlug, "assessments"); assert.deepEqual(bundleFields(q, "d1"), { bundle_id: "b1", bundle_title: "R3.4", file_role: "quiz", deck_id: "d1" }); assert.deepEqual(bundleFields({}), {});
+  const g = groupBundles([{ id: 1, bundleId: "b1", fileRole: "answers", topicCodes: ["R3.4"] }, { id: 2, bundleId: "b1", fileRole: "slides", topicCodes: ["R3.4"] }, { id: 3 }]);
+  assert.equal(g.length, 1); assert.deepEqual(g[0].files.map((f) => f.id), [2, 1]);
+  assert.ok(bundleMatchesCode(g[0], "R3.4.2")); assert.ok(bundleMatchesCode(g[0], "R3")); assert.ok(!bundleMatchesCode(g[0], "R3.5")); assert.ok(bundleMatchesCode(g[0], null));
+});
+import { buildBank } from "../src/lib/planner/bank.js";
+t("bundle in the planner bank: one 'Bundles' row adds every member; slides with a deck appear as the deck, not a duplicate file", () => {
+  const R = (id, role, extra = {}) => ({ id, title: id, resourceType: "Worksheet", fileType: "PDF", topicCodes: ["R3.4"], bundleId: "b1", bundleTitle: "R3.4 Sub", fileRole: role, audience: "teacher", ...extra });
+  const bank = buildBank({ decks: [{ id: "d1", title: "Deck", codes: ["R3.4"] }], resources: [R("ws", "worksheet"), R("sl", "slides", { deckId: "d1" }), R("ans", "answers")] });
+  const row = bank.find((i) => i.kind === "Bundles"); assert.ok(row, "bundle row"); assert.equal(row.open.type, "bundle"); assert.equal(row.open.members.length, 3); assert.ok(row.open.members.includes("deck:d1"));
+  assert.ok(!bank.some((i) => i.id === "res:sl"), "slide file replaced by deck");
+});
 console.log(`${n} passed`);
