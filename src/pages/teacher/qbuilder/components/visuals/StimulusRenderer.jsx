@@ -94,7 +94,7 @@ function StimulusBody({ stimulus, questionId, rawType }) {
     case "mass-spectrum":
       return <MassSpectrumChart xLabel={stimulus.xLabel} yLabel={stimulus.yLabel} peaks={stimulus.peaks} />;
     case "bar-chart":
-      return <BarChart xLabel={stimulus.xLabel} yLabel={stimulus.yLabel} bars={stimulus.bars} />;
+      return <BarChart xLabel={stimulus.xLabel} yLabel={stimulus.yLabel} bars={stimulus.bars} unit={stimulus.unit} />;
     case "atom-diagram":
       return <AtomDiagram />;
     case "emission-spectrum":

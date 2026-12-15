@@ -17,8 +17,11 @@ export default function ProportionalityGraph({ points, xLabel = "", yLabel = "",
   const allPoints = highlightPoint ? [...points, highlightPoint] : points;
   const maxX = Math.max(...allPoints.map((p) => p.x), 1);
   const maxY = Math.max(...allPoints.map((p) => p.y), 1);
+  // allow negative y values (e.g. delta-G against T): the axis spans min..max
+  // and a dashed zero line is drawn; with no negatives this is identical to before.
+  const minY = Math.min(0, ...allPoints.map((p) => p.y));
   const xFor = (x) => PAD_L + (x / maxX) * plotW;
-  const yFor = (v) => H - PAD_B - (v / maxY) * plotH;
+  const yFor = (v) => H - PAD_B - ((v - minY) / (maxY - minY || 1)) * plotH;
 
   const sorted = [...points].sort((a, b) => a.x - b.x);
   const path = sorted.map((p, i) => `${i === 0 ? "M" : "L"} ${xFor(p.x)} ${yFor(p.y)}`).join(" ");
@@ -28,6 +31,7 @@ export default function ProportionalityGraph({ points, xLabel = "", yLabel = "",
       <line x1={PAD_L} y1={PAD_T} x2={PAD_L} y2={H - PAD_B} stroke="currentColor" strokeWidth="1.5" />
       <line x1={PAD_L} y1={H - PAD_B} x2={W - PAD_R} y2={H - PAD_B} stroke="currentColor" strokeWidth="1.5" />
 
+      {minY < 0 && <line x1={PAD_L} y1={yFor(0)} x2={W - PAD_R} y2={yFor(0)} stroke="currentColor" strokeWidth="0.75" strokeDasharray="3 3" opacity="0.6" />}
       {relationship !== "points" && <path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" />}
       {points.map((p, i) => (
         <circle key={i} cx={xFor(p.x)} cy={yFor(p.y)} r="2.5" fill="currentColor" />
