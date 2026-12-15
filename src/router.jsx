@@ -5,6 +5,7 @@ import Shell from "./components/layout/Shell.jsx";
 import { ImageLightboxProvider } from "./components/image-viewer/ImageLightbox.jsx";
 import ProtectedRoute from "./components/auth/ProtectedRoute.jsx";
 import Home from "./pages/Home.jsx";
+import StudentClasses from "./pages/student/StudentClasses.jsx";
 import Explore from "./pages/Explore.jsx";
 import ExploreCurriculum from "./pages/ExploreCurriculum.jsx";
 import Topics from "./pages/Topics.jsx";
@@ -32,33 +33,8 @@ import ResourcesCategoryPage from "./pages/student/resources/CategoryPage.jsx";
 
 import TeacherLayout from "./pages/teacher/TeacherLayout.jsx";
 import TeacherTeach from "./pages/teacher/Teach.jsx";
-import ClassPlanner from "./pages/teacher/ClassPlanner.jsx";
-import ClassPlanWorkspace from "./pages/teacher/ClassPlanWorkspace.jsx";
-import NewLessonByTopic from "./pages/teacher/NewLessonByTopic.jsx";
-import ReadyLesson from "./pages/teacher/ReadyLesson.jsx";
-import PresentClass from "./pages/teacher/PresentClass.jsx";
-import DeckEditor from "./pages/teacher/DeckEditor.jsx";
-import DeckPresent from "./pages/teacher/DeckPresent.jsx";
-import AdminDecks from "./pages/admin/AdminDecks.jsx";
-import AdminTeacherResources from "./pages/admin/TeacherResources.jsx";
-import TeacherResources from "./pages/teacher/Resources.jsx";
-import TeacherProfilePage from "./pages/teacher/TeacherProfilePage.jsx";
 
-import AdminLayout from "./pages/admin/AdminLayout.jsx";
-import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
 import { RoleIndexRedirect, RoleIndexResume, LearnIndexResume } from "./lib/lastRoute.jsx";
-import AdminResources from "./pages/admin/resources/AdminResources.jsx";
-import AdminFolders from "./pages/admin/folders/AdminFolders.jsx";
-import AdminLearnContent from "./pages/admin/learn/AdminLearnContent.jsx";
-import LessonEditor from "./pages/admin/learn/LessonEditor.jsx";
-import ContentOverview from "./pages/admin/learn/ContentOverview.jsx";
-import AdminQuestionBank from "./pages/admin/questions/AdminQuestionBank.jsx";
-import QuestionEditor from "./pages/admin/questions/QuestionEditor.jsx";
-import ImportQuestions from "./pages/admin/questions/ImportQuestions.jsx";
-import AdminUsers from "./pages/admin/users/AdminUsers.jsx";
-import AdminAccess from "./pages/admin/access/AdminAccess.jsx";
-import AdminSettings from "./pages/admin/settings/AdminSettings.jsx";
-import AdminBackupRestore from "./pages/admin/backup/AdminBackupRestore.jsx";
 
 
 function lazyWithChunkRefresh(factory, key) {
@@ -89,6 +65,34 @@ const SimulationsLibraryPage = lazyWithChunkRefresh(() => import("./pages/shared
 const SimulationViewPage = lazyWithChunkRefresh(() => import("./pages/shared/SimulationPages.jsx").then((m) => ({ default: m.SimulationViewPage })), "simulation-view");
 const AdminSimulations = lazyWithChunkRefresh(() => import("./pages/admin/simulations/AdminSimulations.jsx"), "admin-simulations");
 const pageFallback = <div className="flex min-h-[60vh] items-center justify-center"><ELabLoader /></div>;
+
+// Admin and most teacher screens load on demand, so students and visitors never download them.
+const AdminLayout = lazyWithChunkRefresh(() => import("./pages/admin/AdminLayout.jsx"), "AdminLayout");
+const AdminDashboard = lazyWithChunkRefresh(() => import("./pages/admin/AdminDashboard.jsx"), "AdminDashboard");
+const AdminResources = lazyWithChunkRefresh(() => import("./pages/admin/resources/AdminResources.jsx"), "AdminResources");
+const AdminFolders = lazyWithChunkRefresh(() => import("./pages/admin/folders/AdminFolders.jsx"), "AdminFolders");
+const AdminLearnContent = lazyWithChunkRefresh(() => import("./pages/admin/learn/AdminLearnContent.jsx"), "AdminLearnContent");
+const LessonEditor = lazyWithChunkRefresh(() => import("./pages/admin/learn/LessonEditor.jsx"), "LessonEditor");
+const ContentOverview = lazyWithChunkRefresh(() => import("./pages/admin/learn/ContentOverview.jsx"), "ContentOverview");
+const AdminQuestionBank = lazyWithChunkRefresh(() => import("./pages/admin/questions/AdminQuestionBank.jsx"), "AdminQuestionBank");
+const QuestionEditor = lazyWithChunkRefresh(() => import("./pages/admin/questions/QuestionEditor.jsx"), "QuestionEditor");
+const ImportQuestions = lazyWithChunkRefresh(() => import("./pages/admin/questions/ImportQuestions.jsx"), "ImportQuestions");
+const AdminUsers = lazyWithChunkRefresh(() => import("./pages/admin/users/AdminUsers.jsx"), "AdminUsers");
+const AdminAccess = lazyWithChunkRefresh(() => import("./pages/admin/access/AdminAccess.jsx"), "AdminAccess");
+const AdminSettings = lazyWithChunkRefresh(() => import("./pages/admin/settings/AdminSettings.jsx"), "AdminSettings");
+const AdminBackupRestore = lazyWithChunkRefresh(() => import("./pages/admin/backup/AdminBackupRestore.jsx"), "AdminBackupRestore");
+const AdminDecks = lazyWithChunkRefresh(() => import("./pages/admin/AdminDecks.jsx"), "AdminDecks");
+const AdminTeacherResources = lazyWithChunkRefresh(() => import("./pages/admin/TeacherResources.jsx"), "AdminTeacherResources");
+const TeacherResources = lazyWithChunkRefresh(() => import("./pages/teacher/Resources.jsx"), "TeacherResources");
+const ClassPlanWorkspace = lazyWithChunkRefresh(() => import("./pages/teacher/ClassPlanWorkspace.jsx"), "ClassPlanWorkspace");
+const NewLessonByTopic = lazyWithChunkRefresh(() => import("./pages/teacher/NewLessonByTopic.jsx"), "NewLessonByTopic");
+const ReadyLesson = lazyWithChunkRefresh(() => import("./pages/teacher/ReadyLesson.jsx"), "ReadyLesson");
+const PresentClass = lazyWithChunkRefresh(() => import("./pages/teacher/PresentClass.jsx"), "PresentClass");
+const DeckEditor = lazyWithChunkRefresh(() => import("./pages/teacher/DeckEditor.jsx"), "DeckEditor");
+const DeckPresent = lazyWithChunkRefresh(() => import("./pages/teacher/DeckPresent.jsx"), "DeckPresent");
+const ClassPlanner = lazyWithChunkRefresh(() => import("./pages/teacher/ClassPlanner.jsx"), "ClassPlanner");
+const TeacherProfilePage = lazyWithChunkRefresh(() => import("./pages/teacher/TeacherProfilePage.jsx"), "TeacherProfilePage");
+const TeacherClasses = lazyWithChunkRefresh(() => import("./pages/teacher/TeacherClasses.jsx"), "TeacherClasses");
 
 // Q Builder pulls in PDF/Word export libraries (jsPDF, docx) that are only
 // needed once a teacher actually opens it — lazy-loaded so those libraries
@@ -167,6 +171,7 @@ const router = createBrowserRouter([
       { path: "resources", element: <ResourcesLanding /> },
       { path: "resources/:categoryId", element: <ResourcesCategoryPage /> },
       { path: "progress", element: <StudentProgressPage /> },
+      { path: "classes", element: <StudentClasses /> },
       { path: "profile", element: <StudentProfilePage /> },
     ],
   },
@@ -194,7 +199,7 @@ const router = createBrowserRouter([
     path: "/teacher/class-planner/:planId/present",
     element: (
       <ProtectedRoute role="teacher">
-        <PresentClass />
+        <Suspense fallback={pageFallback}><PresentClass  /></Suspense>
       </ProtectedRoute>
     ),
   },
@@ -202,7 +207,7 @@ const router = createBrowserRouter([
     path: "/admin/decks/:deckId/present",
     element: (
       <ProtectedRoute role="admin">
-        <DeckPresent />
+        <Suspense fallback={pageFallback}><DeckPresent  /></Suspense>
       </ProtectedRoute>
     ),
   },
@@ -210,7 +215,7 @@ const router = createBrowserRouter([
     path: "/teacher/decks/:deckId/present",
     element: (
       <ProtectedRoute role="teacher">
-        <DeckPresent />
+        <Suspense fallback={pageFallback}><DeckPresent  /></Suspense>
       </ProtectedRoute>
     ),
   },
@@ -220,41 +225,42 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <RoleIndexRedirect role="teacher" fallback="/teacher/teach" /> },
       { path: "teach", element: <TeacherTeach /> },
-      { path: "decks/:deckId", element: <DeckEditor /> },
-      { path: "class-planner", element: <ClassPlanner /> },
-      { path: "class-planner/new", element: <NewLessonByTopic /> },
-      { path: "class-planner/:planId", element: <ClassPlanWorkspace /> },
-      { path: "class-planner/:planId/ready", element: <ReadyLesson /> },
+      { path: "decks/:deckId", element: <Suspense fallback={pageFallback}><DeckEditor  /></Suspense> },
+      { path: "classes", element: <Suspense fallback={pageFallback}><TeacherClasses  /></Suspense> },
+      { path: "class-planner", element: <Suspense fallback={pageFallback}><ClassPlanner  /></Suspense> },
+      { path: "class-planner/new", element: <Suspense fallback={pageFallback}><NewLessonByTopic  /></Suspense> },
+      { path: "class-planner/:planId", element: <Suspense fallback={pageFallback}><ClassPlanWorkspace  /></Suspense> },
+      { path: "class-planner/:planId/ready", element: <Suspense fallback={pageFallback}><ReadyLesson  /></Suspense> },
       { path: "question-builder", element: <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center"><ELabLoader /></div>}><TeacherQBuilder /></Suspense> },
       { path: "simulations", element: <Suspense fallback={pageFallback}><SimulationsLibraryPage role="teacher" /></Suspense> },
       { path: "simulations/:simulationId", element: <Suspense fallback={pageFallback}><SimulationViewPage role="teacher" /></Suspense> },
-      { path: "resources", element: <TeacherResources /> },
-      { path: "profile", element: <TeacherProfilePage /> },
+      { path: "resources", element: <Suspense fallback={pageFallback}><TeacherResources  /></Suspense> },
+      { path: "profile", element: <Suspense fallback={pageFallback}><TeacherProfilePage  /></Suspense> },
     ],
   },
   {
     path: "/admin",
-    element: <AdminLayout />,
+    element: <Suspense fallback={pageFallback}><AdminLayout  /></Suspense>,
     children: [
-      { index: true, element: <RoleIndexResume role="admin" fallbackElement={<AdminDashboard />} /> },
-      { path: "learn-content", element: <AdminLearnContent /> },
-      { path: "learn-content/overview", element: <ContentOverview /> },
-      { path: "learn-content/new", element: <LessonEditor /> },
-      { path: "learn-content/:pageId", element: <LessonEditor /> },
-      { path: "teacher-resources", element: <AdminTeacherResources /> },
-      { path: "decks", element: <AdminDecks /> },
-      { path: "decks/:deckId", element: <DeckEditor admin /> },
-      { path: "resources", element: <AdminResources /> },
-      { path: "folders", element: <AdminFolders /> },
-      { path: "question-bank", element: <AdminQuestionBank /> },
-      { path: "question-bank/new", element: <QuestionEditor /> },
-      { path: "question-bank/import", element: <ImportQuestions /> },
-      { path: "question-bank/:questionId", element: <QuestionEditor /> },
-      { path: "users", element: <AdminUsers /> },
-      { path: "access", element: <AdminAccess /> },
-      { path: "backup", element: <AdminBackupRestore /> },
+      { index: true, element: <RoleIndexResume role="admin" fallbackElement={<Suspense fallback={pageFallback}><AdminDashboard  /></Suspense>} /> },
+      { path: "learn-content", element: <Suspense fallback={pageFallback}><AdminLearnContent  /></Suspense> },
+      { path: "learn-content/overview", element: <Suspense fallback={pageFallback}><ContentOverview  /></Suspense> },
+      { path: "learn-content/new", element: <Suspense fallback={pageFallback}><LessonEditor  /></Suspense> },
+      { path: "learn-content/:pageId", element: <Suspense fallback={pageFallback}><LessonEditor  /></Suspense> },
+      { path: "teacher-resources", element: <Suspense fallback={pageFallback}><AdminTeacherResources  /></Suspense> },
+      { path: "decks", element: <Suspense fallback={pageFallback}><AdminDecks  /></Suspense> },
+      { path: "decks/:deckId", element: <Suspense fallback={pageFallback}><DeckEditor admin /></Suspense> },
+      { path: "resources", element: <Suspense fallback={pageFallback}><AdminResources  /></Suspense> },
+      { path: "folders", element: <Suspense fallback={pageFallback}><AdminFolders  /></Suspense> },
+      { path: "question-bank", element: <Suspense fallback={pageFallback}><AdminQuestionBank  /></Suspense> },
+      { path: "question-bank/new", element: <Suspense fallback={pageFallback}><QuestionEditor  /></Suspense> },
+      { path: "question-bank/import", element: <Suspense fallback={pageFallback}><ImportQuestions  /></Suspense> },
+      { path: "question-bank/:questionId", element: <Suspense fallback={pageFallback}><QuestionEditor  /></Suspense> },
+      { path: "users", element: <Suspense fallback={pageFallback}><AdminUsers  /></Suspense> },
+      { path: "access", element: <Suspense fallback={pageFallback}><AdminAccess  /></Suspense> },
+      { path: "backup", element: <Suspense fallback={pageFallback}><AdminBackupRestore  /></Suspense> },
       { path: "simulations", element: <Suspense fallback={pageFallback}><AdminSimulations /></Suspense> },
-      { path: "settings", element: <AdminSettings /> },
+      { path: "settings", element: <Suspense fallback={pageFallback}><AdminSettings  /></Suspense> },
     ],
   },
 ]);

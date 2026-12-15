@@ -4,6 +4,10 @@ import ZoomableImage from "../../../components/image-viewer/ZoomableImage.jsx";
 import { ScientificText } from "../../../lib/scientificContent.jsx";
 import QuestionStemLayout from "../../../components/questions/QuestionStemLayout.jsx";
 import { getStimulusPlacement } from "../../../lib/questionLayout.js";
+import { requiredSigFigs } from "../../../lib/answerParse.js";
+import NumericAnswer from "../../../components/answer/NumericAnswer.jsx";
+import ChemTextarea from "../../../components/answer/ChemTextarea.jsx";
+import GraphAnswer from "../../../components/answer/GraphAnswer.jsx";
 
 // Renders a question during an active challenge — no correctness
 // feedback, no explanations, no hints, ever (enforced by simply never
@@ -48,14 +52,10 @@ export default function QuestionRenderer({ question, questionNumber, answer, onA
                   <span><span className="font-medium text-[var(--color-ink)]">({part.id})</span> <ScientificText text={part.questionText} /></span>
                   {part.marks != null && <span className="ml-1.5 shrink-0 text-xs text-[var(--color-ink-faint)]">[{part.marks} mark{part.marks === 1 ? "" : "s"}]</span>}
                 </p>
-                <textarea
-                  rows={2}
-                  value={answer?.[part.id] ?? ""}
-                  onChange={(e) => onAnswer({ ...(answer ?? {}), [part.id]: e.target.value })}
-                  onFocus={(e) => onFocusInput?.(e.target, (v) => onAnswer({ ...(answer ?? {}), [part.id]: v }))}
-                  className="mt-1.5 w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 text-sm text-[var(--color-ink)] focus:border-[var(--color-indigo)] focus:outline-none focus:ring-2 focus:ring-[var(--color-indigo)]/30"
-                  aria-label={`Answer for part ${part.id}`}
-                />
+                <div className="mt-1.5">
+                  <PartInput key={`${question.id}-${part.id}`} part={part} value={answer?.[part.id]} onFocusInput={onFocusInput}
+                    onChange={(v) => onAnswer({ ...(answer ?? {}), [part.id]: v })} />
+                </div>
               </div>
             ))}
           </div>
@@ -90,32 +90,29 @@ export default function QuestionRenderer({ question, questionNumber, answer, onA
               );
             })}
           </div>
+        ) : question.answerSpec?.type === "graph" && question.answerSpec.graph ? (
+          <GraphAnswer key={question.id} spec={question.answerSpec.graph} value={answer} onChange={onAnswer} />
         ) : question.questionType === "Calculation" ? (
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--color-ink-soft)]" htmlFor={`ans-${question.id}`}>Your answer</label>
-            <input
-              id={`ans-${question.id}`}
-              type="text"
-              inputMode="decimal"
-              value={answer ?? ""}
-              onChange={(e) => onAnswer(e.target.value)}
-              onFocus={(e) => onFocusInput?.(e.target, onAnswer)}
-              placeholder="Enter your numerical answer"
-              className="w-full max-w-xs rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 text-sm text-[var(--color-ink)] focus:border-[var(--color-indigo)] focus:outline-none focus:ring-2 focus:ring-[var(--color-indigo)]/30"
-            />
+            <NumericAnswer key={question.id} id={`ans-${question.id}`} value={answer} onChange={onAnswer} onFocusInput={onFocusInput}
+              sigFigs={requiredSigFigs(question.questionText)} unit={question.answerUnit ?? null} />
           </div>
         ) : (
-          <textarea
-            rows={question.questionType === "Extended Response" ? 8 : 4}
-            value={answer ?? ""}
-            onChange={(e) => onAnswer(e.target.value)}
-            onFocus={(e) => onFocusInput?.(e.target, onAnswer)}
-            placeholder="Write your response"
-            className="w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2.5 text-sm text-[var(--color-ink)] focus:border-[var(--color-indigo)] focus:outline-none focus:ring-2 focus:ring-[var(--color-indigo)]/30"
-            aria-label="Your response"
-          />
+          <ChemTextarea key={question.id} rows={question.questionType === "Extended Response" ? 8 : 4} value={answer} onChange={onAnswer}
+            onFocusInput={onFocusInput} placeholder="Write your response" ariaLabel="Your response" />
         )}
       </div>
     </div>
   );
+}
+
+// One part of a multi-part question.  The answer box follows the part's declared `answerType` ("numeric", "graph",
+// "text"); when none is declared, a part that asks for significant figures gets the number box, everything else the
+// chemistry text box.  Existing questions therefore keep working unchanged.
+function PartInput({ part, value, onChange, onFocusInput }) {
+  const type = part.answerType ?? (requiredSigFigs(part.questionText) ? "numeric" : "text");
+  if (type === "numeric") return <NumericAnswer value={value} onChange={onChange} onFocusInput={onFocusInput} sigFigs={requiredSigFigs(part.questionText)} unit={part.answerUnit ?? null} ariaLabel={`Answer for part ${part.id}`} />;
+  if (type === "graph" && part.graph) return <GraphAnswer spec={part.graph} value={value} onChange={onChange} ariaLabel={`Graph answer for part ${part.id}`} />;
+  return <ChemTextarea rows={2} value={value} onChange={onChange} onFocusInput={onFocusInput} ariaLabel={`Answer for part ${part.id}`} />;
 }

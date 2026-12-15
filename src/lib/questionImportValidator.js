@@ -2,6 +2,7 @@ import { LEVELS, PAPERS, SYLLABUS_SECTIONS, DIFFICULTIES, QUESTION_TYPES, STATUS
 import { getLearnTree } from "./learn-tree.js";
 import { getAllConcepts } from "../data/concepts/index.js";
 import { validateStimulus } from "./stimulusSchema.js";
+import { answerSettingsProblems, readAnswerSettings } from "./answerSpec.js";
 import { normalizeStimulus } from "./normalizeStimulus.js";
 
 // Reuses the app's real enum lists rather than a second, drifting copy.
@@ -67,6 +68,7 @@ export function validateQuestion(q, { allConceptIds, idsInThisBatch }) {
     const normalized = normalizeStimulus(q.visualData);
     const { valid, missingField } = validateStimulus(normalized);
     if (!valid) errors.push(`Invalid visualData for ${normalized?.type}: missing or invalid "${missingField}"`);
+    for (const m of answerSettingsProblems(readAnswerSettings(normalized))) errors.push(`Answer box: ${m}`);
   }
   if (!q.correctAnswerData && q.questionType === "MCQ") errors.push("Missing correct answer data");
 

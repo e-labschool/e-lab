@@ -83,6 +83,7 @@ export const FILE_ROLES = [
   { id: "slides", label: "Lesson slides", folder: "ppts", print: false }, { id: "teacher-guide", label: "Teacher guide", folder: "notes", print: false },
   { id: "starter", label: "Starter activity", folder: "notes", print: false }, { id: "recap", label: "Recap sheet", folder: "notes", print: true },
   { id: "worksheet", label: "Worksheet", folder: "worksheets", print: true }, { id: "exit-ticket", label: "Exit ticket", folder: "worksheets", print: true },
+  { id: "tok", label: "TOK page", folder: "worksheets", print: true },
   { id: "homework", label: "Homework", folder: "worksheets", print: true }, { id: "revision", label: "Revision sheet", folder: "worksheets", print: true },
   { id: "glossary", label: "Glossary", folder: "notes", print: true }, { id: "organiser", label: "Graphic organiser", folder: "worksheets", print: true },
   { id: "quiz", label: "Quiz", folder: "assessments", print: true }, { id: "test", label: "Topic test", folder: "assessments", print: true },
@@ -93,6 +94,9 @@ export const FILE_ROLES = [
   { id: "other", label: "Other", folder: "notes", print: false },
 ];
 export const roleById = (id) => FILE_ROLES.find((r) => r.id === id) ?? FILE_ROLES.at(-1);
+// Short codes at the start of a file name ("SLD - Separating mixtures.pptx") say what a file is, and win over any word in the title.
+const CODE_ROLES = { SLD: "slides", WS: "worksheet", ET: "exit-ticket", TOK: "tok", TG: "teacher-guide", ANS: "answers", LAB: "lab", PREP: "prep", QZ: "quiz", TST: "test", NOTES: "revision" };
+const CODE_RE = /^(SLD|WS|ET|TOK|TG|ANS|LAB|PREP|QZ|TST|NOTES)(?=[\s_.\-–—:\d]|$)/i;
 const ROLE_RULES = [ // first match wins; answer keys before the thing they answer
   ["answers", /\b(answers?|answer[- ]?key|mark[- ]?scheme|markscheme|solutions?|worked)\b/i], ["exit-ticket", /\bexit[- ]?(ticket|slip|card)s?\b/i], ["teacher-guide", /\b(teacher|lesson[- ]?plan|guide|notes for teachers)\b/i],
   ["prep", /\b(prep|technician|risk assessment|safety)\b/i], ["lab", /\b(lab|practical|experiment|investigation)\b/i], ["homework", /\b(homework|prep work|home[- ]?learning)\b/i],
@@ -104,6 +108,7 @@ const ROLE_RULES = [ // first match wins; answer keys before the thing they answ
 /** What a file is, from its name (a .pptx is slides unless the name says otherwise). */
 export function guessRole(name) {
   const base = String(name).replace(/^.*[\\/]/, "");
+  const code = CODE_RE.exec(base); if (code) return CODE_ROLES[code[1].toUpperCase()];
   const hit = ROLE_RULES.find(([, re]) => re.test(base)); if (hit) return hit[0];
   return /\.pptx?$/i.test(base) ? "slides" : "other";
 }

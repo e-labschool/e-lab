@@ -1,3 +1,4 @@
+import { splitStimulus } from "./answerSpec.js";
 import { supabase } from "./supabaseClient.js";
 
 // Neutral shared service under src/lib/ — deliberately NOT under
@@ -24,6 +25,7 @@ export async function getPublishedCanonicalQuestions() {
 }
 
 function mapToRenderableQuestion(row) {
+  const { stimulus, answerSpec, answerUnit } = splitStimulus(row.visual_data);
   // subtopic/topicCode reconstructed to match the real legacy convention
   // exactly (verified against actual legacy question data previously,
   // not re-derived here) — same rule as Q Builder's independent mapper.
@@ -43,7 +45,9 @@ function mapToRenderableQuestion(row) {
     marks: row.marks,
     commandTerms: row.command_terms ?? [],
     questionText: row.question_content,
-    stimulus: row.visual_data,
+    stimulus,
+    answerSpec,
+    answerUnit,
     parts: row.parts,
     options: row.options,
     correctAnswer: null, // never fetched here — lives in question_secrets

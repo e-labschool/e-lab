@@ -57,6 +57,7 @@ export default function ChallengeReport() {
             ...existing,
             correctAnswer: review.correct_answer_data?.value ?? existing.correctAnswer,
             explanation: review.explanation ?? existing.explanation,
+            markscheme: review.markscheme ?? existing.markscheme,
           });
         }
       }
@@ -156,6 +157,8 @@ export default function ChallengeReport() {
   );
 }
 
+import SelfMark from "../../../components/answer/SelfMark.jsx";
+
 function ReviewAnswers({ rows, questionsMap, onBack }) {
   return (
     <div className="mx-auto max-w-2xl px-6 py-10">
@@ -180,6 +183,7 @@ function ReviewAnswers({ rows, questionsMap, onBack }) {
               {status !== "review" && q.correctAnswer && <p className="mt-1 text-xs text-[var(--color-ink-faint)]">Correct answer: <span className="text-[var(--color-ink-soft)]">{q.correctAnswer}</span></p>}
               {row.marks_awarded != null && <p className="mt-1 text-xs text-[var(--color-ink-faint)]">{row.marks_awarded} / {row.marks_possible} marks</p>}
               {q.explanation && <p className="mt-2 text-xs text-[var(--color-ink-soft)]">{q.explanation}</p>}
+              {status === "review" && <SelfMark storageKey={row.id} markscheme={q.markscheme} marks={row.marks_possible} />}
               <div className="mt-2 flex items-center justify-between">
                 <span className="text-xs text-[var(--color-ink-faint)]">{row.topic_code}</span>
                 {conceptId && (

@@ -17,6 +17,11 @@ import "@fontsource/space-grotesk/latin-ext-700.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import "./styles/index.css";
+import { initMonitoring } from "./lib/monitoring.js";
+import { initAnalytics } from "./lib/analytics.js";
+
+initMonitoring();
+initAnalytics();
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

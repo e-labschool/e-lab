@@ -26,7 +26,7 @@ function textSuggestsVisual(question) {
  * this was only a distinction at the raw-SQL audit level, never at the
  * application layer. */
 export function getVisualStatus(question) {
-  if (!question.visual_data) {
+  if (!question.visual_data || question.visual_data.type === "answer-only") {
     return textSuggestsVisual(question) ? "possible-visual-needed" : "no-visual";
   }
   const { valid } = validateStimulus(question.visual_data);

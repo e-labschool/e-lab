@@ -4,6 +4,7 @@ import { ChevronLeft, Loader2, AlertTriangle, Eye, Plus, Trash2, Copy } from "lu
 import { getQuestion, getAdminQuestionSecrets, saveQuestionWithSecrets } from "../../../lib/questionBankService.js";
 import Button from "../../../components/ui/Button.jsx";
 import EquationFriendlyField from "../../../components/admin/EquationFriendlyField.jsx";
+import { splitStimulus, readAnswerSettings, withAnswerSettings, answerSettingsProblems } from "../../../lib/answerSpec.js";
 import { getStimulusPlacement, withStimulusPlacement, STEM_SIDES, STEM_SIDE_LABELS, STEM_WIDTHS, STEM_WIDTH_LABELS } from "../../../lib/questionLayout.js";
 
 // Lazy-loaded specifically because it pulls in the real StimulusRenderer
@@ -28,7 +29,7 @@ const labelClasses = "mb-1 block text-xs font-medium text-[var(--color-ink-soft)
 const EMPTY_FORM = {
   id: "", curriculumSection: "Structure", topicCode: "", topicTitle: "", unitCode: "", unitTitle: "",
   concept: "", level: "SL", paper: "Paper 1A", questionType: "MCQ", difficulty: "Medium", marks: 1,
-  commandTerms: "", tags: "", questionContent: "", visualData: null, parts: "", options: "",
+  commandTerms: "", tags: "", questionContent: "", visualData: null, answer: { kind: "auto", unit: "", xLabel: "", yLabel: "", xMin: 0, xMax: 10, yMin: 0, yMax: 10, xStep: 1, yStep: 1 }, parts: "", options: "",
   estimatedMinutes: "", dataBookletRequired: false, calculatorRequired: false, status: "draft",
   correctAnswerData: "", markscheme: "", explanation: "",
 };
@@ -158,7 +159,7 @@ export default function QuestionEditor() {
           unitCode: q.unit_code, unitTitle: q.unit_title, concept: q.concept, level: q.level, paper: q.paper,
           questionType: q.question_type, difficulty: q.difficulty, marks: q.marks,
           commandTerms: (q.command_terms ?? []).join(", "), tags: (q.tags ?? []).join(", "),
-          questionContent: q.question_content, visualData: q.visual_data ?? null,
+          questionContent: q.question_content, visualData: splitStimulus(q.visual_data).stimulus ?? null, answer: readAnswerSettings(q.visual_data),
           parts: jsonToText(q.parts), options: jsonToText(q.options),
           estimatedMinutes: q.estimated_minutes ?? "", dataBookletRequired: q.data_booklet_required,
           calculatorRequired: q.calculator_required, status: copyFrom ? "draft" : q.status,
@@ -190,6 +191,8 @@ export default function QuestionEditor() {
     setSaving(true);
     setError(null);
     try {
+      const problems = answerSettingsProblems(form.answer);
+      if (problems.length) throw new Error(problems.join(" "));
       const payload = {
         id: form.id, curriculumSection: form.curriculumSection, topicCode: form.topicCode, topicTitle: form.topicTitle,
         unitCode: form.unitCode, unitTitle: form.unitTitle, concept: form.concept, level: form.level, paper: form.paper,
@@ -197,7 +200,7 @@ export default function QuestionEditor() {
         commandTerms: form.commandTerms.split(",").map((t) => t.trim()).filter(Boolean),
         tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
         questionContent: form.questionContent,
-        visualData: form.visualData, parts: jsonOrEmpty(form.parts), options: jsonOrEmpty(form.options),
+        visualData: withAnswerSettings(form.visualData, form.answer), parts: jsonOrEmpty(form.parts), options: jsonOrEmpty(form.options),
         estimatedMinutes: form.estimatedMinutes ? Number(form.estimatedMinutes) : null,
         dataBookletRequired: form.dataBookletRequired, calculatorRequired: form.calculatorRequired, status: form.status,
         correctAnswerData: jsonOrEmpty(form.correctAnswerData), markscheme: jsonOrEmpty(form.markscheme),
@@ -312,6 +315,8 @@ export default function QuestionEditor() {
           </div>
         </Suspense>
 
+        <AnswerBoxSection value={form.answer} onChange={(v) => set("answer", v)} />
+
         <Section id="sec-answer" title="Answer Key & Marking (secret — never shown to students before submission)">
           {!isNew && secretsLoadFailed && (
             <div className="flex items-start gap-2 rounded-md bg-[var(--color-coral-soft)] p-3 text-xs text-[var(--color-coral)]">
@@ -336,9 +341,41 @@ export default function QuestionEditor() {
 
       {previewOpen && (
         <Suspense fallback={null}>
-          <StudentQuestionPreviewModal question={form} onClose={() => setPreviewOpen(false)} />
+          <StudentQuestionPreviewModal question={{ ...form, visualData: form.visualData, answerSettings: form.answer }} onClose={() => setPreviewOpen(false)} />
         </Suspense>
       )}
+    </div>
+  );
+}
+
+/** Which answer box the student sees. "Automatic" keeps today's behaviour. Saved inside visual_data (see src/lib/answerSpec.js). */
+function AnswerBoxSection({ value, onChange }) {
+  const set = (k, v) => onChange({ ...value, [k]: v });
+  const kinds = [["auto", "Automatic"], ["numeric", "Number with a unit"], ["graph", "Plot a graph"]];
+  const problems = answerSettingsProblems(value);
+  return (
+    <div className="rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5" id="sec-answerbox" data-testid="answer-box-section">
+      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-faint)]">Student answer box</p>
+      <p className="mb-3 text-xs text-[var(--color-ink-faint)]">Automatic picks a number box for calculations and a text box for written answers. Choose “Plot a graph” when the student must plot points and draw a line. For several parts, set the type per part in the Parts JSON (<code>answerType</code>).</p>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Answer box type">
+        {kinds.map(([k, label]) => <button key={k} type="button" aria-pressed={value.kind === k} className={choiceBtn(value.kind === k)} onClick={() => set("kind", k)}>{label}</button>)}
+      </div>
+      {value.kind === "numeric" && (
+        <label className="mt-3 block max-w-xs text-xs text-[var(--color-ink-soft)]">Unit shown after the number
+          <input className={`${inputClasses} mt-1`} value={value.unit} onChange={(e) => set("unit", e.target.value)} placeholder="e.g. mol dm⁻³" />
+        </label>
+      )}
+      {value.kind === "graph" && (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {[["xLabel", "x axis label (with unit)"], ["yLabel", "y axis label (with unit)"]].map(([k, l]) => (
+            <label key={k} className="block text-xs text-[var(--color-ink-soft)]">{l}<input className={`${inputClasses} mt-1`} value={value[k]} onChange={(e) => set(k, e.target.value)} placeholder={k === "xLabel" ? "Time (s)" : "Concentration (mol dm⁻³)"} /></label>
+          ))}
+          {[["xMin", "x minimum"], ["xMax", "x maximum"], ["yMin", "y minimum"], ["yMax", "y maximum"], ["xStep", "x grid step"], ["yStep", "y grid step"]].map(([k, l]) => (
+            <label key={k} className="block text-xs text-[var(--color-ink-soft)]">{l}<input type="number" step="any" className={`${inputClasses} mt-1`} value={value[k]} onChange={(e) => set(k, e.target.value)} /></label>
+          ))}
+        </div>
+      )}
+      {problems.length > 0 && <p role="alert" className="mt-3 text-xs text-[var(--color-coral)]">{problems.join(" ")}</p>}
     </div>
   );
 }

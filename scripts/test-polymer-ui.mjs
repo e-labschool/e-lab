@@ -41,7 +41,7 @@ const setMode = async (tabPrefix, m) => { await click(T(`${tabPrefix}-mode-${m}`
 console.log("Registration");
 await test("registered: live, NOT featured, ib-dp only, Organic chemistry, S2.4, title matches, 35 live simulations, thumbnail", () => {
   assert.ok(SIMULATION_REGISTRY["polymer-studio"]); assert.ok(SIMULATION_COMPONENTS["polymer-studio"]); assert.equal(getSimulationIdForTitle("Polymer Studio — From Monomers to Materials"), "polymer-studio");
-  const e = getCatalogueEntry("polymer-studio"); assert.equal(e.topic, "Organic chemistry"); assert.deepEqual(e.syllabus, ["S2.4"]); assert.equal(e.featured, false); assert.equal(e.status ?? "live", "live"); assert.deepEqual([...e.curriculum], ["ib-dp"]);
+  const e = getCatalogueEntry("polymer-studio"); assert.equal(e.topic, "Organic chemistry"); assert.deepEqual(e.syllabus, ["S2.4"]); assert.equal(e.featured, false); assert.equal(e.status ?? "live", "live"); assert.deepEqual([...e.curriculum], ["ib-dp", "cambridge-as-a-level"]);
   assert.equal(SIMULATION_CATALOGUE.filter((x) => x.status === "live").length, 35); assert.ok(fs.existsSync("public/sim-thumbs/polymer-studio.webp"), "thumbnail"); });
 await test("independent: no other simulation's UI (.jsx) is imported except the shared 3D molecule stage and the shared Learn / Explore parts; no use of Functional Group Studio", () => {
   const files = fs.readdirSync("src/engines/polymer-studio", { recursive: true }).filter((f) => /\.(jsx?|mjs)$/.test(f)); const bad = [];

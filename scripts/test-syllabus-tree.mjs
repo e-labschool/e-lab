@@ -153,4 +153,11 @@ t("bundle in the planner bank: one 'Bundles' row adds every member; slides with 
   const row = bank.find((i) => i.kind === "Bundles"); assert.ok(row, "bundle row"); assert.equal(row.open.type, "bundle"); assert.equal(row.open.members.length, 3); assert.ok(row.open.members.includes("deck:d1"));
   assert.ok(!bank.some((i) => i.id === "res:sl"), "slide file replaced by deck");
 });
+t("short file-name codes decide the role, even when the title holds another keyword", () => {
+  const E = { "SLD - Separating mixtures.pptx": "slides", "WS - Elements, compounds, mixtures.docx": "worksheet", "ET - States of matter and temperature.docx": "exit-ticket", "TOK - Separating mixtures.docx": "tok",
+    "TG - Separating mixtures.docx": "teacher-guide", "ANS - Separating mixtures.pdf": "answers", "LAB - Chromatography of inks.docx": "lab", "PREP - Chromatography of inks.docx": "prep", "QZ - Particulate nature of matter.docx": "quiz", "TST - Particulate nature of matter.docx": "test",
+    "ws-1.docx": "worksheet", "SLD.pptx": "slides", "WS - Test tube reactions.docx": "worksheet", "TG - Practical safety.docx": "teacher-guide" };
+  for (const [name, role] of Object.entries(E)) assert.equal(guessRole(name), role, name);
+  assert.equal(guessRole("Wsomething.docx"), "other"); assert.equal(guessRole("Tokyo guide.docx"), "teacher-guide");
+});
 console.log(`${n} passed`);

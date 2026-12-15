@@ -1,3 +1,4 @@
+import { splitStimulus } from "../../../../lib/answerSpec.js";
 import { supabase } from "../../../../lib/supabaseClient.js";
 
 // Scoped entirely within the (lazy-loaded) Question Builder tree — same
@@ -42,7 +43,7 @@ function hydrateItems(items, versionsById) {
         level: snapshot.level, paper: snapshot.paper, questionType: snapshot.question_type,
         difficulty: snapshot.difficulty, marks: item.marks_override ?? snapshot.marks,
         commandTerms: snapshot.command_terms ?? [], questionText: snapshot.question_content,
-        stimulus: snapshot.visual_data, parts: snapshot.parts, options: snapshot.options,
+        stimulus: splitStimulus(snapshot.visual_data).stimulus, parts: snapshot.parts, options: snapshot.options,
         tags: snapshot.tags ?? [], correctAnswer: null, explanation: "",
         isSupabaseQuestion: true, paperItemId: item.id,
       };

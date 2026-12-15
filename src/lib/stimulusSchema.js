@@ -11,6 +11,8 @@
 // from prop names — required/arrayFields reflect exactly what each
 // component reads with no safe default.
 export const STIMULUS_SCHEMA = {
+  // carrier for answer-box settings only (see answerSpec.js); never drawn
+  "answer-only": { required: [], arrayFields: [] },
   table: { required: ["table"], arrayFields: ["table.headers", "table.rows"] },
   nuclide: { required: [], arrayFields: ["nuclides"] },
   "mass-spectrum": { required: [], arrayFields: ["peaks"] },

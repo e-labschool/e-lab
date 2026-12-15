@@ -457,6 +457,7 @@ await (async () => {
     ...c.BACKUP_DATASETS.map((t) => t.table),
     "user_access_overview", "platform_settings_public", // views over accounted-for base tables
     "simulation_access", // DRAFT display-metadata table: explained in EXCLUDED_TABLES (src/lib/backup/constants.js)
+    "class_members", "class_assignments", "assignment_progress", // classroom tables: explained in EXCLUDED_TABLES (src/lib/backup/constants.js)
     "resource_folders", // DRAFT folder-tree table (docs/platform-sql/010): explained in EXCLUDED_TABLES (src/lib/backup/constants.js)
   ]);
 

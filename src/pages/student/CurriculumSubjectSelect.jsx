@@ -127,6 +127,17 @@ export default function CurriculumSubjectSelect() {
 }
 
 function CurriculumCard({ curriculum, selected, onSelect }) {
+  if (curriculum.comingSoon) {
+    return (
+      <div aria-disabled="true" data-coming-soon={curriculum.id} className="flex flex-col gap-1 rounded-md border border-dashed border-[var(--color-line)] bg-[var(--color-paper-raised)]/60 p-5 text-left opacity-80">
+        <div className="flex w-full items-center justify-between gap-3">
+          <p className="font-semibold text-[var(--color-ink)]">{curriculum.name}</p>
+          <span className="rounded-full bg-[var(--color-line)]/60 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[var(--color-ink-soft)]">Coming soon</span>
+        </div>
+        {curriculum.blurb && <p className="mt-0.5 text-xs text-[var(--color-ink-faint)]">{curriculum.blurb}</p>}
+      </div>
+    );
+  }
   return (
     <button
       type="button"
@@ -139,6 +150,7 @@ function CurriculumCard({ curriculum, selected, onSelect }) {
         <p className="font-semibold text-[var(--color-ink)]">{curriculum.name}</p>
         {selected && <Check size={17} className="text-[var(--color-indigo)]" />}
       </div>
+      {curriculum.blurb && <p className="text-xs text-[var(--color-ink-faint)]">{curriculum.blurb}</p>}
       <p className="mt-0.5 flex items-center gap-1 text-xs text-[var(--color-indigo)]">{selected ? "Selected" : "Select"} {!selected && <ArrowRight size={12} />}</p>
     </button>
   );

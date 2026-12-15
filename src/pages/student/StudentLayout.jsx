@@ -1,4 +1,4 @@
-import { BookOpen, PenLine, Library, TrendingUp, FlaskConical } from "lucide-react";
+import { BookOpen, PenLine, Library, TrendingUp, FlaskConical, Users } from "lucide-react";
 import { getSubject } from "../../data/programmes.js";
 import AppSidebarLayout from "../../components/layout/AppSidebarLayout.jsx";
 import { ImageLightboxProvider } from "../../components/image-viewer/ImageLightbox.jsx";
@@ -16,6 +16,7 @@ export const STUDENT_TABS = [
   { to: "/student/solve", label: "Assess", icon: PenLine },
   { to: "/student/resources", label: "Resources", icon: Library },
   { to: "/student/progress", label: "Progress", icon: TrendingUp },
+  { to: "/student/classes", label: "Classes", icon: Users },
 ];
 
 export default function StudentLayout() {

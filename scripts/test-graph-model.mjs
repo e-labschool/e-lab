@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import { makeScale, gradient, bestFit, snap, tidy } from "../src/lib/graphModel.js";
+let pass = 0, fail = 0;
+const t = (n, f) => { try { f(); pass++; console.log("  ok  ", n); } catch (e) { fail++; console.log("  FAIL", n, "\n      ", e.message); } };
+const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
+t("scale round trip", () => { const s = makeScale({ xMin: 2.9, xMax: 3.4, yMin: 1, yMax: 4 }, { width: 600, height: 400 }); near(s.toX(s.px(3.1)), 3.1); near(s.toY(s.py(2.5)), 2.5); });
+t("gradient", () => { near(gradient({ x: 3.3, y: 1.5608 }, { x: 3.0, y: 3.3657 }), -6.016333333, 1e-6); assert.equal(gradient({ x: 1, y: 1 }, { x: 1, y: 2 }), null); });
+t("best fit recovers a line", () => { const pts = [1, 2, 3, 4].map((x) => ({ x, y: -2 * x + 5 })); const f = bestFit(pts); near(f.m, -2); near(f.c, 5); });
+t("best fit degenerate", () => { assert.equal(bestFit([{ x: 1, y: 1 }]), null); assert.equal(bestFit([{ x: 1, y: 1 }, { x: 1, y: 2 }]), null); });
+t("snap and tidy", () => { near(snap(3.1234, 0.05), 3.1); assert.equal(tidy(0.1 + 0.2), 0.3); });
+console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

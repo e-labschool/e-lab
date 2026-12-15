@@ -1,10 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import LandingHero from "../components/homepage/LandingHero.jsx";
-import RoleStrip from "../components/homepage/RoleStrip.jsx";
-import FeatureCards from "../components/homepage/FeatureCards.jsx";
-import SimulationShowcase from "../components/homepage/SimulationShowcase.jsx";
-import TeachersSection from "../components/homepage/TeachersSection.jsx";
+import WelcomeHero from "../components/welcome/WelcomeHero.jsx";
+import WelcomeStats from "../components/welcome/WelcomeStats.jsx";
+import WelcomeTabs from "../components/welcome/WelcomeTabs.jsx";
+import SignedInHome from "../components/welcome/SignedInHome.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 import FaqSection from "../components/homepage/FaqSection.jsx";
 import ClosingCta from "../components/homepage/ClosingCta.jsx";
 import { scrollToId } from "../components/homepage/useLandingLinks.js";
@@ -18,6 +18,8 @@ const PlansSection = lazy(() => import("../components/homepage/PlansSection.jsx"
 export default function Home() {
   const { config } = useAccessConfig();
   const { hash } = useLocation();
+  const { user, profile } = useAuth();
+  const signedInRole = user && (profile?.role === "student" || profile?.role === "teacher") ? profile.role : null;
   const [demoRequested, setDemoRequested] = useState(false);
 
   // "Try a simulation": scroll the demo into view and ask it to start (it is the only thing that loads an engine).
@@ -31,13 +33,14 @@ export default function Home() {
     return () => clearTimeout(t);
   }, [hash]);
 
+  // Signed-in students and teachers get "Start learning" / "Start teaching" with a link to each part of their area.
+  if (signedInRole) return <SignedInHome role={signedInRole} profile={profile} />;
+
   return (
     <>
-      <LandingHero demoRequested={demoRequested} onTryDemo={tryDemo} />
-      <RoleStrip />
-      <FeatureCards />
-      <SimulationShowcase />
-      <TeachersSection />
+      <WelcomeHero demoRequested={demoRequested} onTryDemo={tryDemo} />
+      <WelcomeStats />
+      <WelcomeTabs />
       {showPremiumUi(config) && <Suspense fallback={null}><PlansSection /></Suspense>}
       <FaqSection />
       <ClosingCta onTryDemo={tryDemo} />

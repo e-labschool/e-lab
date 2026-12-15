@@ -1,6 +1,10 @@
 import { getCurriculumCode } from "../pages/teacher/qbuilder/lib/paperUtils.js";
 import { supabase } from "./supabaseClient.js";
 import { resolveLatestVersionIds } from "./canonicalQuestions.js";
+import { parseNumeric } from "./answerParse.js";
+
+// Reads 0.0013, 1.3e-3 and 1.3 × 10⁻³ alike; falls back to the old digit-stripping read for anything else.
+const toNumber = (x) => { const p = parseNumeric(x); return p.ok ? p.value : parseFloat(String(x).replace(/[^0-9.-]/g, "")); };
 
 // ============================================================
 // Question eligibility + curation (pure logic, no DB) — kept separate
@@ -328,8 +332,8 @@ function markAnswer(question, studentAnswer) {
   }
 
   if (question.questionType === "Calculation" && question.correctAnswer != null) {
-    const expected = parseFloat(String(question.correctAnswer).replace(/[^0-9.-]/g, ""));
-    const given = parseFloat(String(studentAnswer).replace(/[^0-9.-]/g, ""));
+    const expected = toNumber(question.correctAnswer);
+    const given = toNumber(studentAnswer);
     if (!Number.isNaN(expected) && !Number.isNaN(given) && expected !== 0) {
       const withinTolerance = Math.abs((given - expected) / expected) < 0.01; // 1% relative tolerance
       return { is_correct: withinTolerance, marks_awarded: withinTolerance ? (question.marks ?? 1) : 0 };

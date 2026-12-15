@@ -5,6 +5,7 @@ export const CURRICULA = [
   {
     id: "ib-dp",
     name: "IB Diploma Programme",
+    blurb: "SL and HL Chemistry, live now.",
     available: true,
     subjects: [
       {
@@ -21,11 +22,14 @@ export const CURRICULA = [
   {
     id: "cambridge-as-a-level",
     name: "Cambridge AS & A Level",
+    blurb: "AS and A Level Chemistry (9701).",
+    comingSoon: true, // shown as "Coming soon" in the picker while IB launches first
     available: true,
     levels: ["AS", "A"],
     subjects: [{ id: "chemistry", name: "Chemistry (9701)", available: true, path: "/student/learn" }],
   },
-  // Future curricula (IB MYP, IGCSE, ...) are added here the same way.
+  { id: "cambridge-igcse", name: "Cambridge IGCSE", blurb: "IGCSE Chemistry (0620).", comingSoon: true, available: false, subjects: [] },
+  // Future curricula (IB MYP, ...) are added here the same way.
 ];
 
 // ---------------------------------------------------------------------------

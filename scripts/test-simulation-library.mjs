@@ -204,13 +204,13 @@ await test("storage unavailable: model never throws and still works for the sess
 });
 
 console.log("Role navs and routes");
-await test("student nav: Learn, Simulations, Assess, Resources, Progress", () => {
-  assert.deepEqual(STUDENT_TABS.map((t) => t.label), ["Learn", "Simulations", "Assess", "Resources", "Progress"]);
+await test("student nav: Learn, Simulations, Assess, Resources, Progress, Classes", () => {
+  assert.deepEqual(STUDENT_TABS.map((t) => t.label), ["Learn", "Simulations", "Assess", "Resources", "Progress", "Classes"]);
   assert.equal(STUDENT_TABS[1].to, "/student/simulations");
 });
-await test("teacher nav: Teach, Class Planner, Simulations, Question Builder, Resources", () => {
-  assert.deepEqual(TEACHER_TABS.map((t) => t.label), ["Teach", "Class Planner", "Simulations", "Question Builder", "Resources"]);
-  assert.equal(TEACHER_TABS[2].to, "/teacher/simulations");
+await test("teacher nav: Teach, Class Planner, Classes, Simulations, Question Builder, Resources", () => {
+  assert.deepEqual(TEACHER_TABS.map((t) => t.label), ["Teach", "Class Planner", "Classes", "Simulations", "Question Builder", "Resources"]);
+  assert.equal(TEACHER_TABS[3].to, "/teacher/simulations");
 });
 await test("router keeps every old route and adds the library + viewer routes for both roles + admin page", () => {
   const src = fs.readFileSync(new URL("../src/router.jsx", import.meta.url), "utf8");

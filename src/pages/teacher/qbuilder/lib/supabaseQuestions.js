@@ -1,3 +1,4 @@
+import { splitStimulus } from "../../../../lib/answerSpec.js";
 import { supabase } from "../../../../lib/supabaseClient.js";
 import { SOURCE, SYLLABUS_VERSION } from "../../../../data/questions/schema.js";
 
@@ -43,7 +44,7 @@ function mapSupabaseQuestionToLegacyShape(row) {
     marks: row.marks,
     commandTerms: row.command_terms ?? [],
     questionText: row.question_content,
-    stimulus: row.visual_data,
+    stimulus: splitStimulus(row.visual_data).stimulus, answerSpec: splitStimulus(row.visual_data).answerSpec, answerUnit: splitStimulus(row.visual_data).answerUnit,
     parts: row.parts,
     options: row.options,
     correctAnswer: null, // never fetched here — lives in question_secrets

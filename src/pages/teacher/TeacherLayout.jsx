@@ -1,4 +1,4 @@
-import { Presentation, CalendarDays, FileEdit, Library, FlaskConical } from "lucide-react";
+import { Presentation, CalendarDays, FileEdit, Library, FlaskConical, Users } from "lucide-react";
 import { getSubject } from "../../data/programmes.js";
 import AppSidebarLayout from "../../components/layout/AppSidebarLayout.jsx";
 import { useTrackLastRoute } from "../../lib/lastRoute.jsx";
@@ -10,6 +10,7 @@ const SUBJECT_ID = "chemistry";
 export const TEACHER_TABS = [
   { to: "/teacher/teach", label: "Teach", icon: Presentation },
   { to: "/teacher/class-planner", label: "Class Planner", icon: CalendarDays },
+  { to: "/teacher/classes", label: "Classes", icon: Users },
   { to: "/teacher/simulations", label: "Simulations", icon: FlaskConical },
   { to: "/teacher/question-builder", label: "Question Builder", icon: FileEdit },
   { to: "/teacher/resources", label: "Resources", icon: Library },

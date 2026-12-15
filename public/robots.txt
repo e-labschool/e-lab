@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /student
+Disallow: /teacher
+Disallow: /admin
+Disallow: /auth
+Disallow: /simulation/
+
+Sitemap: https://e-lab.school/sitemap.xml
