@@ -146,7 +146,7 @@ export default function ImportQuestions() {
                 <input type="file" accept=".json,application/json" onChange={handleFileUpload} className="hidden" />
               </label>
               <button type="button" onClick={() => setRawJson(EXAMPLE_JSON)} className="text-xs text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]">
-                Load example format (2 dummy questions \u2014 not inserted until you import)
+                Load example format (2 dummy questions — not inserted until you import)
               </button>
             </div>
             <textarea
@@ -164,7 +164,7 @@ export default function ImportQuestions() {
           {validated && (
             <div className="mt-6">
               <p className="text-sm font-medium text-[var(--color-ink)]">
-                {validated.length} question{validated.length === 1 ? "" : "s"} detected \u2014 {validated.filter((r) => r.isValid).length} valid, {validated.filter((r) => !r.isValid).length} error{validated.filter((r) => !r.isValid).length === 1 ? "" : "s"}
+                {validated.length} question{validated.length === 1 ? "" : "s"} detected — {validated.filter((r) => r.isValid).length} valid, {validated.filter((r) => !r.isValid).length} error{validated.filter((r) => !r.isValid).length === 1 ? "" : "s"}
               </p>
 
               <div className="mt-3 flex flex-col gap-2">
@@ -174,7 +174,7 @@ export default function ImportQuestions() {
                       <div className="flex flex-wrap items-center gap-2">
                         {r.isValid ? <CheckCircle2 size={14} className="text-[var(--color-teal)]" /> : <XCircle size={14} className="text-[var(--color-coral)]" />}
                         <span className="font-mono text-xs font-medium text-[var(--color-ink)]">{r.question.id || "(no id)"}</span>
-                        <span className="text-xs text-[var(--color-ink-faint)]">{r.question.topicCode} \u00b7 {r.question.concept} \u00b7 {r.question.level} \u00b7 {r.question.paper} \u00b7 {r.question.questionType} \u00b7 {r.question.difficulty} \u00b7 {r.question.marks} marks \u00b7 {r.question.status}</span>
+                        <span className="text-xs text-[var(--color-ink-faint)]">{r.question.topicCode} · {r.question.concept} · {r.question.level} · {r.question.paper} · {r.question.questionType} · {r.question.difficulty} · {r.question.marks} marks · {r.question.status}</span>
                       </div>
                       {r.isValid && (
                         <Badge tone={r.action === "new" ? "indigo" : r.action === "unchanged" ? "neutral" : "amber"}>
@@ -197,7 +197,7 @@ export default function ImportQuestions() {
                             setConfirmedIds(next);
                           }}
                         />
-                        This will overwrite the existing published question \u2014 I confirm this update.
+                        This will overwrite the existing published question — I confirm this update.
                       </label>
                     )}
                   </div>
@@ -205,7 +205,17 @@ export default function ImportQuestions() {
               </div>
 
               {!allValid && (
-                <p className="mt-4 flex items-center gap-1.5 text-sm text-[var(--color-coral)]"><AlertTriangle size={14} /> Fix all errors above before importing \u2014 a batch with any invalid question cannot be imported.</p>
+                <p className="mt-4 flex items-center gap-1.5 text-sm text-[var(--color-coral)]"><AlertTriangle size={14} /> Fix all errors above before importing — a batch with any invalid question cannot be imported.</p>
+              )}
+              {updateRows.length > 0 && (
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <Button variant="secondary" onClick={() => setConfirmedIds(new Set(updateRows.map((r) => r.question.id)))} disabled={unconfirmedUpdates.length === 0}>
+                    Confirm all {updateRows.length} updates
+                  </Button>
+                  {confirmedIds.size > 0 && (
+                    <button type="button" className="text-sm text-[var(--color-ink-faint)] underline" onClick={() => setConfirmedIds(new Set())}>Clear all</button>
+                  )}
+                </div>
               )}
               {allValid && unconfirmedUpdates.length > 0 && (
                 <p className="mt-4 flex items-center gap-1.5 text-sm text-[var(--color-amber)]"><AlertTriangle size={14} /> Confirm {unconfirmedUpdates.length} update{unconfirmedUpdates.length === 1 ? "" : "s"} above before importing.</p>
