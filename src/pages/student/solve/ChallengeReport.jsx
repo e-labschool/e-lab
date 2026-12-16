@@ -56,6 +56,7 @@ export default function ChallengeReport() {
           hydrated.set(row.id, {
             ...existing,
             correctAnswer: review.correct_answer_data?.value ?? existing.correctAnswer,
+            correctStructure: cleanMolecule(review.correct_answer_data?.structure) ?? null, // model drawing for "Draw a structure" questions
             explanation: review.explanation ?? existing.explanation,
             markscheme: review.markscheme ?? existing.markscheme,
           });
@@ -158,6 +159,8 @@ export default function ChallengeReport() {
 }
 
 import SelfMark from "../../../components/answer/SelfMark.jsx";
+import MoleculeView from "../../../components/answer/MoleculeView.jsx";
+import { cleanMolecule, formula, sameMolecule } from "../../../lib/molecule.js";
 
 function ReviewAnswers({ rows, questionsMap, onBack }) {
   return (
@@ -179,7 +182,19 @@ function ReviewAnswers({ rows, questionsMap, onBack }) {
                 {status === "incorrect" && <XCircle size={16} className="shrink-0 text-[var(--color-coral)]" />}
                 {status === "review" && <HelpCircle size={16} className="shrink-0 text-[var(--color-amber)]" />}
               </div>
+              {cleanMolecule(row.student_answer)?.atoms.length > 0 ? (
+                <div className="mt-2" data-testid="review-structure">
+                  <p className="text-xs text-[var(--color-ink-faint)]">Your structure{row.student_answer.note ? ` (${row.student_answer.note})` : ""}: <span className="font-semibold text-[var(--color-ink-soft)]">{formula(cleanMolecule(row.student_answer))}</span></p>
+                  <MoleculeView molecule={row.student_answer} maxHeight={170} className="mt-1 rounded border border-[var(--color-line)] bg-white" label="Your drawn structure" />
+                  {q.correctStructure && <>
+                    <p className="mt-2 text-xs text-[var(--color-ink-faint)]">Model structure: <span className="font-semibold text-[var(--color-ink-soft)]">{formula(q.correctStructure)}</span>{" "}
+                      <span className={sameMolecule(cleanMolecule(row.student_answer), q.correctStructure) ? "font-semibold text-[var(--color-teal)]" : "font-semibold text-[var(--color-amber)]"} data-testid="review-structure-match">{sameMolecule(cleanMolecule(row.student_answer), q.correctStructure) ? "Yours is the same molecule \u2713" : "Yours differs \u2013 compare the two and mark yourself below"}</span></p>
+                    <MoleculeView molecule={q.correctStructure} maxHeight={170} className="mt-1 rounded border border-[var(--color-line)] bg-white" label="Model structure" />
+                  </>}
+                </div>
+              ) : (
               <p className="mt-2 text-xs text-[var(--color-ink-faint)]">Your answer: <span className="text-[var(--color-ink-soft)]">{typeof row.student_answer === "object" ? JSON.stringify(row.student_answer) : (row.student_answer ?? "\u2014")}</span></p>
+              )}
               {status !== "review" && q.correctAnswer && <p className="mt-1 text-xs text-[var(--color-ink-faint)]">Correct answer: <span className="text-[var(--color-ink-soft)]">{q.correctAnswer}</span></p>}
               {row.marks_awarded != null && <p className="mt-1 text-xs text-[var(--color-ink-faint)]">{row.marks_awarded} / {row.marks_possible} marks</p>}
               {q.explanation && <p className="mt-2 text-xs text-[var(--color-ink-soft)]">{q.explanation}</p>}

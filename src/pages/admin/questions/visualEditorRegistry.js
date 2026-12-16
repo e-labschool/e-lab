@@ -6,7 +6,7 @@ import { STIMULUS_SCHEMA } from "../../../lib/stimulusSchema.js";
 // into "Other" automatically, so this list can never silently omit a
 // real renderer type as new ones are added to stimulusSchema.js.
 const CATEGORY_TYPE_LISTS = {
-  "data-graphs": ["table", "bar-chart", "line-graph", "proportionality-graph", "ionization-graph"],
+  "data-graphs": ["table", "bar-chart", "line-graph", "proportionality-graph", "multi-curve-graph", "ionization-graph"],
   "atomic-structure": ["nuclide", "atom-diagram", "mass-spectrum", "emission-spectrum", "energy-level-diagram", "orbital-shape", "orbital-box"],
   "bonding-structure": ["lewis-structure", "resonance", "vsepr", "dipole", "bond-comparison", "dipole-comparison", "hydrogen-bond", "ion-grid", "electron-transfer", "bonding-triangle", "organic-structure", "enantiomer-pair"],
   "energetics-kinetics": ["energy-profile", "multistep-energy-profile", "hess-cycle", "born-haber-cycle", "maxwell-boltzmann"],

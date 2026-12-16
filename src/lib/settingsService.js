@@ -9,6 +9,8 @@ export const DEFAULT_PUBLIC_SETTINGS = {
   allow_student_registration: true,
   allow_teacher_registration: true,
   maintenance_mode: false,
+  custom_print_header: false, // admin switch: teachers may print worksheets/exit tickets with their own school name in the header
+  bundle_related_sims: {}, // { [bundleId]: [simulationId, ...] } set in Admin -> Teacher resources
   maintenance_message: "e-Lab is currently undergoing scheduled maintenance. Please check back shortly.",
 };
 

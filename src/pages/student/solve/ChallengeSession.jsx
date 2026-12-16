@@ -245,6 +245,7 @@ export default function ChallengeSession() {
 
   const answeredCount = rows.filter((r) => {
     const a = answers[r.question_id];
+    if (a && typeof a === "object" && Array.isArray(a.atoms)) return a.atoms.length > 0 || Boolean(a.note); // a drawing counts once something is on the board
     return a != null && a !== "" && !(typeof a === "object" && Object.values(a).every((v) => !v));
   }).length;
   const unansweredCount = rows.length - answeredCount;
@@ -343,7 +344,7 @@ export default function ChallengeSession() {
           </div>
           <div className="mt-2 grid grid-cols-5 gap-1.5 lg:grid-cols-4">
             {rows.map((r, i) => {
-              const isAnswered = answers[r.question_id] != null && answers[r.question_id] !== "";
+              const isAnswered = answers[r.question_id] != null && answers[r.question_id] !== "" && !(Array.isArray(answers[r.question_id]?.atoms) && !answers[r.question_id].atoms.length && !answers[r.question_id].note);
               const isFlagged = flagged.has(r.question_id);
               return (
                 <button

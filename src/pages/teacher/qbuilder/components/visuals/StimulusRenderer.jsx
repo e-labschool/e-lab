@@ -9,6 +9,7 @@ import OrbitalShapeDiagram from "./OrbitalShapeDiagram.jsx";
 import OrbitalBoxDiagram from "./OrbitalBoxDiagram.jsx";
 import IonizationEnergyGraph from "./IonizationEnergyGraph.jsx";
 import ProportionalityGraph from "./ProportionalityGraph.jsx";
+import MultiCurveGraph from "./MultiCurveGraph.jsx";
 import GasParticleDiagram from "./GasParticleDiagram.jsx";
 import ApparatusDiagram from "./ApparatusDiagram.jsx";
 import LewisStructure from "./LewisStructure.jsx";
@@ -113,6 +114,8 @@ function StimulusBody({ stimulus, questionId, rawType }) {
       return <IonizationEnergyGraph points={stimulus.points} xLabel={stimulus.xLabel} yLabel={stimulus.yLabel} logScale={stimulus.logScale} />;
     case "proportionality-graph":
       return <ProportionalityGraph points={stimulus.points} xLabel={stimulus.xLabel} yLabel={stimulus.yLabel} relationship={stimulus.relationship} highlightPoint={stimulus.highlightPoint} />;
+    case "multi-curve-graph":
+      return <MultiCurveGraph series={stimulus.series} xLabel={stimulus.xLabel} yLabel={stimulus.yLabel} qualitative={stimulus.qualitative !== false} yMin={stimulus.yMin} yMax={stimulus.yMax} hLine={stimulus.hLine} />;
     case "gas-particle-diagram":
       return <GasParticleDiagram containers={stimulus.containers} />;
     case "apparatus-diagram":

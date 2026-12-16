@@ -182,6 +182,8 @@ export default function AdminSettings() {
                   ))}
                 </div>
               </div>
+              <Toggle checked={Boolean(form.custom_print_header)} onChange={(v) => set("custom_print_header", v)} label="Teachers' school name in printed headers"
+                description="When on, a teacher who has a school name on their profile gets it added to the header of printable worksheets and exit tickets when they open them. Off = every printout keeps only the e-Lab logo. Needs the 2026-12 print-header migration." />
               <p className="text-xs text-[var(--color-ink-faint)]">These only set the defaults new resources start with in Admin → Resources → Add Resource — existing resources are never changed.</p>
             </>
           )}

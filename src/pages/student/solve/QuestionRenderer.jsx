@@ -8,6 +8,7 @@ import { requiredSigFigs } from "../../../lib/answerParse.js";
 import NumericAnswer from "../../../components/answer/NumericAnswer.jsx";
 import ChemTextarea from "../../../components/answer/ChemTextarea.jsx";
 import GraphAnswer from "../../../components/answer/GraphAnswer.jsx";
+import MoleculeDrawer from "../../../components/answer/MoleculeDrawer.jsx";
 
 // Renders a question during an active challenge — no correctness
 // feedback, no explanations, no hints, ever (enforced by simply never
@@ -92,6 +93,8 @@ export default function QuestionRenderer({ question, questionNumber, answer, onA
           </div>
         ) : question.answerSpec?.type === "graph" && question.answerSpec.graph ? (
           <GraphAnswer key={question.id} spec={question.answerSpec.graph} value={answer} onChange={onAnswer} />
+        ) : question.answerSpec?.type === "draw" ? (
+          <MoleculeDrawer key={question.id} value={answer} onChange={onAnswer} hint={question.answerSpec.draw?.hint ?? ""} />
         ) : question.questionType === "Calculation" ? (
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--color-ink-soft)]" htmlFor={`ans-${question.id}`}>Your answer</label>
@@ -114,5 +117,6 @@ function PartInput({ part, value, onChange, onFocusInput }) {
   const type = part.answerType ?? (requiredSigFigs(part.questionText) ? "numeric" : "text");
   if (type === "numeric") return <NumericAnswer value={value} onChange={onChange} onFocusInput={onFocusInput} sigFigs={requiredSigFigs(part.questionText)} unit={part.answerUnit ?? null} ariaLabel={`Answer for part ${part.id}`} />;
   if (type === "graph" && part.graph) return <GraphAnswer spec={part.graph} value={value} onChange={onChange} ariaLabel={`Graph answer for part ${part.id}`} />;
+  if (type === "draw") return <MoleculeDrawer value={value} onChange={onChange} hint={part.drawHint ?? ""} ariaLabel={`Drawing answer for part ${part.id}`} />;
   return <ChemTextarea rows={2} value={value} onChange={onChange} onFocusInput={onFocusInput} ariaLabel={`Answer for part ${part.id}`} />;
 }

@@ -351,7 +351,7 @@ export default function QuestionEditor() {
 /** Which answer box the student sees. "Automatic" keeps today's behaviour. Saved inside visual_data (see src/lib/answerSpec.js). */
 function AnswerBoxSection({ value, onChange }) {
   const set = (k, v) => onChange({ ...value, [k]: v });
-  const kinds = [["auto", "Automatic"], ["numeric", "Number with a unit"], ["graph", "Plot a graph"]];
+  const kinds = [["auto", "Automatic"], ["numeric", "Number with a unit"], ["graph", "Plot a graph"], ["draw", "Draw a structure"]];
   const problems = answerSettingsProblems(value);
   return (
     <div className="rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5" id="sec-answerbox" data-testid="answer-box-section">
@@ -374,6 +374,12 @@ function AnswerBoxSection({ value, onChange }) {
             <label key={k} className="block text-xs text-[var(--color-ink-soft)]">{l}<input type="number" step="any" className={`${inputClasses} mt-1`} value={value[k]} onChange={(e) => set(k, e.target.value)} /></label>
           ))}
         </div>
+      )}
+      {value.kind === "draw" && (
+        <label className="mt-3 block max-w-xl text-xs text-[var(--color-ink-soft)]">Hint shown above the drawing board (optional)
+          <input className={`${inputClasses} mt-1`} value={value.drawHint ?? ""} onChange={(e) => set("drawHint", e.target.value)} placeholder="e.g. Draw the skeletal formula of the product." />
+          <span className="mt-1 block text-[11px] text-[var(--color-ink-faint)]">Students draw on a board with atoms and bonds. They mark it themselves against the mark scheme; if you put a model structure in the answer data it is shown to them after they submit.</span>
+        </label>
       )}
       {problems.length > 0 && <p role="alert" className="mt-3 text-xs text-[var(--color-coral)]">{problems.join(" ")}</p>}
     </div>

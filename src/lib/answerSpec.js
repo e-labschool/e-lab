@@ -19,7 +19,8 @@ export function readAnswerSettings(visualData) {
   const { answerSpec, answerUnit } = splitStimulus(visualData);
   const g = answerSpec?.type === "graph" ? answerSpec.graph ?? {} : {};
   return {
-    kind: answerSpec?.type === "graph" ? "graph" : answerUnit ? "numeric" : "auto",
+    kind: answerSpec?.type === "graph" ? "graph" : answerSpec?.type === "draw" ? "draw" : answerUnit ? "numeric" : "auto",
+    drawHint: answerSpec?.type === "draw" ? String(answerSpec.draw?.hint ?? "") : "",
     unit: answerUnit ?? "",
     xLabel: g.xLabel ?? "", yLabel: g.yLabel ?? "",
     xMin: g.xMin ?? 0, xMax: g.xMax ?? 10, yMin: g.yMin ?? 0, yMax: g.yMax ?? 10, xStep: g.xStep ?? 1, yStep: g.yStep ?? 1,
@@ -45,6 +46,9 @@ export function withAnswerSettings(visualData, s) {
   let spec = null, unit = null;
   if (s.kind === "graph") {
     spec = { type: "graph", graph: { xLabel: String(s.xLabel).trim(), yLabel: String(s.yLabel).trim(), xMin: num(s.xMin), xMax: num(s.xMax), yMin: num(s.yMin), yMax: num(s.yMax), xStep: num(s.xStep), yStep: num(s.yStep) } };
+  } else if (s.kind === "draw") {
+    const hint = String(s.drawHint ?? "").trim().slice(0, 200);
+    spec = { type: "draw", draw: hint ? { hint } : {} }; // a drawing box; the model structure (if any) lives in correctAnswerData so students never receive it
   } else if (s.kind === "numeric" && String(s.unit).trim()) unit = String(s.unit).trim();
   if (!spec && !unit) return clean;
   const carrier = clean ?? { type: ANSWER_ONLY };

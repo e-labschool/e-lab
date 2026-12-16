@@ -1,0 +1,14 @@
+import { syllabusById, sectionsForLevel, displayCode } from "../src/lib/planner/syllabus.js";
+import { cleanRelated, relatedFor } from "../src/lib/resources/relatedSims.js";
+let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log("  ok  ", m); } else { fail++; console.log("  FAIL", m); } };
+const flat = (sections) => sections.flatMap((s) => s.units.flatMap((u) => u.subtopics.map((t) => ({ code: displayCode(t.code), label: t.title }))));
+const ib = flat(syllabusById("ib-dp").sections); const cie = syllabusById("cambridge-9701");
+ok(ib.some((t) => t.code === "S1.1") && ib.some((t) => t.code === "R3.4"), `IB tree has S1.1 ... R3.4 (${ib.length} topics)`);
+ok(flat(cie.sections).length > 10 && flat(cie.sections).every((t) => !/^C/.test(t.code)), "Cambridge topics show without the internal C prefix");
+const as = cie.sections.filter((s) => sectionsForLevel("AS").includes(s.label)), a = cie.sections.filter((s) => sectionsForLevel("A").includes(s.label));
+ok(as.length === 1 && a.length === 1 && as[0].label !== a[0].label, "AS and A Level stay separate sections");
+const sorted = [...ib].sort((x, y) => x.label.localeCompare(y.label)); ok(sorted[0].label.localeCompare(sorted.at(-1).label) < 0, "By topic list sorts A-Z");
+ok(JSON.stringify(cleanRelated({ b1: ["a", "a", "b", 3, ""], b2: [], b3: "x", "": ["z"] })) === '{"b1":["a","b"]}', "related map is tidied (duplicates, junk, empty bundles dropped)");
+ok(relatedFor({ b: ["x", "gone", "y"] }, "b", { x: { id: "x" }, y: { id: "y" } }).map((s) => s.id).join() === "x,y", "removed simulations silently disappear from a bundle card");
+ok(relatedFor(undefined, "b", {}).length === 0, "no settings yet is fine");
+console.log(`\nteach-tab: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

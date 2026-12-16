@@ -11,6 +11,7 @@ import { codeLabel } from "../../lib/planner/lessonLibrary.js";
 import { saveMaster } from "../../lib/decks/deckService.js";
 import { newId } from "../../lib/decks/deckModel.js";
 import { syllabusIdOfCodes } from "../../lib/planner/syllabus.js";
+import RelatedSims from "./RelatedSims.jsx";
 import CurriculumSwitch, { useCurriculumPref } from "../../components/planner/CurriculumSwitch.jsx";
 import TopicPicker from "../../components/planner/TopicPicker.jsx";
 
@@ -98,7 +99,7 @@ export default function TeacherResources() {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="font-display text-2xl font-semibold text-[var(--color-ink)]">Teacher resources</h1><span className="flex-1" />
         <div className="inline-flex overflow-hidden rounded-lg border border-[var(--color-line)]" role="tablist">
-          {[["files", "Files"], ["coverage", "Coverage map"]].map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} data-testid={`tab-${k}`} onClick={() => setTab(k)} className={`min-h-[44px] px-4 text-sm font-semibold ${tab === k ? "bg-[var(--color-ink)] text-white" : ""}`}>{l}</button>)}
+          {[["files", "Files"], ["coverage", "Coverage map"], ["related", "Related simulations"]].map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} data-testid={`tab-${k}`} onClick={() => setTab(k)} className={`min-h-[44px] px-4 text-sm font-semibold ${tab === k ? "bg-[var(--color-ink)] text-white" : ""}`}>{l}</button>)}
         </div>
       </div>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Drop files into a folder by type and tag each with the syllabus topics it covers. Teachers find them in their Resources tab and in the lesson planner, matched by topic.</p>
@@ -178,6 +179,8 @@ export default function TeacherResources() {
                   </li>); })}</ul>)}
             </div>
           </>}
+
+          {tab === "related" && <RelatedSims rows={allRows} />}
 
           {tab === "coverage" && (<>
             <CurriculumSwitch className="mb-3" value={covCur} onChange={(c) => setCovCur({ ...c })} />

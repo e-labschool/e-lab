@@ -76,7 +76,7 @@ export const SOURCE = "e-Lab Original";
 export const STIMULUS_TYPES = [
   "text", "table", "nuclide", "mass-spectrum", "bar-chart", "atom-diagram",
   "emission-spectrum", "energy-level-diagram", "orbital-shape", "orbital-box", "ionization-graph",
-  "proportionality-graph", "gas-particle-diagram", "apparatus-diagram",
+  "proportionality-graph", "multi-curve-graph", "gas-particle-diagram", "apparatus-diagram",
   "lewis-structure", "resonance", "vsepr", "dipole", "ion-grid", "electron-transfer",
   "bonding-triangle", "polymer", "sigma-pi", "chromatogram",
   "periodic-table-highlight", "colour-wheel", "organic-structure", "enantiomer-pair",

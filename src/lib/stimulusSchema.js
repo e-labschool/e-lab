@@ -68,6 +68,7 @@ export const STIMULUS_SCHEMA = {
   "multistep-energy-profile": { required: [], arrayFields: ["points"] },
   integrated: { required: [], arrayFields: ["blocks"] },
   "line-graph": { required: ["trend"], arrayFields: [] },
+  "multi-curve-graph": { required: [], arrayFields: ["series"] },
   "bond-comparison": { required: [], arrayFields: ["bonds"] },
   "dipole-comparison": { required: [], arrayFields: ["bonds"] },
   "hydrogen-bond": { required: [], arrayFields: ["molecules"] },
