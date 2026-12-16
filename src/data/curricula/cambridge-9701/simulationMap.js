@@ -6,7 +6,7 @@ export const CIE_SIM_MAP = Object.freeze({
   "mole-lab": ["C2.2", "C2.4"],
   "bonding-visualizer": ["C3.1", "C3.2", "C3.4"], "vsepr-explorer-3d": ["C3.5"], "intermolecular-forces-visualiser": ["C3.6"], "polarity-playground": ["C3.1", "C3.6"],
   "ideal-gas-simulation": ["C4.1"], "gas-laws-explorer": ["C4.1"], "explore-matter-and-states": ["C4.2"], "phase-change-heating-curve": ["C4.2"],
-  "equilibrium-lab": ["C7.1"], "neutralization-particle-visualizer": ["C7.2"], "h-oh-balance": ["C7.2", "C25.1"],
+  "equilibrium-lab": ["C7.1"], "voltaic-cell": ["C24.2"], "redox-basics": ["C6.1"], "displacement-lab": ["C6.1"], "electrolytic-cell": ["C24.1"], "fuel-cell": ["C24.2"], "neutralization-particle-visualizer": ["C7.2"], "h-oh-balance": ["C7.2", "C25.1"],
   "ph-calculator-visualizer": ["C25.1"], "titration-ph-curve": ["C25.1"], "equivalence-point": ["C25.1"], "buffer-action-visualizer": ["C25.1"],
   "chocolate-wrapping-rate": ["C8.1"], "collision-theory-visualizer": ["C8.1", "C8.2"],
   "functional-group-studio": ["C13.1"], "hybridisation-explorer": ["C13.3"], "isomerism-explorer": ["C13.4"],

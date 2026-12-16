@@ -38,7 +38,7 @@ const fast = () => { learnSc().tween.fast = true; expSc().tween.fast = true; };
 
 await test("registered: live, NOT featured, curriculum ib-dp only, topic Organic chemistry, syllabus R3.4, title matches, 35 live simulations, thumbnail", () => {
   const e = getCatalogueEntry("electrophilic-addition"); assert.ok(e); assert.equal(e.status, "live"); assert.equal(e.featured, false); assert.deepEqual([...e.curriculum], ["ib-dp", "cambridge-as-a-level"]); assert.equal(e.topic, "Organic chemistry"); assert.deepEqual([...e.syllabus], ["R3.4"]);
-  assert.ok(SIMULATION_REGISTRY["electrophilic-addition"]); assert.ok(SIMULATION_COMPONENTS["electrophilic-addition"]); assert.equal(getSimulationIdForTitle("Electrophilic Addition — Reactions & Mechanisms"), "electrophilic-addition"); assert.equal(SIMULATION_CATALOGUE.filter((x) => x.status === "live").length, 35);
+  assert.ok(SIMULATION_REGISTRY["electrophilic-addition"]); assert.ok(SIMULATION_COMPONENTS["electrophilic-addition"]); assert.equal(getSimulationIdForTitle("Electrophilic Addition — Reactions & Mechanisms"), "electrophilic-addition"); assert.equal(SIMULATION_CATALOGUE.filter((x) => x.status === "live").length, 40);
   assert.ok(fs.existsSync(new URL("../public/sim-thumbs/electrophilic-addition.webp", import.meta.url)), "thumbnail exists"); });
 await mount();
 console.log("Interface");

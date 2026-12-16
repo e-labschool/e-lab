@@ -41,6 +41,11 @@ export const SIMULATION_COMPONENTS = {
   "polymer-studio": lazy(() => import("../engines/polymer-studio/PolymerStudio.jsx")),
   "free-radical-substitution": lazy(() => import("../engines/free-radical-substitution/FreeRadicalSubstitution.jsx")),
   "mole-lab": lazy(() => import("../engines/mole-lab/MoleLab.jsx")),
+  "fuel-cell": lazy(() => import("../engines/fuel-cell/FuelCell.jsx")),
+  "electrolytic-cell": lazy(() => import("../engines/electrolytic-cell/ElectrolyticCell.jsx")),
+  "voltaic-cell": lazy(() => import("../engines/voltaic-cell/VoltaicCell.jsx")),
+  "redox-basics": lazy(() => import("../engines/redox-basics/RedoxBasics.jsx")),
+  "displacement-lab": lazy(() => import("../engines/displacement-lab/DisplacementLab.jsx")),
   "equilibrium-lab": lazy(() => import("../engines/equilibrium-lab/EquilibriumLab.jsx")),
   "spectroscopy-studio": lazy(() => import("../engines/spectroscopy-studio/SpectroscopyStudio.jsx")),
 };

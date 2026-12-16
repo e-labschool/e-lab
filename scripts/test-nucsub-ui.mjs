@@ -36,7 +36,7 @@ const setSelect = async (sel, v) => { const el = $(sel); const setter = Object.g
 console.log("Registration");
 await test("registered: live, NOT featured, curriculum ib-dp only (catalogue data), topic Organic chemistry, syllabus R3.4, title matches, 35 live simulations", () => {
   const e = getCatalogueEntry("nucleophilic-substitution"); assert.ok(e); assert.equal(e.status, "live"); assert.equal(e.featured, false); assert.deepEqual([...e.curriculum], ["ib-dp", "cambridge-as-a-level"]); assert.equal(e.topic, "Organic chemistry"); assert.deepEqual([...e.syllabus], ["R3.4"]);
-  assert.ok(SIMULATION_REGISTRY["nucleophilic-substitution"]); assert.ok(SIMULATION_COMPONENTS["nucleophilic-substitution"]); assert.equal(getSimulationIdForTitle("Nucleophilic Substitution — Reactions & Mechanisms"), "nucleophilic-substitution"); assert.equal(SIMULATION_CATALOGUE.filter((x) => x.status === "live").length, 35); });
+  assert.ok(SIMULATION_REGISTRY["nucleophilic-substitution"]); assert.ok(SIMULATION_COMPONENTS["nucleophilic-substitution"]); assert.equal(getSimulationIdForTitle("Nucleophilic Substitution — Reactions & Mechanisms"), "nucleophilic-substitution"); assert.equal(SIMULATION_CATALOGUE.filter((x) => x.status === "live").length, 40); });
 await mount();
 console.log("Interface");
 await test("title, subtitle and the Learn | Explore switch (no SN1 / SN2 / Compare tabs, no checkboxes for the mode)", () => { assert.equal(txt(".ns-title"), "Nucleophilic Substitution"); assert.equal(txt(".ns-subtitle"), "Reactions & Mechanisms");

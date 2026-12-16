@@ -164,6 +164,56 @@ const resources = [
     component: () => import("../engines/polymer-studio/PolymerStudio.jsx"),
   },
   {
+    id: "fuel-cell",
+    title: "Fuel Cells — Hydrogen, Methanol & Solid Oxide",
+    resourceType: "simulation",
+    categories: ["simulate","visualize","explore","teach"],
+    status: "live", // live | in-development | planned
+    description: "Acidic and alkaline hydrogen, methanol and solid-oxide fuel cells with continuous fuel and oxygen supply, ion movement, half-equations, E⦵ computed from ΔG⦵ and maximum efficiency.",
+    conceptIds: ["fuel-cells","electrochemical-cells","redox-half-equations"],
+    component: () => import("../engines/fuel-cell/FuelCell.jsx"),
+  },
+  {
+    id: "electrolytic-cell",
+    title: "Electrolytic Cells — Electrolysis",
+    resourceType: "simulation",
+    categories: ["simulate","visualize","explore","teach"],
+    status: "live", // live | in-development | planned
+    description: "Electrolysis of molten and aqueous electrolytes with inert or active electrodes: the products and the reasons (competing reactions, concentration), copper refining and electroplating, the minimum voltage and Faraday amounts.",
+    conceptIds: ["electrolysis","electrochemical-cells","redox-half-equations"],
+    component: () => import("../engines/electrolytic-cell/ElectrolyticCell.jsx"),
+  },
+  {
+    id: "voltaic-cell",
+    title: "Voltaic Cells",
+    resourceType: "simulation",
+    categories: ["simulate","visualize","explore","teach"],
+    status: "live", // live | in-development | planned
+    description: "Three tabs: primary cells (two-beaker metal cells with a salt bridge, dry, alkaline, silver oxide, lithium) and secondary cells (lead–acid, Li-ion, Ni–Cd, Ni–MH) that can be discharged and charged, and electrode potentials of eight metals measured against the standard hydrogen electrode, with half-equations, E⦵cell and ΔG⦵ computed from data-booklet values.",
+    conceptIds: ["electrochemical-cells","redox-half-equations","standard-electrode-potentials"],
+    component: () => import("../engines/voltaic-cell/VoltaicCell.jsx"),
+  },
+  {
+    id: "redox-basics",
+    title: "Redox Basics",
+    resourceType: "simulation",
+    categories: ["simulate","visualize","explore","teach"],
+    status: "live", // live | in-development | planned
+    description: "Two tabs: oxidation states (follow the electrons in five reactions, with oxidising and reducing agents computed) and a step-by-step half-equation balancer for acid and alkaline solutions that combines two halves into a full equation.",
+    conceptIds: ["redox-half-equations","oxidation-states"],
+    component: () => import("../engines/redox-basics/RedoxBasics.jsx"),
+  },
+  {
+    id: "displacement-lab",
+    title: "Displacement & Reactivity Lab",
+    resourceType: "simulation",
+    categories: ["simulate","visualize","explore","teach"],
+    status: "live", // live | in-development | planned
+    description: "Two tabs: metal + salt solution (displacement in eight solutions, a results table and a reactivity series built from your own tests) and metal + dilute acid, with every result explained by E⦵, E⦵cell and ΔG⦵.",
+    conceptIds: ["reactivity-series","standard-electrode-potentials"],
+    component: () => import("../engines/displacement-lab/DisplacementLab.jsx"),
+  },
+  {
     id: "equilibrium-lab",
     title: "Equilibrium Lab — Dynamic Balance",
     resourceType: "simulation",

@@ -1,0 +1,25 @@
+// Redox Basics model checks: oxidation states, electrons, balancing.  Run: node scripts/test-redox-basics.mjs
+import assert from "node:assert/strict";
+import { REACTIONS, osSum, analyse, isBalanced, HALVES, solve, finalState, stateBalanced, combine, coefOf, electronsOf, stateText } from "../src/engines/redox-basics/model.js";
+let n = 0; const t = (name, fn) => { try { fn(); n += 1; console.log("  ok  ", name); } catch (e) { process.exitCode = 1; console.log("  FAIL", name, "\n      ", e.message); } };
+console.log("oxidation states");
+t("in every species the oxidation states add up to the charge (neutral compounds 0, ions their charge)", () => { for (const r of REACTIONS) for (const { s } of [...r.left, ...r.right]) assert.equal(osSum(s), s.q, `${r.id} ${s.f}`); });
+t("every reaction's atoms and charge balance", () => { for (const r of REACTIONS) assert.ok(isBalanced(r), r.id); });
+t("electrons lost = electrons gained in every reaction (computed from oxidation-state changes)", () => { for (const r of REACTIONS) { const a = analyse(r); assert.ok(a.electrons > 0); assert.equal(a.electrons, a.electronsGained, r.id); } });
+t("CuO + H₂: Cu +2 → 0 reduced, H 0 → +1 oxidised, 2 electrons; H₂ is the reducing agent, CuO the oxidising agent", () => { const a = analyse(REACTIONS[0]); assert.equal(a.electrons, 2); assert.deepEqual(a.oxidised.map((x) => x.el), ["H"]); assert.deepEqual(a.reduced.map((x) => x.el), ["Cu"]); assert.deepEqual(a.reducingAgent, ["H₂"]); assert.deepEqual(a.oxidisingAgent, ["CuO"]); });
+t("blast furnace: Fe +3 → 0 (6 e⁻ gained), C +2 → +4 (6 e⁻ lost)", () => { const a = analyse(REACTIONS[2]); assert.equal(a.electrons, 6); });
+t("MnO₄⁻ + 5Fe²⁺: Mn +7 → +2 gains 5, Fe +2 → +3 loses 5 in total", () => { const a = analyse(REACTIONS[3]); assert.equal(a.electrons, 5); assert.equal(a.reduced[0].perAtom, 5); });
+t("spectators never change: K never; O changes only in Mg + O₂ (free O₂ → oxide); H only in CuO + H₂", () => { for (const r of REACTIONS) for (const c of analyse(r).changes) { assert.notEqual(c.el, "K"); if (c.el === "O") assert.equal(r.id, "mg-o2"); if (c.el === "H") assert.equal(r.id, "cuo-h2"); } });
+console.log("half-equation balancer");
+t("every half-equation ends with atoms AND charge balanced, with electrons added", () => { for (const h of HALVES) { const f = finalState(h); assert.ok(stateBalanced(f), h.id); assert.ok(electronsOf(f) >= 1, h.id); } });
+t("MnO₄⁻ (acid) = MnO₄⁻ + 8H⁺ + 5e⁻ → Mn²⁺ + 4H₂O", () => { const f = finalState(HALVES[0]); assert.equal(coefOf(f.L, "H⁺"), 8); assert.equal(coefOf(f.L, "e⁻"), 5); assert.equal(coefOf(f.R, "H₂O"), 4); });
+t("Cr₂O₇²⁻ (acid) needs 2Cr³⁺, 14H⁺, 6e⁻, 7H₂O", () => { const f = finalState(HALVES[1]); assert.equal(coefOf(f.R, "Cr³⁺"), 2); assert.equal(coefOf(f.L, "H⁺"), 14); assert.equal(coefOf(f.L, "e⁻"), 6); assert.equal(coefOf(f.R, "H₂O"), 7); });
+t("H₂O₂ → O₂ has no atoms other than O and H: it is an oxidation: H₂O₂ → O₂ + 2H⁺ + 2e⁻", () => { const f = finalState(HALVES[4]); assert.equal(coefOf(f.R, "H⁺"), 2); assert.equal(coefOf(f.R, "e⁻"), 2); });
+t("SO₃²⁻ + H₂O → SO₄²⁻ + 2H⁺ + 2e⁻", () => { const f = finalState(HALVES[3]); assert.equal(coefOf(f.L, "H₂O"), 1); assert.equal(coefOf(f.R, "H⁺"), 2); assert.equal(coefOf(f.R, "e⁻"), 2); });
+t("alkaline MnO₄⁻ → MnO₂ = MnO₄⁻ + 2H₂O + 3e⁻ → MnO₂ + 4OH⁻ (no H⁺ left)", () => { const f = finalState(HALVES[5]); assert.equal(coefOf(f.L, "H₂O"), 2); assert.equal(coefOf(f.L, "e⁻"), 3); assert.equal(coefOf(f.R, "OH⁻"), 4); assert.equal(coefOf(f.L, "H⁺") + coefOf(f.R, "H⁺"), 0); });
+t("the answer given at each step is what the next state actually adds", () => { for (const h of HALVES) for (const s of solve(h)) assert.ok(s.state && (s.answer === null || s.answer > 0), `${h.id} ${s.id}`); });
+t("combining each half with its partner gives a balanced equation with no electrons left", () => { for (const h of HALVES) { const c = combine(h, HALVES.find((x) => x.id === h.partner)); assert.ok(c.balanced, `${h.id}: ${c.text}`); } });
+t("MnO₄⁻ + Fe²⁺: x1 and x5, 5 electrons: MnO₄⁻ + 8H⁺ + 5Fe²⁺ → Mn²⁺ + 4H₂O + 5Fe³⁺", () => { const c = combine(HALVES[0], HALVES[2]); assert.equal(c.electrons, 5); assert.equal(coefOf(c.overall.L, "Fe²⁺"), 5); assert.equal(coefOf(c.overall.R, "Fe³⁺"), 5); assert.equal(coefOf(c.overall.L, "H⁺"), 8); });
+t("Cr₂O₇²⁻ + Fe²⁺: x1 and x6; H₂O₂ + MnO₄⁻: x5 and x2 (10 electrons)", () => { const c = combine(HALVES[1], HALVES[2]); assert.equal(c.electrons, 6); assert.equal(coefOf(c.overall.L, "Fe²⁺"), 6); const d = combine(HALVES[4], HALVES[0]); assert.equal(d.electrons, 10); assert.equal(d.oxidationX, 5); assert.equal(d.reductionX, 2); });
+t("alkaline pair: 2MnO₄⁻ + 4H₂O + 6I⁻ → 2MnO₂ + 8OH⁻ + 3I₂", () => { const c = combine(HALVES[5], HALVES[6]); assert.equal(c.electrons, 6); assert.equal(coefOf(c.overall.R, "MnO₂"), 2); assert.equal(coefOf(c.overall.R, "I₂"), 3); assert.equal(coefOf(c.overall.R, "OH⁻"), 8); });
+console.log(`\n${n} redox-basics model checks passed${process.exitCode ? " (WITH FAILURES)" : ""}`);

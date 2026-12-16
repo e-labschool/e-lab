@@ -39,7 +39,7 @@ console.log("Registration");
 await test("registered: live, NOT featured, ib-dp only, Organic chemistry, S3.2, title matches, 35 live simulations, thumbnail", () => {
   assert.ok(SIMULATION_REGISTRY["functional-group-studio"]); assert.ok(SIMULATION_COMPONENTS["functional-group-studio"]); assert.equal(getSimulationIdForTitle("Functional Group Studio — Explore, Build & Identify"), "functional-group-studio");
   const e = getCatalogueEntry("functional-group-studio"); assert.equal(e.topic, "Organic chemistry"); assert.deepEqual(e.syllabus, ["S3.2"]); assert.equal(e.featured, false); assert.equal(e.status ?? "live", "live");
-  assert.equal(SIMULATION_CATALOGUE.filter((x) => x.status === "live").length, 35); assert.ok(fs.existsSync("public/sim-thumbs/functional-group-studio.webp"), "thumbnail"); });
+  assert.equal(SIMULATION_CATALOGUE.filter((x) => x.status === "live").length, 40); assert.ok(fs.existsSync("public/sim-thumbs/functional-group-studio.webp"), "thumbnail"); });
 await test("independent: its engine imports no other simulation's UI and Hydrocarbon Studio is not a prerequisite", () => {
   const files = fs.readdirSync("src/engines/functional-group-studio", { recursive: true }).filter((f) => /\.(jsx?|mjs)$/.test(f)); const bad = [];
   for (const f of files) { const s = fs.readFileSync(`src/engines/functional-group-studio/${f}`, "utf8"); for (const m of s.matchAll(/from "(\.\.\/)+([a-z-]+)\/([^"]+)"/g)) { if (/^(hydrocarbon-studio|isomerism-explorer)$/.test(m[2]) && /\.jsx$/.test(m[3]) && !/scene\/MolStage|scene\/MolModel/.test(m[3])) bad.push(`${f}: ${m[0]}`); } }
