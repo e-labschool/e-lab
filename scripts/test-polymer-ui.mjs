@@ -68,7 +68,7 @@ await test("tray labels are never cut in the middle of a word: no label is split
 await test("two monomers side by side: NOTHING is committed yet; the Polymerise button appears; pressing it plays, then commits a chain of 2 (C=C became C–C), atom ids kept", async () => {
   await tap("tile-mon-chloroethene"); const [a, b] = AD().ws().bodies; assert.equal(AD().ws().bodies.length, 2); const ids = new Set([...a.graph.atoms, ...b.graph.atoms].map((x) => x.id));
   AD().stageDimer({ id: a.id, mol: a.mol, pose: a.pose }, { id: b.id, mol: b.mol }); await tick(120); assert.ok(AD().anim(), "staged"); assert.equal(AD().ws().bodies.length, 2, "not committed before Polymerise"); assert.ok($(T("polymerise")), "Polymerise button"); assert.ok($(T("step-caption")).textContent.length > 10); assert.ok($(T("step-cancel")));
-  assert.ok($(T("polymerise")).textContent.trim().length > 0); await click(T("polymerise")); await until(() => AD().ws().bodies.length === 1 && !AD().anim(), 9000, "commit"); const ch = AD().ws().bodies[0]; assert.equal(ch.kind, "chain"); assert.ok(ch.chain.units.every((u) => C.bondOfId(ch.graph, u.sigma).order === 1));
+  assert.ok($(T("polymerise")).textContent.trim().length > 0); await click(T("polymerise")); await until(() => AD().ws().bodies.length === 1 && !AD().anim() && !$(T("polymerise")), 9000, "commit reflected in the DOM"); const ch = AD().ws().bodies[0]; assert.equal(ch.kind, "chain"); assert.ok(ch.chain.units.every((u) => C.bondOfId(ch.graph, u.sigma).order === 1));
   for (const id of ids) if (ch.graph.atoms.some((x) => x.id === id)) assert.ok(true); assert.ok(!$(T("polymerise"))); });
 await test("Cancel puts the molecules back untouched (no commit), and Undo / Redo still work around staged steps", async () => {
   AD().clear(); await tick(60); await tap("tile-mon-ethene"); await tap("tile-mon-ethene"); const [a, b] = AD().ws().bodies; const snap = JSON.stringify(AD().ws().bodies.map((x) => [x.id, x.kind])); AD().stageDimer({ id: a.id, mol: a.mol, pose: a.pose }, { id: b.id, mol: b.mol }); await tick(100); assert.ok(AD().anim()); await click(T("step-cancel")); assert.ok(!AD().anim()); assert.equal(JSON.stringify(AD().ws().bodies.map((x) => [x.id, x.kind])), snap); });
@@ -138,5 +138,23 @@ await test("Structure has exactly three kinds: linear, branched, cross-linked; e
   const kinds = $$(`${T("st-type")} [role=radio]`).map((b) => b.textContent); assert.equal(kinds.length, 3); assert.match(txt(T("qual-chip")), /[Cc]oarse/); const seen = new Set();
   for (const k of ["linear", "branched", "crosslinked"]) { ST().setType(k); await tick(80); assert.ok($(T("st-net")), k); assert.ok(txt(T("st-text")).length > 40, k); assert.ok(!/\b\d+\s?(kJ|MPa|GPa|°C|K\b|N\b)/.test(txt(T("st-text"))), k); seen.add($(T("st-head")).textContent); } assert.equal(seen.size, 3); });
 await test("no Repeating Unit tab, no IMF / packing / material-class pictures left", () => { assert.ok(!$(T("tab-repeat"))); assert.ok(!$(T("pr-act-imf"))); assert.ok(!/hydrogen[- ]bond lines|packing/i.test($(T("tab-structure")).textContent)); });
+await test("Batch 12 addition checkpoints inspect the actual frame, even during presentation", async () => {
+  await goTab("addition"); await setMode("add","learn"); await click(T("learn-item-ethene"));
+  await click(T("reaction-checkpoint-0")); assert.equal(AD().frame().phase,"approach");
+  await click(T("reaction-checkpoint-1")); assert.equal(AD().frame().phase,"transition");
+  await click(T("reaction-checkpoint-2")); assert.equal(AD().frame().phase,"product");
+  assert.match(txt(T("reaction-evidence")),/3/); assert.match(txt(T("reaction-evidence")),/None released/);
+  await click(T("rep-skeletal")); await click(T("reaction-checkpoint-1")); assert.equal(P().state().rep,"3d");
+  await click(T("present")); assert.ok($(T("reaction-timeline"))); await click(T("reaction-checkpoint-0")); assert.equal(AD().frame().phase,"approach");
+  await click(T("present"));
+});
+await test("Batch 12 condensation checkpoints show one correct small molecule per bond and conserve atoms", async () => {
+  await goTab("condensation"); await setMode("con","learn");
+  await click(T("learn-item-pet")); await click(T("reaction-checkpoint-1")); assert.equal(CO().frame().phase,"transition");
+  assert.match(txt(T("reaction-evidence")),/1 H₂O per join/);
+  await click(T("reaction-checkpoint-2")); assert.match(txt(T("reaction-evidence")),/1 H₂O released/); assert.match(txt(T("reaction-evidence")),/Same atoms before and after/);
+  await click(T("learn-item-acylcl")); await click(T("reaction-checkpoint-2")); assert.match(txt(T("reaction-evidence")),/1 HCl released/);
+  await click(T("reaction-checkpoint-0")); assert.equal(CO().frame().phase,"approach");
+});
 await test("no console errors during the whole run", () => { assert.deepEqual(errors, []); });
 console.log(`\n${passed} passed, ${failed} failed`); console.error = realErr; mounted?.root.unmount(); process.exit(failed ? 1 : 0);

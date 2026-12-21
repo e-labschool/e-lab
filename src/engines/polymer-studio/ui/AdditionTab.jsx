@@ -4,6 +4,7 @@ import { Tray, LearnList, NextBar, MiniPicture, MoleculeTools, ResetView, ModeSw
 import PolyStage, { CoarseChain } from "./PolyStage.jsx";
 import StageOverlay from "./StageOverlay.jsx";
 import StepBar from "./StepBar.jsx";
+import ReactionTimeline from "./ReactionTimeline.jsx";
 import useUnitTools, { chainLikeOf } from "./useUnitTools.js";
 import { overlayFromScene, stepState, visibleGhosts, worldOf, focusPoint, shiftPose, FOCUS_FIT } from "./sceneItems.js";
 import { Btn, Seg, Popover } from "./parts.jsx";
@@ -241,11 +242,12 @@ export default function AdditionTab({ ctx }) {
       <main className={"ps-main has-left" + (explore && !trayOpen ? " tray-closed" : "") + (present ? " is-present" : "")} data-testid="ps-main">
         {!present && left}
         <div className="ps-center le-center">
-          {stepBar}
           {unitsBar}
           <div className="ps-ws le-fill" data-testid="ps-workspace">{stageEl}
             {explore && <div className="ps-bottom"><div className={"ps-msg" + (msg?.tone ? ` is-${msg.tone}` : "")} role="status" aria-live="polite" data-testid="ps-msg">{hint}</div></div>}
           </div>
+          {stepBar}
+          {stepOn && stepTr && <ReactionTimeline transition={stepTr} t={A.t} playing={A.playing} onScrub={(t) => { need3d(); A.set(t); }} onPlay={explore ? null : () => { need3d(); A.play(A.t >= 0.999 ? 0 : A.t); }} onPause={A.stop} units={explore ? (anim?.after ? `${anim.after.n - 1} + 1 → ${anim.after.n}` : null) : learn ? `${learn.chain.n} + 1 → ${learn.after.n}` : null} />}
           {!explore && <NextBar index={lix} total={ADDITION_LEARN.length} busy={A.playing} title={learn ? eq : undefined} caption={learn && stepScene ? `${captionOf(stepScene, A.t)}${radical ? ` ${noteFor(stepScene)}` : ` ${additionById(learn.monId).name} → ${additionById(learn.monId).polymer}.`}` : undefined} endHint="That was the last example. Try Explore: bring two monomers together and press Polymerise."
             onNext={learnNext} onBack={() => go(Math.max(0, lix - 1))} onReplay={replayLearn} onFinish={() => { setMode("explore"); setMsg(null); }} testId="ps-nextbar" />}
         </div>

@@ -1,3 +1,5 @@
+import { useId } from "react";
+import { pointOnCurve } from "./evidence.js";
 import { labelRadius, DEG } from "./frame.js";
 import { BE_COLORS, BE_NAMES, bondElectronState } from "../shared-3d/bondElectrons.js";
 
@@ -36,19 +38,35 @@ function arrowEnd(end, idx, bidx, toward) {
   if (end.type === "lp") { const d = dir(end.deg ?? 0); const r = labelRadius(a.el) + 0.26; return [a.x + d[0] * r, a.y + d[1] * r]; }
   const d = dir(end.side ?? 0); const r = labelRadius(a.el) + 0.2; void toward; return [a.x + d[0] * r, a.y + d[1] * r];
 }
-function Curly({ ar, frame, color }) {
+function Curly({ ar, frame, color, markers, trace }) {
   const idx = frame.atomIndex; const bidx = frame.bondIndex; const from = arrowEnd(ar.from, idx, bidx); let to = arrowEnd(ar.to, idx, bidx);
+  // A full electron-pair arrow creating a new bond aims at the accepting atom
+  // when reactants are still separated; it must not stop mid-air between species.
+  if (ar.kind !== "half" && ar.to.type === "bond" && !bidx[`${ar.to.a}|${ar.to.b}`] && !bidx[`${ar.to.b}|${ar.to.a}`]) {
+    const sourceIds = ar.from.type === "bond" ? [ar.from.a,ar.from.b] : [ar.from.atom];
+    const accept = [ar.to.a,ar.to.b].find(id=>!sourceIds.includes(id));
+    if (accept) { const a=idx[accept]; const dx=from[0]-a.x,dy=from[1]-a.y; const L=Math.hypot(dx,dy)||1; const r=labelRadius(a.el)+.18; to=[a.x+dx/L*r,a.y+dy/L*r]; }
+  }
   if (ar.from.type === "bond" && ar.to.type === "atom") { const a = idx[ar.to.atom]; const d = dir(ar.to.side ?? 0); to = [a.x + d[0] * (labelRadius(a.el) + 0.22), a.y + d[1] * (labelRadius(a.el) + 0.22)]; }
   const [x1, y1] = P(from); const [x2, y2] = P(to); const dx = x2 - x1; const dy = y2 - y1; const L = Math.hypot(dx, dy) || 1;
   let nx = dy / L; let ny = -dx / L; const wantUp = (ar.bend ?? 1) >= 0; if ((ny < 0) !== wantUp) { nx = -nx; ny = -ny; } // bulge upward (bend > 0) or downward (bend < 0) on the screen
   const h = Math.max(42, Math.min(120, L * 0.42)); const cx = (x1 + x2) / 2 + nx * h; const cy = (y1 + y2) / 2 + ny * h;
-  return <path d={`M${f1(x1)},${f1(y1)} Q${f1(cx)},${f1(cy)} ${f1(x2)},${f1(y2)}`} fill="none" stroke={color} strokeWidth="6.5" strokeLinecap="round" markerEnd={ar.kind === "half" ? "url(#mech-half)" : "url(#mech-ah)"} data-testid={`mech-arrow-${ar.id}`} data-arrow={ar.id} data-kind={ar.kind === "half" ? "half" : "full"} />;
+  const half = ar.kind === "half";
+  const dot = trace == null ? null : pointOnCurve({ x1,y1,cx,cy,x2,y2 },trace);
+  const len = dot ? Math.hypot(dot.dx,dot.dy) || 1 : 1;
+  const nx2 = dot ? -dot.dy/len*10 : 0, ny2 = dot ? dot.dx/len*10 : 0;
+  return <g>
+    <path d={`M${f1(x1)},${f1(y1)} Q${f1(cx)},${f1(cy)} ${f1(x2)},${f1(y2)}`} fill="none" stroke={color} strokeWidth="6.5" strokeLinecap="round" markerEnd={`url(#${half ? markers.half : markers.full})`} data-testid={`mech-arrow-${ar.id}`} data-arrow={ar.id} data-kind={half ? "half" : "full"} />
+    {dot && <g data-testid={`mech-trace-${ar.id}`} data-electrons={half ? 1 : 2} pointerEvents="none">
+      {(half ? [0] : [-1,1]).map((side,i) => <circle key={i} cx={f1(dot.x+side*nx2)} cy={f1(dot.y+side*ny2)} r={half ? 10 : 8} fill="#0e7490" stroke="#fff" strokeWidth="3"/>)}
+    </g>}
+  </g>;
 }
 
 /** The two bonding electrons ON a bond (same maths as the 3D <BondElectrons/>): two big dots, amber and blue, side by side along the bond (t = 0), or the pair arriving at one atom (t = 1). */
 function BondDots({ be, A, B, ra, rb, ink }) {
-  const st = bondElectronState({ A: [A[0], A[1], 0], B: [B[0], B[1], 0], mode: be.mode, to: be.to === be.a ? "a" : "b", t: 0, rA: ra, rB: rb });
-  return (<g data-be-bond={`${be.a}|${be.b}`} data-be-mode={be.mode} data-be-state="intact">{st.dots.map((d) => <circle key={d.id} cx={f1(d.pos[0])} cy={f1(d.pos[1])} r="10.5" fill={d.color} stroke={ink === "#fff" ? "#fff" : "#0f172a"} strokeWidth="2.5" data-be={BE_NAMES[d.id]} />)}</g>);
+  const st = bondElectronState({ A: [A[0]/S, A[1]/S, 0], B: [B[0]/S, B[1]/S, 0], mode: be.mode, to: be.to === be.a ? "a" : "b", t: 0, rA: ra/S, rB: rb/S });
+  return (<g data-be-bond={`${be.a}|${be.b}`} data-be-mode={be.mode} data-be-state="intact">{st.dots.map((d) => <circle key={d.id} cx={f1(d.pos[0]*S)} cy={f1(d.pos[1]*S)} r="9" fill={d.color} stroke={ink === "#fff" ? "#fff" : "#0f172a"} strokeWidth="2.5" data-be={BE_NAMES[d.id]} />)}</g>);
 }
 /** Per-atom tints for ONE row: which atoms hold the bonding electrons of a bond that has broken (after) / is about to form (before). */
 function tintsFor(frame, ri, atomsOfRow) {
@@ -58,12 +76,14 @@ function tintsFor(frame, ri, atomsOfRow) {
     else { if (A) out[A.id] = { ...(out[A.id] ?? {}), dot: 0 }; if (B) out[B.id] = { ...(out[B.id] ?? {}), dot: 1 }; } }
   return out;
 }
-export default function MechanismFigure({ frame, ink = "#111827", arrowColor = "#c0261b", label, className = "mech-svg", phase = null }) {
+export default function MechanismFigure({ frame, ink = "#111827", arrowColor = "#c0261b", label, className = "mech-svg", phase = null, trace = null, hideProducts = false }) {
   const pad = 0.5; const W = frame.width; const H = frame.height; const x0 = -pad * S; const y0 = -pad * S; const vw = (W + pad * 2) * S; const vh = (H + pad * 2) * S;
-  const rows = frame.rows;
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, ""); const markers = { full: `mech-ah-${uid}`, half: `mech-half-${uid}`, rx: `mech-rx-${uid}` };
+  const rows = hideProducts ? frame.rows.slice(0,1) : frame.rows;
+  const showH = hideProducts && rows[0]?.extent ? (-rows[0].extent.y0 + pad*2 + .35)*S : vh;
   return (
-    <svg className={className} data-phase={phase ?? undefined} viewBox={`${x0} ${y0} ${vw} ${vh}`} role="img" aria-label={label ?? frame.title} data-testid="mech-figure" data-frame={frame.id} preserveAspectRatio="xMidYMid meet">
-      <defs><marker id="mech-ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill={arrowColor} /></marker><marker id="mech-half" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L10,5 L1,5 z" fill={arrowColor} /></marker><marker id="mech-rx" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.6" markerHeight="4.6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill={ink} /></marker></defs>
+    <svg className={className} data-phase={phase ?? undefined} viewBox={`${x0} ${y0} ${vw} ${showH}`} role="img" aria-label={label ?? frame.title} data-testid="mech-figure" data-frame={frame.id} preserveAspectRatio="xMidYMid meet">
+      <defs><marker id={markers.full} viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill={arrowColor} /></marker><marker id={markers.half} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1,1 L8,5" fill="none" stroke={arrowColor} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></marker><marker id={markers.rx} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.6" markerHeight="4.6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill={ink} /></marker></defs>
       {rows.map((row, ri) => (<g key={ri} data-row={ri}>
         {row.map((it, i) => {
           if (it.type === "plus") { const [x, y] = P([(it.x0 + it.x1) / 2, it.y]); return <text key={i} x={f1(x)} y={f1(y + 16)} textAnchor="middle" fontSize="54" fontWeight="700" fill={ink}>+</text>; }
@@ -76,8 +96,8 @@ export default function MechanismFigure({ frame, ink = "#111827", arrowColor = "
             {it.type === "ts" && (() => { const [bx0, by0] = P([it.bb.x0 - 0.25, it.bb.y1 + 0.1]); const [bx1, by1] = P([it.bb.x1 + 0.35, it.bb.y0 - 0.1]); const q = it.charge; return (<g data-testid="mech-ts-bracket"><path d={`M${f1(bx0 + 26)},${f1(by0)} H${f1(bx0)} V${f1(by1)} H${f1(bx0 + 26)}`} fill="none" stroke={ink} strokeWidth="6" /><path d={`M${f1(bx1 - 26)},${f1(by0)} H${f1(bx1)} V${f1(by1)} H${f1(bx1 - 26)}`} fill="none" stroke={ink} strokeWidth="6" /><text x={f1(bx1 + 10)} y={f1(by0 + 14)} fontSize="56" fontWeight="800" fill={ink} data-testid="mech-ts-dagger">‡{q ? (q < 0 ? (q < -1 ? `${-q}−` : "−") : (q > 1 ? `${q}+` : "+")) : ""}</text></g>); })()}
           </g>);
         })}
-        {ri < rows.length - 1 && (() => { const [x, y] = P([frame.width / 2, (rows[ri].extent.y0 + rows[ri + 1].extent.y1) / 2]); return <line x1={f1(x)} y1={f1(y - 38)} x2={f1(x)} y2={f1(y + 38)} stroke={ink} strokeWidth="6" markerEnd="url(#mech-rx)" data-testid="mech-reaction-arrow" />; })()}
+        {ri < rows.length - 1 && (() => { const [x, y] = P([frame.width / 2, (rows[ri].extent.y0 + rows[ri + 1].extent.y1) / 2]); return <line x1={f1(x)} y1={f1(y - 38)} x2={f1(x)} y2={f1(y + 38)} stroke={ink} strokeWidth="6" markerEnd={`url(#${markers.rx})`} data-testid="mech-reaction-arrow" />; })()}
       </g>))}
-      {frame.arrows.map((ar) => <Curly key={ar.id} ar={ar} frame={frame} color={arrowColor} />)}
+      {frame.arrows.map((ar) => <Curly key={ar.id} ar={ar} frame={frame} color={arrowColor} markers={markers} trace={trace} />)}
     </svg>);
 }

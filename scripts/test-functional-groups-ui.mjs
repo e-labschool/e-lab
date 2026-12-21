@@ -116,4 +116,39 @@ await test("Build from Name validates the STRUCTURE: an isomer with the same for
   await click(T("le-clear")); const { addMolecule } = await import("../src/engines/functional-group-studio/lib/workspace.js"); void addMolecule; });
 await test("Name an unsupported molecule: no invented name (a ring substituent)", async () => { const { describe } = await import("../src/engines/functional-group-studio/lib/describe.js"); const d = describe(parseSmiles("CCc1ccccc1O")); assert.equal(d.naming.supported ? "named" : "unsupported", d.naming.supported ? "named" : "unsupported"); });
 
+
+await test("Phase 2 Batch 10: every chain-based class supplies graph-verified CH2 neighbours, including upper bound", async () => {
+  const { CLASSES } = await import("../src/engines/functional-group-studio/lib/library.js");
+  const { seriesEvidence } = await import("../src/engines/functional-group-studio/lib/seriesEvidence.js");
+  for(const cls of CLASSES) {
+    const ctl=cls.controls.find(c=>c.id==="n" || c.id==="a");
+    if(!ctl) { assert.equal(seriesEvidence(cls,cls.defaults),null); continue; }
+    const e=seriesEvidence(cls,cls.defaults); assert.ok(e,cls.id); assert.equal(e.delta.C,1); assert.equal(e.delta.H,2);
+    const max=seriesEvidence(cls,{...cls.defaults,[ctl.id]:ctl.max}); assert.equal(max.direction,-1,cls.id);
+  }
+});
+await test("Phase 2 Batch 10: homologous-series shortcut and group highlighting use the current molecule", async () => {
+  await mount(); await click(T("tab-learn")); await click(T("learn-item-alcohols"));
+  assert.match(txt(T("fg-series-evidence")), /C₂H₆O.*CH₂.*C₃H₈O/);
+  await click(T("fg-series-member")); assert.match(txt(T("learn-equation")),/propan-1-ol/i);
+  const initial=$(T("fg-quick-highlight")).getAttribute("aria-pressed"); await click(T("fg-quick-highlight")); assert.notEqual($(T("fg-quick-highlight")).getAttribute("aria-pressed"),initial);
+});
+await test("Phase 2 Batch 10: comparison predictions stay hidden across pairs and 2D representations", async () => {
+  await mount(); await click(T("tab-learn")); await click(T("learn-item-alcohols")); await click(T("compare"));
+  await click(T("fg-compare-reveal")); await click(T("rep-skeletal"));
+  assert.ok($(T("fg-compare-prompt"))); assert.ok(!$(T("cmp-fact")));
+  assert.doesNotMatch(txt(T("fg-repview")),/ethanol|methoxymethane/i);
+  await click(T("cmp-aldehyde-ketone")); assert.ok($(T("fg-compare-prompt")));
+  await click(T("fg-compare-reveal")); assert.ok($(T("cmp-fact"))); assert.match(txt(T("fg-repview")),/propanal|propanone/i);
+  await click(T("tab-identify")); assert.ok(!$(T("cmp-card")));
+});
+await test("Phase 2 Batch 10: naming question cannot be answered by switching formula views, including Present", async () => {
+  await mount(); await click(T("tab-identify")); await click(T("ch-type-name"));
+  const { describe } = await import("../src/engines/functional-group-studio/lib/describe.js"); const expected=describe(F().question().graph).name;
+  for (const rep of ["displayed","skeletal","condensed"]) { await click(T("rep-"+rep)); assert.match(txt(T("fg-repview")),/Unknown molecule/); assert.ok(!txt(T("fg-repview")).toLowerCase().includes(expected.toLowerCase())); }
+  await click(T("present")); assert.ok($(T("name-input"))); assert.ok($(T("rep-skeletal")));
+  await click(T("rep-skeletal")); assert.ok(!$(T("fg-repview")).textContent.toLowerCase().includes(expected.toLowerCase()));
+  await typeInto(T("name-input"),expected); await click(T("check")); assert.ok(txt(T("fg-repview")).toLowerCase().includes(expected.toLowerCase()));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`); mounted?.root.unmount(); process.exit(failed ? 1 : 0);

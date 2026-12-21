@@ -53,7 +53,6 @@ export default function Workspace({ ctl, view, stageApi, reduced, testId = "ns",
           {(view.current.lonePairs || view.current.arrows) && <ArrowLayer ctl={ctl} apiRef={stageApi} lonePairs={!!view.current.lonePairs} arrows={!!view.current.arrows} reduced={reduced} />}
           {!present && (view.current.kinetics || view.current.takeaways || view.current.mech2d || view.current.orbitals || view.current.tryit || view.current.faces || view.current.stability) && (<div className="ns-cards">{view.current.tryit && <TryIt ctl={ctl} onClose={() => onViewChange?.({ tryit: false })} />}{view.current.faces && sys.mech === "sn1" && <Faces ctl={ctl} onClose={() => onViewChange?.({ faces: false })} />}{view.current.stability && sys.mech === "sn1" && <Stability onClose={() => onViewChange?.({ stability: false })} />}{view.current.orbitals && <Orbitals ctl={ctl} view={view} onChange={(p) => onViewChange?.(p)} onClose={() => onViewChange?.({ orbitals: false })} />}{view.current.mech2d && <Mechanism2D ctl={ctl} onClose={() => onViewChange?.({ mech2d: false })} />}{view.current.kinetics && <Kinetics ctl={ctl} onClose={() => onViewChange?.({ kinetics: false })} />}{view.current.takeaways && <Takeaways ctl={ctl} onClose={() => onViewChange?.({ takeaways: false })} />}</div>)}
           {view.current.energy && !present && <EnergyProfile ctl={ctl} reduced={reduced} onClose={() => onViewChange?.({ energy: false })} />}
-          {drawer}
           {learn && !present && <details className="ns-fine ns-fine-info" data-testid="ns-fine-info"><summary>Details</summary><InfoRow ctl={ctl} view={view} explain={explain} hint={message} hideNu={hideNu} measure={showMeasure && !hideNu && view.current.measure !== false ? r : null} ts={ts} /></details>}
           {!hideNu && (learn
             ? <details className="ns-fine ns-fine-ctl" data-testid="ns-fine"><summary>Fine control</summary>
@@ -85,6 +84,7 @@ export default function Workspace({ ctl, view, stageApi, reduced, testId = "ns",
               <Btn on={ctl.face < 0} onClick={() => ctl.attackFace(-1, { reduced })} testId={`${testId}-face-opposite`} className="ns-mini" label="Attack the opposite face">Opposite face</Btn>
             </div>)}
         </NucStage>
+        {drawer}
         {children}
       </div>
       {mode === "steps" && !present && (

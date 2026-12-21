@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { FlaskConical, Hammer } from "lucide-react";
+import { useIsDark } from "../mole-lab/ui/hooks.js";
 import InteractiveFrame from "../../components/interactive-shell/InteractiveFrame.jsx";
 import SimulationDashboard, { DashboardTabs } from "../../components/simulation/SimulationDashboard.jsx";
 import { RichExplain } from "./components/Sci.jsx";
@@ -30,23 +31,24 @@ const TABS = [
   { id: "molecules", label: "2. Molecule Explorer", sub: "Watch the sequence", title: "Step through the hybridisation and orbital overlap of a molecule" },
 ];
 
-/** Visual theme: "dark" (navy) is the SAME default as VSEPR_THEME in VSEPRExplorer3D.jsx, so both simulations look consistent. */
+/** Legacy navy theme constant; the live workspace follows the site theme. */
 export const HYBRIDISATION_THEME = "dark";
 
 function Workspace() {
+  const theme = useIsDark() ? "dark" : "light";
   const [tab, setTab] = useState("lab");
-  const lab = useOrbitalLab();
-  const mol = useMoleculeExplorer({ active: tab === "molecules" });
+  const lab = useOrbitalLab({themeVersion:theme});
+  const mol = useMoleculeExplorer({ active: tab === "molecules", themeVersion:theme });
   const parts = tab === "lab" ? lab : mol;
   return (
-    <div className="hy-theme" data-hy-theme={HYBRIDISATION_THEME}>
+    <div className="hy-theme" data-hy-theme={theme}>
       <SimulationDashboard
         title="Hybridisation Explorer (3D)" subtitle="S2.2 The Covalent Model" role="region" ariaLabel="Hybridisation Explorer" testId="hybridisation-workspace" id="hy-root"
         onReset={parts.onReset} graphShown={parts.graphShown} graphWide={false} graphId="hy-right"
         tabs={(
           <DashboardTabs
             ariaLabel="Hybridisation Explorer sections" idPrefix="hy-tab" value={tab} onChange={setTab} testId="hybridisation-tabs"
-            tabs={TABS.map((t) => ({ ...t, testId: `tab-${t.id}`, ...TAB_STYLE[t.id] }))}
+            tabs={TABS.map((t) => ({ ...t, testId: `tab-${t.id}`, ...TAB_STYLE[t.id], ...(theme==="light"?{soft:"#eaf1ff",border:"#b9cbed",text:"#284c8c",solid:"#275ab7"}:{}) }))}
           />
         )}
         controls={<div key={`l${tab}`} className="hy-left-wrap" style={{ height: "100%", minHeight: 0 }}>{parts.controls}</div>}

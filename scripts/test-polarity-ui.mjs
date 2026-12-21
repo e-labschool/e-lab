@@ -185,5 +185,18 @@ await test("tabs are real buttons, in the tab order, with a visible reset; the w
 });
 await test("the sim is registered with a title that matches the catalogue label (Open in New Tab resolves)", () => { assert.equal(getSimulationIdForTitle(SIMULATION_CATALOGUE.find((x) => x.id === "polarity-playground").label), "polarity-playground"); });
 
+await test("Batch 6: 2D bond animation really pauses, resumes, and supports a manual progress slider", async () => {
+  await click("#pp-tab-bond"); await click(T("bond-reset"));
+  const seek='input[aria-label="Electron density animation progress"]'; assert.ok($(T("pp-teaching-diagram")));
+  await click(T("play")); await tick(120); assert.match($(T("play")).textContent,/Pause/);
+  await click(T("play")); const before=Number($(seek).value); await tick(140); assert.equal(Number($(seek).value),before);
+  await click(T("play")); await tick(150); assert.ok(Number($(seek).value)>before);
+  await setValue(seek,.8); assert.ok(Math.abs(Number($(seek).value)-.8)<.02);
+});
+await test("Batch 6: each vector checkpoint can be selected directly, and cancellation is projected", async () => {
+  await click("#pp-tab-molecule"); await click(T("mol-co2")); await click(T("mol-mode-overall"));
+  await click(T("vector-step-0")); assert.match(txt(T("stage-label")),/Step 1/); await tick(150); assert.match(txt(T("stage-label")),/Step 1/);
+  await click(T("vector-step-5")); assert.match(txt(T("net-zero-banner")),/μ = 0/); assert.match(txt(T("pp-teaching-diagram")),/μ = 0/);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

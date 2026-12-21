@@ -47,7 +47,7 @@ export default function Stage6({ shell }) {
   const colours = useMemo(() => rs.map((s) => atomColour(Object.keys(getSubstance(s.id).composition)[0])), [rs]);
   const nm = (id) => formulaOf(id);
   const out = res.noReaction ? "A reactant is missing (0 mol): no reaction can occur." : null;
-  const fb = groups.flatMap((g) => g.items).map((it) => ({ substanceId: it.substanceId, fraction: it.fraction, formula: labelOf(it.substanceId), text: `${fmtMol(it.amount)} mol` }));
+  const fb = groups.map(g=>({...g,items:g.items.map(it=>({...it,formula:labelOf(it.substanceId),text:`${fmtMol(it.amount)} mol`}))}));
   const stoich = rs.map((s) => `${s.coeff} mol ${nm(s.id)}`).concat(board.products.map((p) => `${p.n} mol ${nm(p.id)}`)).join(" : ");
   return (
     <StageFrame stage={6} title="Limiting Reagents"
@@ -73,7 +73,7 @@ export default function Stage6({ shell }) {
         </div></div>}
       aside={<div className="ml-equation" data-testid="ml-equation" aria-label="Balanced equation">{board.equation}</div>}>
       <LabCanvas reflect={shell.detail !== "low"} dark={shell.dark} reduced={shell.reduced} bounds={bounds} onSlow={shell.onSlow} testId="ml-bench" ariaLabel={`${board.equation}. Limiting reagent example.`}
-        fallback="WebGL is not available, so a 2D picture of the packets is shown." noGL={<Fallback2D items={fb} title={board.equation} note={ran ? "After the reaction." : "Before the reaction."} />}>
+        fallback="WebGL is not available, so a 2D picture of the packets is shown." noGL={<Fallback2D groups={fb} title={board.equation} note={ran ? "After the reaction." : "Before the reaction."} />}>
         <Driver ran={ran} progressRef={progress} reduced={shell.reduced} />
         <Board groups={groups} detail={shell.detail} dark={shell.dark} reduced={shell.reduced} progressRef={progress} stacked={stacked} travel={ran ? { colours, toGroup: 1 } : null} running={ran && progress.current < 1} />
       </LabCanvas>

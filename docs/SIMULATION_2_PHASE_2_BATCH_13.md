@@ -1,0 +1,14 @@
+# Simulation enhancement · Phase 2 · Batch 13
+Cumulative successor to Batch 12; only electrochemical cells and their new scoped shared teaching components are changed.
+
+## Classroom improvements
+- Voltaic cells: large central diagram, one-click diagram focus, charge-path lenses, lamp/voltmeter selection, removable salt bridge, and charging/discharging direction. The SHE is explicitly a high-resistance potential measurement, not a source of sustained current. In the Daniell cell, the voltmeter step precedes the lamp step and the bridge layer is revealed in sequence. Removal of the bridge and reactant exhaustion stop sustained current. The reverse reaction calculation is hypothetical, not a reversal of the meter leads. The Gibbs strip is a schematic thermodynamic trend, not measured terminal voltage.
+- Electrolytic cells: distinct electron paths leaving/entering the DC supply, cation/anion directions, staged product observations, focus controls and charge accounting. Q accumulates over each current interval; previous charge is not recalculated when current changes. Changing the electrode reaction starts a fresh experiment. Aqueous iodine is tracked as dissolved product, not gas volume. The idealised Hall–Héroult carbon anode gives CO₂; the standard threshold voltage is displayed as a positive magnitude, separate from negative E°cell. Sodium collection is schematically near the surface. The NaCl concentration crossover and electrode selectivity are illustrative, not universal.
+- Fuel cells: explicit reactant feeds, electrolyte-specific ion directions, load controls, limiting supply and true tank depletion/refill. Methanol and alkaline systems show the appropriate water feed. Supplies are relative stoichiometric capacity, not measured molar flow; output is a relative index, and water accumulation is schematic.
+- Focus view retains main experiment controls and relevant revealed equations. Charge paths remain directional when reduced motion is preferred. Default panels remain available. All styling scoped to these three simulations and compatible with light/dark themes.
+
+## Verification
+Existing electrochemistry suite (40 checks), new Batch 13 model and mounted React DOM checks (9 scenarios), prior Batch 12 classroom suite (8), shared shell (60), dashboard layout (14), and production build/security inspection. Static representative SVG diagrams were inspected in both theme palettes; the execution environment has no working Chromium executable, so complete browser-based viewport and fullscreen screenshots were not verified. No deployments or schema/security changes.
+
+## Scientific model boundaries
+Idealised qualitative models, not quantitative industrial engineering simulators. Faraday amounts assume 100% current efficiency and unlimited electrolyte; the salt-bridge circuit and cell progress are schematic. Electrode kinetic competition, mass transport, practical losses, and temperature effects are simplified.

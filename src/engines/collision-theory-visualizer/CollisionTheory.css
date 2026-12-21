@@ -116,3 +116,25 @@
 .ct-t-short { display: none; }
 .sd-root[data-density="tight"] .ct-t-full { display: none; }
 .sd-root[data-density="tight"] .ct-t-short { display: inline; }
+
+/* Phase 2 batch 7: make the recorded collision the teaching canvas on demand. */
+.ct-key { color: #182a45; }
+.ct-out { color: var(--sd-ink); }
+.ct-out > svg { color: var(--ct-out-color); flex-shrink: 0; }
+.ct-link { color: var(--sd-ink); }
+.ct-phases { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.ct-phases .ct-chip { min-height: 32px; padding: 0 12px; }
+.ct-chamber-panel[data-inspection="true"] .ct-vessel { display: none; }
+.ct-chamber-panel[data-inspection="true"] .ct-mag { flex: 1 1 auto; min-height: 0; display: flex; overflow-y: auto; }
+.ct-chamber-panel[data-inspection="true"] .ct-viewer { width: 100%; flex: 1; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(140px, 1fr) auto; gap: 8px; }
+.ct-chamber-panel[data-inspection="true"] .ct-viewer-fig { display: grid; place-items: center; min-height: 0; }
+.ct-chamber-panel[data-inspection="true"] .ct-viewer-fig svg { height: 100%; max-height: none; width: 100%; min-height: 140px; }
+.ct-chamber-panel[data-inspection="true"] .ct-viewer-info { padding: 2px 5px 5px; gap: 5px; }
+.ct-chamber-panel[data-inspection="true"] .ct-chips { display: flex; }
+.ct-chamber-panel[data-inspection="true"] .ct-ev-foot { display: block; }
+.ct-chamber-panel[data-inspection="true"] .ct-viewer-info .ct-ev-line + .ct-ev-line { display: flex; }
+.ct-chamber-panel[data-inspection="true"] .ct-out { font-size: 14px; }
+.sd-root[data-layout="stacked"] .ct-chamber-panel[data-inspection="true"] .ct-mag { min-height: 360px; }
+@container (min-width: 640px) {
+  .ct-chamber-panel[data-inspection="true"] .ct-viewer { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); grid-template-rows: minmax(160px, 1fr); align-items: center; }
+}

@@ -100,4 +100,25 @@ await test("switching reaction switches the drawer; the drawer stays open", asyn
 await test("a reaction with no steps (the pi-bond pictures) has no mechanism to show: the button is disabled, never a blank drawer", async () => { EA().setTab("pi"); await tick(60); fast(); await click(T("learn-item-pi-bond")); await tick(80); assert.equal($(T("mechanism")).disabled, true); assert.ok(!$(T("mech-drawer"))); });
 await test("Present mode hides the lists and the toolbar, Escape returns, and the scene is untouched", async () => { EA().setTab("add"); EA().setCtx("hx"); await tick(60); fast(); await click(T("learn-item-hx-ethene-hbr")); await until(() => !learnSc().playing && learnSc().events.length === 2, 8000); const b = snap(learnSc()); await click(T("present")); assert.equal($(T("electrophilic-addition")).dataset.presenting, "1"); assert.ok(!$(T("toolbar")) && !$(T("le-learnlist"))); document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await tick(80); assert.equal($(T("electrophilic-addition")).dataset.presenting, "0"); assert.ok($(T("toolbar"))); assert.equal(snap(learnSc()), b); });
 await test("a lesson step that is unsupported would not be silently skipped: every Learn lesson with steps resolves (no dead button)", () => { for (const l of LESSONS.filter((x) => x.steps.length)) assert.ok(lessonById(l.id).species.length >= 2, l.id); });
+
+await test("Batch 11: elementary-step checkpoints use the same 3D reaction model and can be scrubbed in Present", async () => {
+  await EA().pickLesson("hyd-ethene"); await tick(80); assert.equal(learnSc().events.length,3);
+  await click(T("present")); await click(T("ea-check-middle")); await until(()=>learnSc().cxs.length===1 && !$(T("ea-check-middle")).disabled,3000);
+  assert.equal(learnSc().events.length,2); assert.equal(learnSc().cxs[0].xi,.5);
+  const step=$(T("ea-check-step")); step.value="0";step.dispatchEvent(new window.Event("change",{bubbles:true})); await until(()=>learnSc().events.length===0 && learnSc().cxs[0]?.xi===0 && !$(T("ea-check-start")).disabled,3000);
+  const r=$(T("ea-check-progress")); Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value").set.call(r,"0.73");r.dispatchEvent(new window.Event("input",{bubbles:true}));await tick(60);assert.equal(learnSc().cxs[0].xi,.73);
+  const before=snap(learnSc()); await click(T("mechanism")); await click(T("mech-focus")); assert.ok($(T("mech-trace-controls"))); assert.equal(snap(learnSc()),before);
+  await click(T("mech-close")); await click(T("ea-check-end")); await until(()=>learnSc().cxs[0]?.xi===1 && !$(T("ea-check-end")).disabled,3000); assert.equal(learnSc().events.length,0);
+  await click(T("present"));
+});
+await test("Batch 11: graph-derived bond evidence distinguishes C=C order change and H–Br cleavage", async () => {
+  const { simulateLesson }=await import("../src/engines/electrophilic-addition/lib/lessons.js");
+  const { framesFromEvents }=await import("../src/engines/electrophilic-addition/lib/mechanism2d.js");
+  const { bondChanges,arrowInventory,pointOnCurve }=await import("../src/engines/shared-mechanism/evidence.js");
+  const frames=framesFromEvents(simulateLesson(lessonById("hx-ethene-hbr")).events);
+  const changes=bondChanges(frames[0]); assert.ok(changes.some(c=>c.label==="C–C"&&c.before===2&&c.after===1)); assert.ok(changes.some(c=>c.label==="C–H"&&c.kind==="form")); assert.ok(changes.some(c=>c.label==="Br–H"&&c.kind==="break"));
+  assert.deepEqual(arrowInventory(frames[0]),{half:0,full:2});
+  const q={x1:0,y1:0,cx:5,cy:10,x2:10,y2:0};assert.equal(pointOnCurve(q,.5).x,5);assert.equal(pointOnCurve(q,.5).y,5);assert.equal(pointOnCurve(q,1).x,10);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

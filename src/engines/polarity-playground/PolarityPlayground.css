@@ -169,3 +169,26 @@
 @media (max-height: 600px) { .pp-root:not([data-layout="narrow"]) .pp-simple-long { display: none; } .pp-root:not([data-layout="narrow"]) .pp-simple-short { display: inline; font-weight: 800; } }
 .pp-root[data-layout] .pp-tabpanel--challenge { grid-template-columns: minmax(0, 1fr); }
 .pp-root[data-layout="medium"] .pp-logo { display: none; } .pp-root[data-layout="medium"] .pp-title { white-space: nowrap; font-size: 15px; }
+
+/* Batch 6: readable, full-stage model projections and teacher-paced timeline. */
+.pp-diagram{position:absolute;inset:2.35rem 0 1.6rem;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;color:var(--pp-text,#14213d)}
+.pp-teaching-svg{display:block;width:100%;height:100%;overflow:visible}
+.pp-diagram-note{position:absolute;bottom:0;left:12px;font-size:11px;opacity:.83}
+.pp-render-switch{position:absolute;right:10px;top:10px;z-index:3;font-size:12px}
+.pp-stage[data-webgl="0"] .pp-render-switch{display:none}
+.pp-step-nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.pp-step-nav .pp-btn{justify-content:center;flex-wrap:wrap;gap:3px;font-size:11px;line-height:1.2;padding:6px 4px;white-space:normal}
+.pp-step-nav .pp-btn span{font-weight:800}
+.pp-step-nav .pp-btn[aria-pressed="true"]{outline:2px solid #8a76e8;outline-offset:-2px;background:var(--pp-head)}
+.pp-timeline{display:grid;gap:5px;font-size:12px}
+.pp-timeline span{display:flex;justify-content:space-between}
+.pp-timeline input{width:100%;accent-color:#8068d8}
+.pp-root[data-theme="dark"] .pp-diagram{color:#f2f5ff}
+@media(max-width:650px){.pp-step-nav{grid-template-columns:repeat(3,minmax(0,1fr))}.pp-diagram{inset:2.4rem 0 2rem}}
+.pp-diagram{color:var(--pp-ink);inset:2.35rem 0 2.25rem}
+.pp-diagram-note{bottom:-8px}
+.pp-root[data-viewport="1"][data-layout="wide"] .pp-stagewrap{min-height:190px}
+.pp-render-switch{left:10px;right:auto}
+.pp-diagram{inset:2.35rem .2rem 2.6rem}
+.pp-root[data-layout="wide"] .pp-tabpanel:not(.pp-tabpanel--challenge){grid-template-columns:minmax(0,1fr) clamp(230px,23%,290px)}
+@media(max-height:630px){.pp-root:not([data-layout="narrow"]) .pp-stagewrap{min-height:180px}.pp-root:not([data-layout="narrow"]) .pp-card--stage{overflow:auto}.pp-step-nav .pp-btn{padding:4px 3px}}

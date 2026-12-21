@@ -1,0 +1,33 @@
+/* Batch 13: scope all layout changes to the three electrochemical cells. */
+.ec-root[data-ec13] .ec-body { grid-template-columns: minmax(155px,.67fr) minmax(0,3.15fr) minmax(190px,.87fr); gap:10px; padding:9px; }
+.ec-root[data-ec13][data-focus="1"] .ec-body { grid-template-columns:minmax(0,1fr); }
+.ec-root[data-ec13][data-focus="1"] .ec-col { display:none; }
+.ec-root[data-ec13] .ec-stagecard { overflow:auto; min-height:0; min-width:0; }
+.ec-root[data-ec13] .ec-svg { flex:1 1 auto; width:100%; height:100%; min-height:260px; }
+.ec-root[data-ec13] .ec13-toolbar { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; justify-content:space-between; padding:7px 9px; border-bottom:1px solid var(--ec-line); background:var(--ec-card); flex:none; }
+.ec13-lenses { display:flex; gap:4px; flex-wrap:wrap; }
+.ec13-lenses button[aria-pressed="true"] { color:white; background:#4338ca; border-color:#4338ca; }
+.ec13-status { color:var(--ec-ink); font-size:12px; font-weight:750; }
+.ec13-focus { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.ec13-readout { flex:none; display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; justify-content:center; padding:7px 10px; background:var(--ec-card); border-top:1px solid var(--ec-line); font-size:13px; color:var(--ec-ink); }
+.ec13-readout b { font-weight:800; }
+.ec13-readout input[type="range"] { width:90px; accent-color:var(--ec-accent); }
+.ec13-readout label { display:flex; gap:5px; align-items:center; }
+.ec13-readout select { max-width:180px; background:var(--ec-solid); color:var(--ec-ink); border:1px solid var(--ec-line); border-radius:8px; padding:5px; }
+.ec-root[data-ec13] .ec-svg text[fill="#fff"] { fill:#fff; }
+.ec-root[data-ec13] .ec-svg text[fill="#0f172a"] { fill:#0f172a; }
+.ec-root[data-ec13] .ec-svg text.ec13-on-liquid { fill:#14213c; }
+.ec-root[data-ec13] .ec-gibbs { padding:7px; gap:8px; grid-template-columns:minmax(110px,1fr) minmax(0,1.2fr) minmax(95px,.5fr); }
+.ec-root[data-ec13][data-layout="medium"] .ec-stagecard,.ec-root[data-ec13][data-layout="narrow"] .ec-stagecard { height:auto; min-height:0; }
+.ec-root[data-ec13][data-layout="medium"] .ec-svg,.ec-root[data-ec13][data-layout="narrow"] .ec-svg { height:auto; max-height:68vh; min-height:0; }
+.ec-root[data-ec13][data-layout="narrow"] .ec-gibbs { grid-template-columns:1fr; }
+.ec-root[data-ec13][data-focus="1"] .ec-svg { min-height:320px; }
+.ec-root[data-ec13][data-layout="narrow"][data-focus="1"] .ec-svg { min-height:0; }
+.ec-root[data-ec13] .ec13-schematic { font-size:11px; color:var(--ec-soft); padding:2px 8px; text-align:center; flex:none; }
+.ec-root[data-ec13] :is(.ec13-toolbar,.ec13-focus) button,.ec-root[data-ec13] button.ec13-focus { min-height:36px; }
+/* Particle labels stay legible over both bright liquids and dark glass. */
+.ec-root[data-ec13] .ec-svg g[aria-hidden="true"] > g > text.ec-lbl--s {
+  fill: #14213c; stroke: #f8fafc; stroke-width: 2.8px; paint-order: stroke fill; stroke-linejoin: round;
+}
+.ec-root[data-ec13] .ec-svg .ec13-on-liquid { stroke:#f8fafc; stroke-width:2.2px; paint-order:stroke fill; stroke-linejoin:round; }
+.ec-root[data-ec13] .ec-svg .ec-tag text { fill:#fff; }

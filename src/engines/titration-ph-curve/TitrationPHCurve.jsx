@@ -32,13 +32,14 @@ function initialRun(cfg) { const t = tOf(cfg); return { cfg, v: 0, points: [{ v:
 function reducer(state, a) {
   if (a.type === "config") { let cfg = { ...state.cfg, ...a.patch }; const f = reagentOf(cfg.flask); const b = REAGENTS[cfg.burette]; if (isPolyprotic(cfg.flask)) cfg = { ...cfg, burette: "NaOH" }; else if (f.kind === b.kind) cfg = { ...cfg, burette: f.kind === "acid" ? "NaOH" : "HCl" }; return initialRun(cfg); }
   if (a.type === "reset") return initialRun(DEFAULTS);
+  if (a.type === "restart") return initialRun(state.cfg);
   const t = tOf(state.cfg);
-  if (a.type === "set") { // continuous burette slider: keep the path monotonic and at most one slider point per 0.5 cm3
-    const v = Math.max(0, Math.min(t.axisMax, Math.round(a.v * 100) / 100));
+  if (a.type === "set" || a.type === "seek") { // continuous burette slider: keep the path monotonic and at most one slider point per 0.5 cm3
+    const v = Math.max(0, Math.min(t.axisMax, a.type === "seek" ? a.v : Math.round(a.v * 100) / 100));
     let pts = state.points.filter((p) => p.v < v - 1e-9);
-    const last = pts[pts.length - 1]; if (last && last.slider && v - last.v < 0.5) pts = pts.slice(0, -1);
+    const last = pts[pts.length - 1]; if (a.type === "set" && last && last.slider && v - last.v < 0.5) pts = pts.slice(0, -1);
     if (!pts.length) pts = [{ v: 0, pH: t.phAt(0) }];
-    if (v > 0) pts = [...pts, { v, pH: t.phAt(v), slider: true }];
+    if (v > 0) pts = [...pts, { v, pH: t.phAt(v), slider: a.type === "set" }];
     return { ...state, v, points: pts, dropKey: state.dropKey + 1 };
   }
   if (a.type === "add" || a.type === "auto") {
@@ -107,6 +108,13 @@ function Body() {
   const bufferCmp = (c) => (c.t.buffer ? `${c.t.buffer.vLow.toFixed(1)}–${c.t.buffer.vHigh.toFixed(1)} cm³ (pH ${(c.t.buffer.pKa - 1).toFixed(2)}–${(c.t.buffer.pKa + 1).toFixed(2)})` : "none");
   const eqRel = (pH) => (Math.abs(pH - 7) < 0.05 ? "= 7" : pH > 7 ? "> 7" : "< 7");
   const indSuit = indicatorId ? isSuitable(indicatorId, t) : null;
+  const checkpoints = [{ label: "Initial", v: 0 }, ...(t.kind === "POLY"
+    ? t.markers.filter(m => m.v <= t.axisMax).map(m => ({ label: m.kind === "half" ? `Half-equivalence ${m.index}${m.pKa >= 12 ? " (formal)" : ""}` : `Equivalence ${m.index}`, v: m.v }))
+    : [...(t.halfEq ? [{ label: "Half-equivalence", v: t.halfEq.v }] : []), { label: "Just before", v: t.veq * .99 }, { label: "Equivalence", v: t.veq }, { label: "Just after", v: t.veq * 1.01 }])];
+  const inspect = (v) => { setAuto(false); dispatch({type: "seek", v}); };
+  const selectedPoint = checkpoints.findIndex(p => Math.abs(p.v - run.v) < 1e-8);
+  const previous = run.points[run.points.length - 2];
+
 
   return (
     <section className={"ab-root ab-fixed tit sim-surface-dark" + (isViewport ? " is-viewport" : "")} data-testid="titration-root">
@@ -138,7 +146,7 @@ function Body() {
       </div>}
       {isUnknown && (
         <div className="ab-row tit-setup tit-unk-head" data-testid="unknown-head">
-          <p className="tit-unk-text"><strong>Practical: find the unknown concentration.</strong> The flask holds 25.0 cm{"³"} of {tu.flask.label} ({tu.flask.name.toLowerCase()}) of <em>unknown</em> concentration. The burette holds {UNKNOWN_TITRANT_CONC.toFixed(3)} mol dm{"⁻³"} {tu.burette.label}. Add titrant, record readings, locate the steepest rise and calculate c.</p>
+          <p className="tit-unk-text"><strong>Practical: find the unknown concentration.</strong> The flask holds 25.0 cm{"³"} of {tu.flask.label} ({tu.flask.name.toLowerCase()}) of <em>unknown</em> concentration. The burette holds {UNKNOWN_TITRANT_CONC.toFixed(3)} mol dm{"⁻³"} {tu.burette.label}. Add titrant, record readings, locate the steepest change and calculate c.</p>
           <div className="ab-btns tit-modes" role="group" aria-label="View">
             <button type="button" className="sim-btn ab-btn" onClick={() => setMode("experiment")}>Experiment</button>
             <button type="button" className="sim-btn ab-btn" onClick={() => { setAuto(false); setMode("compare"); }}>Compare</button>
@@ -147,6 +155,41 @@ function Body() {
         </div>
       )}
 
+      <div className="ab-strip tit-bottom">
+        {isUnknown ? (
+          <>
+            <div className="ab-readout"><span>Burette reading</span><strong data-testid="unknown-volume">{unk.v.toFixed(2)} cm{"³"}</strong></div>
+            <div className="ab-readout"><span>pH meter</span><strong data-testid="unknown-ph">{formatPH(tu.phAt(unk.v))}</strong></div>
+            <label className="tit-slider"><span>Volume added (0.05 cm{"³"} steps)</span>
+              <input type="range" min="0" max={tu.axisMax} step="0.05" value={unk.v} onChange={(e) => setUnk((x) => ({ ...x, v: Number(e.target.value) }))} aria-label="Volume of titrant added, continuous" aria-valuetext={`${unk.v.toFixed(2)} cubic centimetres, pH ${formatPH(tu.phAt(unk.v))}`} data-testid="unknown-slider" /></label>
+            <div className="ab-btns tit-adds" role="group" aria-label="Add titrant">
+              {[0.1, 1].map((a) => <button key={a} type="button" className="sim-btn ab-btn" disabled={unk.v >= tu.axisMax - 1e-9} onClick={() => setUnk((x) => ({ ...x, v: Math.min(tu.axisMax, Math.round((x.v + a) * 100) / 100) }))}>+{a.toFixed(1)} cm{"³"}</button>)}
+            </div>
+          </>
+        ) : mode === "experiment" ? (
+          <>
+            <div className="ab-readout"><span>Added</span><strong>{run.v.toFixed(2)} cm{"³"}</strong></div>
+            <div className="ab-readout"><span>pH</span><strong data-testid="ph-readout">{formatPH(cur.pH)}</strong></div>
+            <div className="ab-readout tit-state" aria-live="polite"><span>State</span><strong data-testid="state-text">{showFeatures ? stage.text : "Observe the pH"}{showFeatures && t.regionAt(run.v) === "buffer" ? " · in buffer region" : ""}</strong></div>
+            <label className="tit-slider"><span>Volume added: drag for any value (0.05 cm{"³"} steps)</span>
+              <input type="range" min="0" max={t.axisMax} step="0.05" value={run.v} onChange={(e) => { setAuto(false); dispatch({ type: "set", v: Number(e.target.value) }); }} aria-label="Volume of titrant added, continuous" aria-valuetext={`${run.v.toFixed(2)} cubic centimetres, pH ${formatPH(cur.pH)}`} data-testid="volume-slider" /></label>
+            <div className="ab-btns tit-adds" role="group" aria-label="Add titrant">
+              {ADD_STEPS.map((a) => <button key={a} type="button" className="sim-btn ab-btn" disabled={atMax} onClick={() => dispatch({ type: "add", amount: a })}>+{a.toFixed(1)} cm{"³"}</button>)}
+              <button type="button" className="sim-btn ab-btn" aria-pressed={auto} disabled={atMax} onClick={() => setAuto((x) => !x)}>{auto ? "Pause" : "Auto add"}</button>
+            </div>
+            {atMax && <span className="ab-note ab-warn">Axis limit {t.axisMax} cm{"³"} reached (about twice Veq); press Reset to start again.</span>}
+          </>
+        ) : (
+          <span className="ab-note">Concentrations come from the selectors above; all curves use 25.0 cm{"³"} in the flask at 298 K, pKa(CH{"₃"}COOH) = {PKA_ETHANOIC.toFixed(2)}, pKb(NH{"₃"}) = {PKB_AMMONIA.toFixed(2)}.</span>
+        )}
+        {mode === "experiment" && <button type="button" className="sim-btn ab-btn" onClick={() => {setAuto(false); dispatch({type:"restart"});}}>Reset run</button>}
+        <button type="button" className="sim-btn ab-btn tit-reset" onClick={resetAll}>Reset</button>
+      </div>
+      {mode === "experiment" && showFeatures && <div className="ab-strip tit-checkpoints" data-testid="titration-checkpoints">
+        <strong>Inspect the curve</strong>
+        {t.kind === "POLY" ? <label className="ab-field">Checkpoint<select aria-label="Titration checkpoint" value={selectedPoint < 0 ? "" : selectedPoint} onChange={e => {if(e.target.value !== "") inspect(checkpoints[Number(e.target.value)].v);}}><option value="" disabled>Choose a point</option>{checkpoints.map((p,i) => <option key={i} value={i}>{p.label} · {p.v.toFixed(2)} cm³</option>)}</select></label> : <div className="ab-btns">{checkpoints.map((p,i) => <button type="button" className="sim-btn ab-btn" key={p.label} aria-pressed={i === selectedPoint} onClick={() => inspect(p.v)}>{p.label}</button>)}</div>}
+        <span className="ab-note">Jump to a volume; rewinding removes later readings.</span>
+      </div>}
       <div className={"tit-main" + (mode === "compare" ? " is-compare" : "") + (isUnknown ? " is-unknown" : "")}>
         {isUnknown && (
           <div className="ab-panel tit-lab">
@@ -164,11 +207,12 @@ function Body() {
                 <button type="button" className="sim-btn ab-btn" data-testid="unknown-check" onClick={() => setUnk((x) => ({ ...x, result: checkUnknown(u, x.answer) }))}>Check</button>
                 <button type="button" className="sim-btn ab-btn" onClick={() => setHint((h) => !h)} aria-expanded={hint}>{hint ? "Hide hint" : "Hint"}</button>
                 <button type="button" className="sim-btn ab-btn" data-testid="unknown-reveal" onClick={() => setUnk((x) => ({ ...x, revealed: true }))}>Reveal</button>
-                <button type="button" className="sim-btn ab-btn" data-testid="unknown-new" onClick={() => setUnk((x) => ({ seed: x.seed + 1, v: 0, readings: createReadings(), answer: "", result: null, revealed: false }))}>New unknown</button>
+                <button type="button" className="sim-btn ab-btn" title="Clear readings and repeat with the same sample" onClick={() => setUnk(x => ({...x, v:0, readings:createReadings(), answer:"", result:null, revealed:false}))}>Repeat run</button>
+                <button type="button" className="sim-btn ab-btn" data-testid="unknown-new" onClick={() => { setHint(false); setUnk((x) => ({ seed: x.seed + 1, v: 0, readings: createReadings(), answer: "", result: null, revealed: false })); }}>New unknown</button>
               </div>
             </div>
             <p id="tit-unk-msg" className={"tit-unk-msg" + (unk.result ? (unk.result.ok ? " is-ok" : " is-bad") : "")} role="status" data-testid="unknown-result">{unk.result ? unk.result.message : ""}{unk.revealed ? ` The hidden value was ${revealUnknown(u)} (V(eq) = ${tu.veq.toFixed(2)} cm³, pH at equivalence ${formatPH(tu.eq.pH)}).` : ""}</p>
-            {hint && <p className="ab-note tit-unk-hint">Rough run first: add 1.0 cm{"³"} at a time until the pH starts to jump, then repeat with 0.1 cm{"³"} (or less) around the jump. V(eq) is the middle of the steepest rise; the equation is {tu.flaskIsAcid ? "acid" : "base"} : {tu.flaskIsAcid ? "base" : "acid"} = 1 : 1, so c(flask) = c(burette) × V(eq) / 25.0. Burette readings are good to ±0.05 cm{"³"}.</p>}
+            {hint && <p className="ab-note tit-unk-hint">Rough run first: add 1.0 cm{"³"} at a time until the pH starts to jump, then repeat with 0.1 cm{"³"} (or less) around the jump. V(eq) is the middle of the steepest change; the equation is {tu.flaskIsAcid ? "acid" : "base"} : {tu.flaskIsAcid ? "base" : "acid"} = 1 : 1, so c(flask) = c(burette) × V(eq) / 25.0. Burette readings are good to ±0.05 cm{"³"}.</p>}
             <div className="tit-readings" data-testid="unknown-readings">
               <ReadingsPanel title={`Titration of unknown ${tu.flask.label} with ${tu.burette.label}`} stem="titration-unknown" columns={UNK_COLS} rows={unk.readings.rows} axes={{ x: "v", y: "pH" }} fitFor={() => false}
                 meta={[`Flask: 25.0 cm3 of ${tu.flask.label} (unknown concentration)`, `Burette: ${tu.burette.label} ${UNKNOWN_TITRANT_CONC.toFixed(3)} mol dm-3`, "298 K, ideal behaviour. The unknown concentration is not included."]}
@@ -207,19 +251,20 @@ function Body() {
               </>
             )}
           </div>
+          {mode === "experiment" && <div className="tit-point-reading" data-testid="curve-point" data-volume={run.v} data-ph={cur.pH}><span>Current reading</span><strong>{run.v.toFixed(3)} cm³ · pH {formatPH(cur.pH)}</strong>{previous && <span>Change from previous reading: {(cur.pH - previous.pH >= 0 ? "+" : "") + (cur.pH - previous.pH).toFixed(2)} pH</span>}</div>}
           <div className="tit-stage" ref={stageRef}>
-            {mode === "experiment" && expGraph && <ExperimentGraph m={expGraph} showExpected={showExpected} xTitle={xTitle} description={describeExperiment(t, cur)} />}
+            {mode === "experiment" && expGraph && <ExperimentGraph m={expGraph} showExpected={showExpected} xTitle={xTitle} description={describeExperiment(t, cur, showFeatures)} />}
             {mode === "compare" && cmpGraph && <CompareGraph m={cmpGraph} xTitle={xTitle.replace(t.burette.label, side === "acid" ? "NaOH / HCl titrant" : "titrant")} description={`Comparison of ${set.map((s) => s.name).join(", ")}. ${set.map((s) => `${s.name}: initial pH ${formatPH(s.titration.initial.pH)}, equivalence pH ${formatPH(s.titration.eq.pH)}`).join(". ")}.`} />}
           </div>
           {mode === "experiment" ? (
             <div className="tit-legend" data-testid="legend">
               {showExpected && <span className="ab-chip"><i style={{ background: "#9db8e8", opacity: 0.7 }} />Expected curve (exact calculation)</span>}
               <span className="ab-chip"><i style={{ background: "#ffd166" }} />Your readings</span>
-              {showFeatures && t.kind === "POLY" && <span className="ab-chip"><i style={{ background: "#d8b4fe" }} />Half-equivalence points (pH ≈ pKa): {t.poly.pKas.map((k, i) => `pKa${i + 1} ${k.toFixed(2)}`).join(", ")}</span>}
+              {showFeatures && t.kind === "POLY" && <span className="ab-chip"><i style={{ background: "#d8b4fe" }} />Half-equivalence points (pH ≈ pKa when reachable): {t.poly.pKas.map((k, i) => `pKa${i + 1} ${k.toFixed(2)}`).join(", ")}</span>}
               {showFeatures && t.buffers && <span className="ab-chip"><i style={{ background: "#f59e0b" }} />Buffer regions (pH = pKa {"±"} 1, ratio 1:10 to 10:1): {t.buffers.map((b) => `${b.vLow.toFixed(1)}–${b.vHigh.toFixed(1)} cm³`).join(", ")}</span>}
               {showFeatures && t.buffer && <span className="ab-chip"><i style={{ background: "#f59e0b" }} />Buffer region: {t.buffer.species.ratioText}, pH = pKa {"±"} 1 ({t.buffer.vLow.toFixed(1)}{"–"}{t.buffer.vHigh.toFixed(1)} cm{"³"})</span>}
-              {showFeatures && t.halfEq && <span className="ab-chip"><i style={{ background: "#d8b4fe" }} />Half-equivalence ({t.halfEq.v.toFixed(1)} cm{"³"}): pH = pKa = {t.buffer.pKa.toFixed(2)}</span>}
-              {showFeatures && <span className="ab-chip"><i style={{ background: "#5eead4" }} />{t.kind === "POLY" ? `Equivalence points every ${t.veq.toFixed(1)} cm³: pH ${t.markers.filter((m) => m.kind === "eq").map((m) => formatPH(m.pH)).join(", ")}` : `Equivalence (${t.veq.toFixed(1)} cm³): pH ${formatPH(t.eq.pH)} ${eqRel(t.eq.pH)}`}</span>}
+              {showFeatures && t.halfEq && <span className="ab-chip"><i style={{ background: "#d8b4fe" }} />Half-equivalence ({t.halfEq.v.toFixed(1)} cm{"³"}): approximately pH = pKa = {t.buffer.pKa.toFixed(2)}</span>}
+              {showFeatures && <span className="ab-chip"><i style={{ background: "#5eead4" }} />{t.kind === "POLY" ? `Formal equivalence volumes every ${t.veq.toFixed(1)} cm³: pH ${t.markers.filter((m) => m.kind === "eq").map((m) => formatPH(m.pH)).join(", ")}` : `Equivalence (${t.veq.toFixed(1)} cm³): pH ${formatPH(t.eq.pH)} ${eqRel(t.eq.pH)}`}</span>}
               {showFeatures && <span className="ab-chip"><i style={{ background: "#fda4af" }} />Steep region: Veq {"±"} 1%, pH jumps {t.steep.jump.toFixed(1)}</span>}
               {indicatorId && <span className="ab-chip"><i style={{ background: "#e2e8f0", opacity: 0.5 }} />{INDICATORS[indicatorId].short} = {INDICATORS[indicatorId].label} pH {INDICATORS[indicatorId].low.toFixed(1)}{"–"}{INDICATORS[indicatorId].high.toFixed(1)}{indSuit === false ? " (not suitable here)" : ""}</span>}
             </div>
@@ -242,7 +287,7 @@ function Body() {
             </>
           )}
           {mode === "experiment" ? (
-            <p className="ab-note tit-explain" data-testid="explain"><strong>{explain.title}.</strong> {explain.text} {tnote}</p>
+            <details className="ab-note tit-explain" hidden={!showFeatures} data-testid="explain"><summary>{explain.title}</summary><p>{explain.text} {tnote}</p></details>
           ) : (
             <details className="ab-note tit-explain" open>
               <summary>Indicator ranges (grey bands): {INDICATOR_LIST.map((i) => `${i.short} = ${i.label} ${i.low.toFixed(1)}–${i.high.toFixed(1)}`).join("; ")}. Why the curves differ</summary>
@@ -253,36 +298,7 @@ function Body() {
         </div>}
       </div>
 
-      <div className="ab-strip tit-bottom">
-        {isUnknown ? (
-          <>
-            <div className="ab-readout"><span>Burette reading</span><strong data-testid="unknown-volume">{unk.v.toFixed(2)} cm{"³"}</strong></div>
-            <div className="ab-readout"><span>pH meter</span><strong data-testid="unknown-ph">{formatPH(tu.phAt(unk.v))}</strong></div>
-            <label className="tit-slider"><span>Volume added (0.05 cm{"³"} steps)</span>
-              <input type="range" min="0" max={tu.axisMax} step="0.05" value={unk.v} onChange={(e) => setUnk((x) => ({ ...x, v: Number(e.target.value) }))} aria-label="Volume of titrant added, continuous" aria-valuetext={`${unk.v.toFixed(2)} cubic centimetres, pH ${formatPH(tu.phAt(unk.v))}`} data-testid="unknown-slider" /></label>
-            <div className="ab-btns tit-adds" role="group" aria-label="Add titrant">
-              {[0.1, 1].map((a) => <button key={a} type="button" className="sim-btn ab-btn" disabled={unk.v >= tu.axisMax - 1e-9} onClick={() => setUnk((x) => ({ ...x, v: Math.min(tu.axisMax, Math.round((x.v + a) * 100) / 100) }))}>+{a.toFixed(1)} cm{"³"}</button>)}
-            </div>
-          </>
-        ) : mode === "experiment" ? (
-          <>
-            <div className="ab-readout"><span>Added</span><strong>{run.v.toFixed(2)} cm{"³"}</strong></div>
-            <div className="ab-readout"><span>pH</span><strong data-testid="ph-readout">{formatPH(cur.pH)}</strong></div>
-            <div className="ab-readout tit-state" aria-live="polite"><span>State</span><strong data-testid="state-text">{stage.text}{t.regionAt(run.v) === "buffer" ? " · in buffer region" : ""}</strong></div>
-            <label className="tit-slider"><span>Volume added: drag for any value (0.05 cm{"³"} steps)</span>
-              <input type="range" min="0" max={t.axisMax} step="0.05" value={run.v} onChange={(e) => { setAuto(false); dispatch({ type: "set", v: Number(e.target.value) }); }} aria-label="Volume of titrant added, continuous" aria-valuetext={`${run.v.toFixed(2)} cubic centimetres, pH ${formatPH(cur.pH)}`} data-testid="volume-slider" /></label>
-            <div className="ab-btns tit-adds" role="group" aria-label="Add titrant">
-              {ADD_STEPS.map((a) => <button key={a} type="button" className="sim-btn ab-btn" disabled={atMax} onClick={() => dispatch({ type: "add", amount: a })}>+{a.toFixed(1)} cm{"³"}</button>)}
-              <button type="button" className="sim-btn ab-btn" aria-pressed={auto} disabled={atMax} onClick={() => setAuto((x) => !x)}>{auto ? "Pause" : "Auto add"}</button>
-            </div>
-            {atMax && <span className="ab-note ab-warn">Axis limit {t.axisMax} cm{"³"} reached (about twice Veq); press Reset to start again.</span>}
-          </>
-        ) : (
-          <span className="ab-note">Concentrations come from the selectors above; all curves use 25.0 cm{"³"} in the flask at 298 K, pKa(CH{"₃"}COOH) = {PKA_ETHANOIC.toFixed(2)}, pKb(NH{"₃"}) = {PKB_AMMONIA.toFixed(2)}.</span>
-        )}
-        <button type="button" className="sim-btn ab-btn tit-reset" onClick={resetAll}>Reset</button>
-      </div>
-      <p className="ab-sr-only" aria-live="polite">{isUnknown ? `Burette reading ${unk.v.toFixed(2)} cubic centimetres, pH ${formatPH(tu.phAt(unk.v))}.` : mode === "experiment" ? `${run.v.toFixed(2)} cubic centimetres added, pH ${formatPH(cur.pH)}. ${stage.text}.` : "Comparison view"}</p>
+      <p className="ab-sr-only" aria-live="polite">{isUnknown ? `Burette reading ${unk.v.toFixed(2)} cubic centimetres, pH ${formatPH(tu.phAt(unk.v))}.` : mode === "experiment" ? `${run.v.toFixed(2)} cubic centimetres added, pH ${formatPH(cur.pH)}. ${showFeatures ? stage.text : ""}.` : "Comparison view"}</p>
       {!isUnknown && <table className="ab-sr-only"><caption>Recorded readings</caption><thead><tr><th>Volume added / cm3</th><th>pH</th></tr></thead><tbody>{run.points.slice(-80).map((p, i) => <tr key={i}><td>{p.v.toFixed(2)}</td><td>{formatPH(p.pH)}</td></tr>)}</tbody></table>}
       <p className="ab-note tit-copy">{COPYRIGHT_TEXT_COMPACT} {"·"} 298 K, pKa 4.76, pKb 4.75, ideal behaviour.</p>
     </section>

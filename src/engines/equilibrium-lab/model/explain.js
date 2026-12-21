@@ -68,6 +68,7 @@ const directionWords = (rx, dir, simple) => (dir === "forward" ? (simple ? `${si
 export function quotientSentence(info, simple) {
   if (!info || !Number.isFinite(info.K)) return "";
   const q = fmt(info.Q); const k = fmt(info.K);
+  if (info.direction === "none") return "Q is undefined for this mixture; no direction can be inferred from Q and K.";
   if (info.direction === "equilibrium") return simple ? `Q (${q}) equals K (${k}), so nothing changes overall.` : `Q = ${q} equals K = ${k}: the system is at equilibrium.`;
   if (info.direction === "forward") return simple ? `Q (${q}) is smaller than K (${k}), so the forward reaction wins for now.` : `Q = ${q} is less than K = ${k}, so the net reaction proceeds forward.`;
   return simple ? `Q (${q}) is bigger than K (${k}), so the reverse reaction wins for now.` : `Q = ${q} is greater than K = ${k}, so the net reaction proceeds in reverse.`;

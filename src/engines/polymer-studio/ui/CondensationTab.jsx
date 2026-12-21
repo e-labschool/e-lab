@@ -4,6 +4,7 @@ import { Tray, LearnList, NextBar, MiniPicture, MoleculeTools, ResetView, ModeSw
 import PolyStage from "./PolyStage.jsx";
 import StageOverlay from "./StageOverlay.jsx";
 import StepBar from "./StepBar.jsx";
+import ReactionTimeline from "./ReactionTimeline.jsx";
 import useUnitTools, { chainLikeOf } from "./useUnitTools.js";
 import { overlayFromScene, stepState, focusPoint, shiftPose, FOCUS_FIT } from "./sceneItems.js";
 import { Btn, Popover } from "./parts.jsx";
@@ -219,11 +220,12 @@ export default function CondensationTab({ ctx }) {
       <main className={"ps-main has-left" + (explore && !trayOpen ? " tray-closed" : "") + (present ? " is-present" : "")} data-testid="ps-main">
         {!present && left}
         <div className="ps-center le-center">
-          {stepBar}
           {legend}
           <div className="ps-ws le-fill" data-testid="ps-workspace">{stage}
             {explore && <div className="ps-bottom"><div className={"ps-msg" + (msg?.tone ? ` is-${msg.tone}` : "")} role="status" aria-live="polite" data-testid="ps-msg">{hint}</div></div>}
           </div>
+          {stepBar}
+          {stepOn && stepTr && <ReactionTimeline transition={stepTr} t={A.t} playing={A.playing} onScrub={(t) => { need3d(); A.set(t); }} onPlay={explore ? null : () => { need3d(); A.play(A.t >= 0.999 ? 0 : A.t); }} onPause={A.stop} byproductName={(explore ? anim?.res : learn?.res)?.byproductName} />}
           {!explore && <NextBar index={lix} total={CONDENSATION_LEARN.length} busy={A.playing} title={learn ? learnEq : undefined} caption={learn && stepScene ? captionOf(stepScene, A.t) : undefined} endHint="That was the last example. Try Explore: bring two monomers together and press Polymerise."
             onNext={learnNext} onBack={() => go(Math.max(0, lix - 1))} onReplay={replayLearn} onFinish={() => { setMode("explore"); setMsg(null); }} testId="ps-nextbar" />}
         </div>

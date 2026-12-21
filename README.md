@@ -213,3 +213,67 @@ deployment requirements remain in force; browser visual QA is still required.
 a larger wave observation stage, sampled orbital slices and accumulation, and a
 linked photon/energy/spectroscope experiment. All earlier deployment prerequisites
 still apply. Real-browser visual QA remains a staging requirement.
+
+## Current cumulative release — Simulation 2.0, Phase 2 / Batch 5
+
+[Bonding, molecular geometry and hybridisation](docs/SIMULATION_2_PHASE_2_BATCH_5.md)
+adds live electron-transfer accounting, reversible covalent checkpoints, model-derived
+2D metallic, VSEPR and orbital views, and live light/dark palettes. All earlier
+deployment prerequisites still apply; actual browser/WebGL and fullscreen QA remain
+staging requirements.
+
+## Current cumulative release — Simulation 2.0, Phase 2 / Batch 6
+
+[Polarity, intermolecular forces and Mole Lab](docs/SIMULATION_2_PHASE_2_BATCH_6.md)
+adds teacher-paced polarity checkpoints, live force projections and an improved
+six-stage mole/zip-lock packet visualisation. Previous deployment prerequisites
+remain; verify browser/WebGL and projector fullscreen in staging.
+
+## Current cumulative release — Simulation 2.0, Phase 2 / Batch 7
+
+[Chocolate Wrapping, Collision Theory and Equilibrium Lab](docs/SIMULATION_2_PHASE_2_BATCH_7.md)
+adds rate-graph interval inspection, a stepwise recorded-collision chamber and
+visible forward/reverse balance with a larger molecular vessel. All previous
+features and deployment prerequisites remain; validate projector fullscreen in staging.
+
+## Current cumulative release — Simulation 2.0, Phase 2 / Batch 8
+
+[pH Calculator, water ion balance and neutralization](docs/SIMULATION_2_PHASE_2_BATCH_8.md)
+adds pinned pH comparisons, exact dose balance and adaptable concentration axes,
+plus particle-by-particle neutralization inspection and live spectator counts.
+All previous features remain; validate the portal in staging before production.
+
+## Current cumulative release — Simulation 2.0, Phase 2 / Batch 9
+
+[Equivalence point, pH curves and buffer action](docs/SIMULATION_2_PHASE_2_BATCH_9.md)
+adds exact checkpoints, live quantitative equivalent and composition bars,
+curve inspection, repeatable unknown practicals and pausable paired beakers.
+All previous features and deployment prerequisites remain.
+
+## Current cumulative release — Simulation 2.0, Phase 2 / Batch 10
+
+[Hydrocarbon Studio, Isomerism Explorer and Functional Group Studio](docs/SIMULATION_2_PHASE_2_BATCH_10.md)
+adds graph-derived bonding and homologous-series evidence, prediction and reveal
+comparisons, model-focused presentation and improved molecular workspace sizing.
+Thirty of the planned forty simulations have been enhanced; all previous features
+and deployment prerequisites remain. Browser/WebGL staging verification is pending.
+
+## Current cumulative release — Simulation 2.0, Phase 2 / Batch 11
+
+[Organic reaction mechanisms](docs/SIMULATION_2_PHASE_2_BATCH_11.md)
+adds expanded teaching diagrams, electron-arrow tracing, product prediction,
+graph-derived bond changes, true wide-layout split views and elementary-step
+checkpoints. Thirty-three of the planned forty simulations have been enhanced.
+All earlier features remain; browser/WebGL staging verification is pending.
+
+## Current cumulative release — Simulation 2.0, Phase 2 / Batch 12
+
+[Polymer Studio, Redox Basics and Displacement & Reactivity Lab](docs/SIMULATION_2_PHASE_2_BATCH_12.md)
+adds molecular checkpoints, formal electron accounting, single-experiment
+particle-level visualisation, and focus/presentation controls. Thirty-six of
+the planned forty simulations have been enhanced. The remaining four are the
+three electrochemical cell simulations and Spectroscopy Studio. Existing
+deployment prerequisites remain; real-browser staging verification is pending.
+
+### Simulation 2 · Phase 2 · Batch 13
+Voltaic, electrolytic and fuel cell classroom-focus views, directional charge transport, and model corrections. See [Batch 13 notes](docs/SIMULATION_2_PHASE_2_BATCH_13.md). Run `npm run test:batch13-cells` for the new regression checks.

@@ -285,7 +285,7 @@ export function reduce(state, action) {
     case "run/step": {
       const dT = STEP_REAL_SECONDS * playbackOf(sc);
       const started = { ...sc, started: true, status: sc.status === "idle" ? "paused" : sc.status === "running" ? "paused" : sc.status };
-      return setScene(state, advanceScene(started, dT), ok(type));
+      return setScene(state, visualSnap(advanceScene(started, dT)), ok(type));
     }
     case "run/tick": {
       if (sc.status !== "running") return state;

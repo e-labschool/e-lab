@@ -11,7 +11,7 @@ const TRACK_H = ROW_H * ROWS.length;
  * (role="slider", arrow / Page / Home / End keys, aria-valuetext) and highlighted as a band BEHIND the text, so no line
  * ever strikes through a number.
  */
-export default function LinkedScale({ pH, onChange }) {
+export default function LinkedScale({ pH, reference = null, onChange }) {
   const trackRef = useRef(null);
   const dragging = useRef(false);
   const fromY = useCallback((clientY) => {
@@ -39,16 +39,20 @@ export default function LinkedScale({ pH, onChange }) {
         aria-label="pH scale" aria-valuemin={PH_MIN} aria-valuemax={PH_MAX} aria-valuenow={Number(pH.toFixed(2))}
         aria-valuetext={`pH ${formatPH(pH)}, hydronium ${formatDecimal(concentrationFromPH(pH))} mol per cubic decimetre`}
         onKeyDown={onKey}
-        onPointerDown={(e) => { dragging.current = true; e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.focus(); fromY(e.clientY); }}
+        onPointerDown={(e) => { dragging.current = true; e.currentTarget.setPointerCapture?.(e.pointerId); e.currentTarget.focus(); fromY(e.clientY); }}
         onPointerMove={(e) => dragging.current && fromY(e.clientY)}
+        onPointerCancel={() => { dragging.current = false; }}
+        onLostPointerCapture={() => { dragging.current = false; }}
         onPointerUp={(e) => { dragging.current = false; try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* released */ } }}
       >
+        <div className="phc-zone-strip" aria-hidden="true" />
+        {reference != null && <div className="phc-reference" aria-hidden="true" data-testid="phc-reference" style={{ top: `${rowY(reference)}%`, height: `${ROW_PCT}%` }} />}
         <div className="phc-band" style={{ top: `${rowY(pH)}%`, height: `${ROW_PCT}%`, transform: "translateY(-50%)" }} aria-hidden="true"><i /></div>
         {ROWS.map((p) => (
           <div key={p} className={"phc-row" + (p === nearest ? " is-near" : "")} style={{ top: `${rowY(p) - ROW_PCT / 2}%`, height: `${ROW_PCT}%` }} aria-hidden="true">
             <span className="phc-c"><b>{formatDecimal(concentrationFromPH(p))}</b><small>{formatScientific(concentrationFromPH(p))}</small></span>
             <span className={"phc-p" + (p === 7 ? " is-neutral" : "")}>{p < 0 ? `\u2212${-p}` : p}{p === 7 && <small>neutral</small>}</span>
-            <span className="phc-o"><b>{formatDecimal(hydroxideFromPH(p))}</b></span>
+            <span className="phc-o"><b>{formatDecimal(hydroxideFromPH(p))}</b><small>{formatScientific(hydroxideFromPH(p))}</small></span>
           </div>
         ))}
       </div>

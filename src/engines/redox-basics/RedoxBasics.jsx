@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Shuffle } from "lucide-react";
+import { Shuffle, Maximize2, Minimize2 } from "lucide-react";
 import InteractiveFrame from "../../components/interactive-shell/InteractiveFrame.jsx";
 import SimulationActions from "../../components/interactive-shell/SimulationActions.jsx";
 import { useSimulationPresentation } from "../../components/interactive-shell/SimulationPresentation.js";
 import { ModeSwitch, NextBar } from "../shared-learn-explore/index.js";
-import { Chips, EqBox, PredictBar, Electrons, IonKey, useEcEnv } from "../electrochem-shared/ui.jsx";
+import { Chips, EqBox, PredictBar, IonKey, useEcEnv } from "../electrochem-shared/ui.jsx";
+import "../electrochem-shared/classroom.css";
 import { REACTIONS, reactionById, analyse, osSum, equationText, fmtOs, HALVES, halfById, solve, combine, countSide, stateText, stateBalanced } from "./model.js";
 
 // REDOX BASICS -- two tabs: oxidation states (follow the electrons) and half-equation balancer.  Docs: docs/REDOX_SIMS.md.
 const COL = { Cu: "#c4713d", O: "#ef4444", H: "#38bdf8", Mg: "#14b8a6", Fe: "#78716c", C: "#374151", Mn: "#a855f7", Cl: "#22c55e", Br: "#b45309", K: "#8b5cf6" };
-const radius = (el) => (el === "H" ? 26 : el === "O" ? 32 : 38);
-const osCol = (v) => (v > 0 ? "#c2410c" : v < 0 ? "#475569" : "#94a3b8");
 const ALL = { states: true, changes: true, flow: true, who: true };
 
 function learnStates(rx) {
@@ -25,43 +24,41 @@ function learnStates(rx) {
 }
 const nextAsk = (steps, i) => { let k = i; while (k < steps.length && steps[k].ask === null) k += 1; return k; };
 
-function StatesStage({ rx, rev, env }) {
+export function StatesStage({ rx, rev }) {
   const a = useMemo(() => analyse(rx), [rx]);
-  const changed = (el) => a.changes.find((c) => c.el === el);
-  const sides = [rx.left, rx.right]; const GAP = 22; const SP = 46; const ARROW = 100;
-  const speciesW = ({ s }) => s.groups.reduce((t, x) => t + 2 * radius(x.el), 0) + GAP * (s.groups.length - 1);
-  const total = sides.reduce((t, side) => t + side.reduce((u, x) => u + speciesW(x), 0) + SP * (side.length - 1), 0) + ARROW;
-  const k = Math.min(1.35, 840 / total); const cy = 190; const pos = { left: [], right: [] };
-  let x = (900 - total * k) / 2;
-  const place = (side, key) => side.forEach((it, i) => { const w = speciesW(it); const gs = []; let gx = x; for (const gr of it.s.groups) { const r = radius(gr.el); gs.push({ ...gr, cx: gx + r * k, r: r * k }); gx += (2 * r + GAP) * k; } pos[key].push({ it, gs, mid: x + (w * k) / 2, plusAt: x + w * k + (SP * k) / 2 }); x += w * k + SP * k; });
-  place(rx.left, "left"); const endLeft = x - SP * k; const arrowX = endLeft + (ARROW * k) / 2; x = endLeft + ARROW * k; place(rx.right, "right");
-  const oxG = pos.left.flatMap((p) => p.gs).find((g) => a.oxidised.some((c) => c.el === g.el && c.from === g.os));
-  const reG = pos.left.flatMap((p) => p.gs).find((g) => a.reduced.some((c) => c.el === g.el && c.from === g.os));
-  const flowD = oxG && reG ? `M${oxG.cx} ${cy - oxG.r - 70} Q${(oxG.cx + reG.cx) / 2} ${cy - Math.max(oxG.r, reG.r) - 150} ${reG.cx} ${cy - reG.r - 70}` : null;
-  const Atom = ({ g, key2 }) => {
-    const c = changed(g.el); const hi = rev.changes && c; const ring = hi ? (c.dir === "ox" ? "#c2410c" : "#1d4ed8") : "#fff";
-    return (<g key={key2} data-testid={`atom-${g.el}`} data-os={g.os}>
-      <circle cx={g.cx} cy={cy} r={g.r} fill={COL[g.el] ?? "#64748b"} stroke={ring} strokeWidth={hi ? 7 : 3} />
-      <text x={g.cx} y={cy + (g.n > 1 ? -2 : 8)} textAnchor="middle" style={{ fontSize: g.r * 0.8, fontWeight: 900 }} fill="#fff">{g.el}</text>
-      {g.n > 1 && <text x={g.cx} y={cy + g.r * 0.62} textAnchor="middle" style={{ fontSize: g.r * 0.46, fontWeight: 800 }} fill="#fff">×{g.n}</text>}
-      {rev.states && (<g data-testid={`os-${g.el}`}><rect x={g.cx - 30} y={cy - g.r - 40} width="60" height="30" rx="15" fill={osCol(g.os)} stroke={hi ? ring : "none"} strokeWidth="3" /><text x={g.cx} y={cy - g.r - 19} textAnchor="middle" style={{ fontSize: 18, fontWeight: 900 }} fill="#fff">{fmtOs(g.os)}</text></g>)}
-      {hi && <g><rect x={g.cx - 62} y={cy + g.r + 8} width="124" height="26" rx="13" fill={c.dir === "ox" ? "#c2410c" : "#1d4ed8"} /><text x={g.cx} y={cy + g.r + 26} textAnchor="middle" style={{ fontSize: 13, fontWeight: 800 }} fill="#fff">{c.dir === "ox" ? "OXIDISED" : "REDUCED"}</text></g>}
-    </g>);
-  };
-  return (
-    <svg className="ec-svg" viewBox="0 0 900 540" role="img" aria-label={`${equationText(rx)}. ${a.changes.map((c) => `${c.el} goes from ${fmtOs(c.from)} to ${fmtOs(c.to)}`).join(", ")}.`} data-testid="stage-states">
-      {[...pos.left, ...pos.right].map((p, i) => (<g key={i}>{p.it.s && p.gs.map((g, j) => <Atom key={j} g={g} />)}<text x={p.mid} y={cy + 110} textAnchor="middle" style={{ fontSize: 26, fontWeight: 800 }}>{p.it.c > 1 ? p.it.c : ""}{p.it.s.f}</text></g>))}
-      {pos.left.slice(0, -1).map((p, i) => <text key={`pl${i}`} x={p.plusAt} y={cy + 8} textAnchor="middle" style={{ fontSize: 34, fontWeight: 800 }}>+</text>)}
-      {pos.right.slice(0, -1).map((p, i) => <text key={`pr${i}`} x={p.plusAt} y={cy + 8} textAnchor="middle" style={{ fontSize: 34, fontWeight: 800 }}>+</text>)}
-      <text x={arrowX} y={cy + 14} textAnchor="middle" style={{ fontSize: 56, fontWeight: 900 }} fill="#4338ca">→</text>
-      {rev.flow && flowD && <><path d={flowD} fill="none" stroke="#f97316" strokeWidth="2" strokeDasharray="5 6" opacity="0.7" /><Electrons d={flowD} on dir={1} n={5} dur={3} reduced={env.reduced} /><text x={(oxG.cx + reG.cx) / 2} y={cy - Math.max(oxG.r, reG.r) - 112} textAnchor="middle" style={{ fontSize: 15, fontWeight: 800 }}>{a.electrons} e⁻ transferred</text></>}
-      {rev.changes && a.changes.length > 0 && (<g data-testid="bookkeeping">{a.changes.map((c, i) => { const w = 410; const bx = 450 - (a.changes.length * w + (a.changes.length - 1) * 16) / 2 + i * (w + 16); return (<g key={c.el}><rect x={bx} y="372" width={w} height="118" rx="16" fill={c.dir === "ox" ? "rgba(194,65,12,0.12)" : "rgba(29,78,216,0.12)"} stroke={c.dir === "ox" ? "#c2410c" : "#1d4ed8"} strokeWidth="3" />
-        <text x={bx + w / 2} y="402" textAnchor="middle" style={{ fontSize: 17, fontWeight: 900 }} fill={c.dir === "ox" ? "#c2410c" : "#1d4ed8"}>{c.el}: {fmtOs(c.from)} → {fmtOs(c.to)}   {c.dir === "ox" ? "OXIDATION" : "REDUCTION"}</text>
-        <text x={bx + w / 2} y="436" textAnchor="middle" style={{ fontSize: 18, fontWeight: 700 }}>{c.perAtom} e⁻ per atom × {c.atoms} atom{c.atoms > 1 ? "s" : ""}</text>
-        <text x={bx + w / 2} y="470" textAnchor="middle" style={{ fontSize: 22, fontWeight: 900 }}>{c.dir === "ox" ? `loses ${c.e} e⁻` : `gains ${c.e} e⁻`}</text></g>); })}</g>)}
-      {!rev.changes && <text x="450" y="420" textAnchor="middle" style={{ fontSize: 16, fontWeight: 600 }} fill="#5a6192">{rev.states ? "Which atoms changed their oxidation state?" : ""}</text>}
-      {!rev.states && <text x="450" y="60" textAnchor="middle" style={{ fontSize: 17, fontWeight: 700 }}>What is the oxidation state of each atom?</text>}
-    </svg>);
+  // Use a finite, integer ledger: electrons are counted, not drawn as a literal path between molecules.
+  const [count, setCount] = useState(0);
+  useEffect(() => setCount(rev.flow ? a.electrons : 0), [rx.id, rev.flow, a.electrons]);
+  const n = Math.min(count, a.electrons);
+  const side = (items, name) => <div className="rb-reaction-side">
+    <h4>{name}</h4><div className="rb-species-group">{items.map(({s,c}, i) => <div key={`${s.f}-${i}`} className="rb-species">
+      <strong>{c > 1 ? c : ""}{s.f}</strong>
+      <div className="rb-atoms">{s.groups.map((g,j) => { const delta = a.changes.find(x => x.el === g.el && (name === "Reactants" ? x.from : x.to) === g.os);
+        return <div key={j} className={`rb-atom ${rev.changes && delta ? "is-"+delta.dir : ""}`} data-testid={`atom-${g.el}`}>
+          {rev.states && <span className="rb-os" data-testid={`os-${g.el}`}>{fmtOs(g.os)}</span>}
+          <span className="rb-atom-dot" style={{"--atom-col": COL[g.el] ?? "#64748b", "--atom-fg": ["H","Mg","Cu","Cl"].includes(g.el) ? "#152138" : "#fff"}}>{g.el}</span>{g.n > 1 && <small>×{g.n}</small>}
+        </div>; })}</div>
+    </div>)}</div>
+  </div>;
+  const ledger = (entries, kind) => <div className={`rb-ledger rb-ledger-${kind}`}>
+    <span className="rb-ledger-label">{kind === "ox" ? "Oxidation · loss" : "Reduction · gain"}</span>
+    {entries.map(c => <div key={c.el}><strong className="rb-os-change">{c.el} {fmtOs(c.from)} → {fmtOs(c.to)}</strong><div>{c.perAtom} e⁻ per atom × {c.atoms} atom{c.atoms === 1 ? "" : "s"}</div></div>)}
+    {rev.flow && <div className="rb-dots" aria-label={`${n} of ${kind === "ox" ? a.electrons : a.electronsGained} electrons counted`}>{Array.from({length: kind === "ox" ? a.electrons : a.electronsGained}, (_,i) => <span key={i} className={i < n ? "is-counted" : ""}>e⁻</span>)}</div>}
+    {rev.flow && <strong>{kind === "ox" ? "Lost" : "Gained"}: {n} / {kind === "ox" ? a.electrons : a.electronsGained} e⁻</strong>}
+  </div>;
+  return <div className="rb-visual" data-testid="stage-states">
+    <div className="rb-reaction-heading"><strong>{equationText(rx)}</strong><small>Atom groups and oxidation states · symbolic representation</small></div>
+    <div className="rb-reaction-map">{side(rx.left, "Reactants")}<span className="rb-arrow" aria-hidden="true">→</span>{side(rx.right, "Products")}</div>
+    {rev.changes ? <section className="rb-transfer" data-testid="bookkeeping">
+      <div className="rb-ledger-row">{ledger(a.oxidised,"ox")}<span className="rb-transfer-arrow" aria-hidden="true">→</span>{ledger(a.reduced,"re")}</div>
+      {rev.flow && <div className="rb-count-controls"><label>Count transferred electrons <input type="range" min="0" max={a.electrons} step="1" value={n} onChange={e => setCount(+e.target.value)} aria-label="Count transferred electrons" data-testid="electron-count-slider" /></label>
+        <button type="button" className="ec-btn ec-btn--small" onClick={() => setCount(n === a.electrons ? 0 : n + 1)} data-testid="electron-count-step">{n === a.electrons ? "Recount" : "Count one"}</button>
+        <strong data-testid="electron-balance">{n === a.electrons ? `${a.electrons} lost = ${a.electronsGained} gained` : `${n} of ${a.electrons} counted`}</strong>
+      </div>}
+      {rev.who && <div className="rb-agent-row" data-testid="stage-agents"><span><b>Reducing agent:</b> {a.reducingAgent.join(", ")}</span><span><b>Oxidising agent:</b> {a.oxidisingAgent.join(", ")}</span></div>}
+      <small>Oxidation numbers track formal electron accounting, not literal atomic charges or a reaction mechanism.</small>
+    </section> : <p className="rb-visual-question">{rev.states ? "Which element changes its oxidation state?" : "Predict the oxidation state of each element."}</p>}
+  </div>;
 }
 
 function BalanceStage({ half, steps, idx, shown, value, setValue, onCheck, onShow, feedback, learn, combo }) {
@@ -94,7 +91,8 @@ function BalanceStage({ half, steps, idx, shown, value, setValue, onCheck, onSho
 function Shell() {
   const { frameRef, simulationId, isViewport } = useSimulationPresentation(); const env = useEcEnv();
   const [tab, setTab] = useState("states"); const [rid, setRid] = useState(REACTIONS[0].id); const [hid, setHid] = useState(HALVES[0].id);
-  const [mode, setMode] = useState("explore"); const [step, setStep] = useState(-1); const [predict, setPredict] = useState(false);
+  const [focused, setFocused] = useState(false); const [countReset, setCountReset] = useState(0);
+  const [mode, setMode] = useState("learn"); const [step, setStep] = useState(-1); const [predict, setPredict] = useState(false);
   const [idx, setIdx] = useState(1); const [value, setValue] = useState(1); const [feedback, setFeedback] = useState(null);
   const rx = reactionById(rid); const half = halfById(hid); const steps = useMemo(() => solve(half), [half]);
   const a = useMemo(() => analyse(rx), [rx]); const lsteps = useMemo(() => learnStates(rx), [rx]);
@@ -118,7 +116,7 @@ function Shell() {
   const bsteps = steps.filter((s, i) => i > 0);
   const tabs = [["states", "Oxidation states", "follow the electrons"], ["balance", "Balance equations", "half-equations"]];
   const pr = tab === "states" ? { q: "Which atom is oxidised, and which is reduced?", a: `${a.oxidised.map((x) => `${x.el} (${fmtOs(x.from)} → ${fmtOs(x.to)})`).join(", ")} is oxidised: it loses ${a.electrons} e⁻. ${a.reduced.map((x) => `${x.el} (${fmtOs(x.from)} → ${fmtOs(x.to)})`).join(", ")} is reduced. Reducing agent: ${a.reducingAgent.join(", ")}. Oxidising agent: ${a.oxidisingAgent.join(", ")}.` } : { q: `How many electrons balance the charge in ${half.name}?`, a: `${steps[steps.length - 1].answer} electron${steps[steps.length - 1].answer > 1 ? "s" : ""}, on the ${steps[steps.length - 1].side}: ${stateText(steps[steps.length - 1].state)}.` };
-  const keyItems = [{ c: "#c2410c", label: "positive oxidation state" }, { c: "#475569", label: "negative oxidation state" }, { c: "#94a3b8", label: "zero (free element)" }, { c: "#f97316", label: "electrons (e⁻)" }];
+  const keyItems = [{ c: "#c2410c", label: "Oxidation (loss)" }, { c: "#1d4ed8", label: "Reduction (gain)" }, { c: "#94a3b8", label: "Unchanged element" }];
   const rules = useMemo(() => { const all = [...rx.left, ...rx.right].map((x) => x.s); const R = [];
     if (all.some((s) => s.groups.length === 1 && s.q === 0 && s.groups[0].os === 0)) R.push("An uncombined element is 0.");
     if (all.some((s) => s.groups.length === 1 && s.q !== 0)) R.push("A simple ion has an oxidation state equal to its charge.");
@@ -130,11 +128,11 @@ function Shell() {
   const dispState = steps[Math.min(idx, steps.length) - 1].state; const cnt = { L: countSide(dispState.L), R: countSide(dispState.R) };
   const rowsEl = [...new Set([...Object.keys(cnt.L.el), ...Object.keys(cnt.R.el)])];
   return (
-    <div ref={env.rootRef} className="ec-root elab-sim" data-testid="redox-basics" data-layout={env.layout} data-theme={env.dark ? "dark" : "light"} data-viewport={isViewport ? "1" : "0"} data-tab={tab}>
+    <div ref={env.rootRef} className="ec-root elab-sim" data-testid="redox-basics" data-layout={env.layout} data-theme={env.dark ? "dark" : "light"} data-viewport={isViewport ? "1" : "0"} data-tab={tab} data-classroom-focus={focused ? "1" : "0"}>
       <header className="ec-header">
         <div className="ec-brand"><span className="ec-logo" aria-hidden="true"><Shuffle size={19} /></span><div><h2 className="ec-title">Redox Basics</h2><p className="ec-sub">Follow the electrons: oxidation states, oxidising and reducing agents, and balancing half-equations.</p></div></div>
         <div className="ec-tabs" role="tablist" aria-label="Redox topic">{tabs.map(([id, l, sm]) => (<button key={id} type="button" role="tab" aria-selected={tab === id} className={"ec-tab" + (tab === id ? " is-on" : "")} data-testid={`tab-${id}`} onClick={() => setTab(id)}>{l}<small>{sm}</small></button>))}</div>
-        <div className="ec-actions"><ModeSwitch mode={mode} onChange={(m) => { setMode(m); setStep(-1); if (m === "learn") restart(); }} testId="ec-mode" /><SimulationActions targetRef={frameRef} simulationId={simulationId} iconOnly /></div>
+        <div className="ec-actions"><ModeSwitch mode={mode} onChange={(m) => { setMode(m); setStep(-1); restart(); }} testId="ec-mode" /><button className="ec-btn ec-btn--small ec-focusbtn" type="button" onClick={() => setFocused(x => !x)} aria-pressed={focused}>{focused ? <Minimize2 size={16} /> : <Maximize2 size={16} />}{focused ? "Exit focus" : "Focus"}</button><SimulationActions targetRef={frameRef} simulationId={simulationId} iconOnly /></div>
       </header>
       <main className="ec-body ec-body--wide">
         <div className="ec-col ec-left">
@@ -144,8 +142,10 @@ function Shell() {
           <IonKey items={tab === "states" ? keyItems : [{ c: "#16a34a", label: "step done" }, { c: "#4338ca", label: "your turn" }, { c: "#9aa3c4", label: "locked" }]} />
         </div>
         <section className="ec-stagecard" aria-label="Redox diagram">
-          {tab === "states" ? <StatesStage rx={rx} rev={rev} env={env} />
+          {focused && <div className="dl-stage-toolbar"><label>{tab === "states" ? "Reaction" : "Half-equation"} <select aria-label={tab === "states" ? "Choose reaction" : "Choose half-equation"} value={tab === "states" ? rid : hid} onChange={e => tab === "states" ? setRid(e.target.value) : setHid(e.target.value)}>{(tab === "states" ? REACTIONS : HALVES).map(r => <option value={r.id} key={r.id}>{r.name}</option>)}</select></label></div>}
+          {tab === "states" ? <StatesStage key={countReset} rx={rx} rev={rev} />
             : <BalanceStage half={half} steps={steps} idx={idx} value={value} setValue={setValue} onCheck={onCheck} onShow={onShow} feedback={feedback} learn={learn} combo={combo} />}
+          {focused && tab === "balance" && <div className="rb-focus-checker" data-testid="focus-checker">{rowsEl.map(e => <span key={e}>{e}: {cnt.L.el[e] ?? 0} | {cnt.R.el[e] ?? 0} {(cnt.L.el[e] ?? 0) === (cnt.R.el[e] ?? 0) ? "✓" : "✗"}</span>)}<span>Charge: {cnt.L.q} | {cnt.R.q} {cnt.L.q === cnt.R.q ? "✓" : "✗"}</span><small>Left | Right</small></div>}
           {learn && <div className="ec-learnwrap"><NextBar index={step} total={tab === "states" ? lsteps.length : bsteps.length} title={tab === "states" ? lsteps[step]?.title : bsteps[step]?.title} caption={tab === "states" ? lsteps[step]?.cap : bsteps[step]?.note}
             onNext={() => { const n = Math.min(step + 1, (tab === "states" ? lsteps.length : bsteps.length) - 1); setStep(n); if (tab === "balance") setIdx(Math.min(steps.length, n + 2)); }}
             onBack={() => { const n = Math.max(step - 1, 0); setStep(n); if (tab === "balance") setIdx(Math.min(steps.length, n + 2)); }} onFinish={() => { setMode("explore"); setStep(-1); restart(); }} endHint="That is the whole method. Try Explore to do it yourself." /></div>}
@@ -156,8 +156,8 @@ function Shell() {
               {rev.who ? (<>{a.oxidised.map((x) => <EqBox key={x.el} kind="ox" label="Oxidised" text={`${x.el}: ${fmtOs(x.from)} → ${fmtOs(x.to)}, loses ${x.e} e⁻. ${a.reducingAgent[0]} is the REDUCING agent.`} testId="who-ox" />)}
                 {a.reduced.map((x) => <EqBox key={x.el} kind="re" label="Reduced" text={`${x.el}: ${fmtOs(x.from)} → ${fmtOs(x.to)}, gains ${x.e} e⁻. ${a.oxidisingAgent[0]} is the OXIDISING agent.`} testId="who-re" />)}
                 <EqBox kind="all" label="Electrons" text={`lost ${a.electrons} = gained ${a.electronsGained}`} testId="e-count" /></>) : <p className="ec-faint">Step through, or use Explore, to see who is oxidised and who is reduced.</p>}</section>
-            <section className="ec-card"><h3 className="ec-h">Check the numbers</h3><ul className="rb-sums" data-testid="sums">{sums.map((s) => (<li key={s.f}><b>{s.f}</b>: {s.groups.map((g) => `${g.n > 1 ? `${g.n}×` : ""}(${fmtOs(g.os)})`).join(" + ")} = {osSum(s)} {osSum(s) === s.q ? "✓" : "✗"}</li>))}</ul></section>
-            <section className="ec-card"><h3 className="ec-h">Rules used</h3><ul className="rb-rules">{rules.map((r) => <li key={r}>{r}</li>)}</ul></section></>)
+            {rev.states && <section className="ec-card"><h3 className="ec-h">Check the numbers</h3><ul className="rb-sums" data-testid="sums">{sums.map((s) => (<li key={s.f}><b>{s.f}</b>: {s.groups.map((g) => `${g.n > 1 ? `${g.n}×` : ""}(${fmtOs(g.os)})`).join(" + ")} = {osSum(s)} {osSum(s) === s.q ? "✓" : "✗"}</li>))}</ul></section>}
+            {rev.states && <section className="ec-card"><h3 className="ec-h">Rules used</h3><ul className="rb-rules">{rules.map((r) => <li key={r}>{r}</li>)}</ul></section>}</>)
           : (<>
             <section className="ec-card"><h3 className="ec-h">Atom and charge checker</h3>
               <table className="ec-table" data-testid="checker"><thead><tr><th></th><th>left</th><th>right</th><th></th></tr></thead><tbody>
@@ -168,7 +168,7 @@ function Shell() {
         </div>
       </main>
       <PredictBar question={pr.q} answer={pr.a} shown={predict} onToggle={() => setPredict((v) => !v)}>
-        <div className="ec-actions"><button type="button" className="ec-btn" data-testid="reset" onClick={() => { restart(); setStep(-1); }}>Reset</button></div>
+        <div className="ec-actions"><button type="button" className="ec-btn" data-testid="reset" onClick={() => { restart(); setStep(-1); setPredict(false); setCountReset(x => x + 1); }}>Reset</button></div>
       </PredictBar>
     </div>);
 }

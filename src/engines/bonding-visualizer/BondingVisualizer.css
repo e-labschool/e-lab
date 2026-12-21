@@ -251,3 +251,19 @@
 
 /* short landscape windows (e.g. 910 x 512): the toolbar Reset duplicates the header Reset, so it gives its row back to the picture */
 @media (max-height: 560px) { [data-testid="bonding-workspace"]:not([data-layout="stacked"]) .bv-toolbar [data-testid="tool-reset"] { display: none; } }
+
+/* Phase 2: compact controls that leave the teaching chamber the majority of the space. */
+.bv-teaching-options,.bv-checkpoints { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; min-width:0; color:var(--sd-ink); }
+.bv-example-row,.bv-seek { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:var(--sd-fs-sm); }
+.bv-example-row > span { color:var(--sd-muted); }
+.bv-example { background:#eef4ff; color:#234c91; border:1px solid #aec7ee; border-radius:7px; padding:4px 9px; font-size:var(--sd-fs-sm); font-weight:650; cursor:pointer; white-space:nowrap; }
+.bv-example:hover,.bv-example[aria-pressed="true"] { background:#265bb7; color:white; border-color:#265bb7; }
+.bv-example:focus-visible { outline:2px solid #e09b22; outline-offset:2px; }
+.bv-seek input { width:clamp(75px,13vw,190px); accent-color:#3469be; }
+.bv-checkpoints { flex:1 0 100%; gap:5px; }
+.bv-pair-count { font-size:var(--sd-fs-sm); font-weight:650; margin-right:5px; }
+
+.bv-metal-diagram { position:absolute; inset:0; }
+.bv-metal-diagram svg { display:block; width:100%; height:100%; padding:18px 8px 35px; box-sizing:border-box; }
+.bv-metal-diagram p { position:absolute; top:8px; left:12px; right:12px; text-align:center; font-size:12px; color:#324969; margin:0; pointer-events:none; }
+.bv-metal-switch { position:absolute; top:9px; right:9px; z-index:4; }

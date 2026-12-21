@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pause, Play, StepForward, Target } from "lucide-react";
+import { Pause, Play, StepForward, Target, ScanSearch } from "lucide-react";
 import InteractiveFrame from "../../components/interactive-shell/InteractiveFrame.jsx";
 import NumberField from "../../components/interactive-shell/NumberField.jsx";
 import SimulationDashboard, {
@@ -84,6 +84,7 @@ function Workspace({ seedProp }) {
   const [pinnedCurve, setPinnedCurve] = useState(null);
   const [pauseOnReaction, setPauseOnReaction] = useState(false);
   const [snap, setSnap] = useState(() => makeSnapshot(engine));
+  const [inspect, setInspect] = useState(false);
   const [mag, setMag] = useState({ ev: null, pinned: null, token: 0 });
   const [explain, setExplain] = useState({ key: "default", dir: 1 });
   const [notices, setNotices] = useState({});
@@ -91,21 +92,23 @@ function Workspace({ seedProp }) {
 
   // refs read by the animation loop (no re-subscription when they change)
   const live = useRef({});
-  live.current = { playing, speed: Number(speed), showSites, showEnergetic, pauseOnReaction, reduced };
+  live.current = { playing, speed: Number(speed), showSites, showEnergetic, pauseOnReaction, reduced, inspect };
   const magRef = useRef({ ev: null, pinned: null, at: 0, token: 0 });
   const measRef = useRef({ measured: null, mkey: "" });
   const [measured, setMeasured] = useState(null);
 
-  const publish = useCallback((force = false) => {
+  const publish = useCallback((force = false, successOnly = false) => {
     const e = engine; const s = makeSnapshot(e); const h = measRef.current; const now = performance.now();
     // fraction of the particles in the vessel with E >= the effective Ea, smoothed over a few seconds (a number, not a graph)
     const mk = `${s.T}|${s.eaEff}`;
     h.measured = h.mkey !== mk || h.measured == null ? s.aboveNow : h.measured * 0.97 + s.aboveNow * 0.03; h.mkey = mk;
     // which collision is shown in the magnified view
     const m = magRef.current; let cand = null;
-    if (m.pinned != null) cand = e.lastEvent(m.pinned);
+    if (successOnly) cand = e.lastEvent(0);
+    else if (m.pinned != null) cand = e.lastEvent(m.pinned);
     else { const ok = e.lastEvent(0); cand = ok && (!m.ev || ok.seq > m.ev.seq) ? ok : e.latestEvent(); }
-    if (cand && (!m.ev || cand.seq !== m.ev.seq) && (force || now - m.at >= (cand.outcome === 0 ? DWELL_SUCCESS_MS : DWELL_MS))) {
+    if (force && m.pinned != null && !cand) { m.ev = null; m.token++; setMag({ ev: null, pinned: m.pinned, token: m.token }); }
+    if ((force || !live.current.inspect) && cand && (!m.ev || cand.seq !== m.ev.seq) && (force || now - m.at >= (cand.outcome === 0 ? DWELL_SUCCESS_MS : DWELL_MS))) {
       m.ev = cand; m.at = now; m.token++;
       setMag({ ev: cand, pinned: m.pinned, token: m.token });
     }
@@ -133,7 +136,7 @@ function Workspace({ seedProp }) {
         }
         if (steps >= MAX_STEPS_PER_FRAME) acc = 0;
       }
-      if (pausedByReaction) { setPlaying(false); setPauseOnReaction(false); magRef.current.pinned = null; publish(true); lastPub = now; }
+      if (pausedByReaction) { L.playing = false; L.pauseOnReaction = false; setPlaying(false); setPauseOnReaction(false); magRef.current.pinned = null; publish(true, true); lastPub = now; }
       else if (now - lastPub >= PUBLISH_MS) { publish(false); lastPub = now; }
       if (ctx) {
         const b = boxRef.current; const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -157,7 +160,7 @@ function Workspace({ seedProp }) {
     const k = key ?? Object.keys(patch)[0];
     const dir = k === "catalyst" ? (next.catalyst ? 1 : -1) : Math.sign((next[k] ?? 0) - (before[k] ?? 0)) || 1;
     setExplain({ key: k, dir });
-    if (key === "system") { setPinnedCurve(null); magRef.current = { ev: null, pinned: null, at: 0, token: 0 }; setMag({ ev: null, pinned: null, token: 0 }); }
+    if (key === "system") { setInspect(false); live.current.inspect = false; setPinnedCurve(null); magRef.current = { ev: null, pinned: null, at: 0, token: 0 }; setMag({ ev: null, pinned: null, token: 0 }); }
     publish(false);
   }, [engine, publish]);
   const note = (k, text) => setNotices((n) => ({ ...n, [k]: text }));
@@ -165,7 +168,7 @@ function Workspace({ seedProp }) {
   const doReset = useCallback((cfg = defaultParams(), keepPredict = false) => {
     const seed = repeatable ? fixedSeed.current : (Math.random() * 2 ** 32) >>> 0;
     engine.configure(cfg, seed);
-    setParams(engine.p); setPlaying(!reduced); setSpeed(reduced ? "0.25" : "1"); setPauseOnReaction(false);
+    setParams(engine.p); setInspect(false); live.current.inspect = false; setPlaying(!reduced); setSpeed(reduced ? "0.25" : "1"); setPauseOnReaction(false);
     setPinnedCurve(null); setFullRange(false); setRateView("both"); setSpecies(null); setGraphTab("mb"); setExplain({ key: "default", dir: 1 }); setNotices({});
     measRef.current.mkey = ""; measRef.current.measured = null;
     magRef.current = { ev: null, pinned: null, at: 0, token: 0 }; setMag({ ev: null, pinned: null, token: 0 });
@@ -199,7 +202,9 @@ function Workspace({ seedProp }) {
     setRateView(group); setSpecies((cur) => (rateView === group && cur === k ? null : k));
     setGraphTab("conc");
   };
-  const stepOnce = () => { for (let i = 0; i < 24; i++) engine.step(); publish(true); };
+  const leaveInspect = () => { live.current.inspect = false; setInspect(false); };
+  const toggleInspect = () => { if (inspect) { leaveInspect(); return; } if (!magRef.current.ev) publish(true); live.current.inspect = true; live.current.playing = false; live.current.pauseOnReaction = false; setInspect(true); setPlaying(false); setPauseOnReaction(false); };
+  const stepOnce = () => { leaveInspect(); live.current.playing = false; for (let i = 0; i < 24; i++) engine.step(); publish(true); };
 
   // ---- derived values
   const p = params; const eaEff = effectiveEa(p); const solid = p.system === "solid";
@@ -258,7 +263,7 @@ function Workspace({ seedProp }) {
 
   const vesselLabel = `Reaction vessel with ${snap.nA} A, ${snap.nB} B, ${snap.nC} C and ${snap.nD} D particles at ${p.T} kelvin. ${snap.succ} reactions so far, ${rateText} per second.`;
   const chamber = (
-    <DashPanel ariaLabel="Reaction vessel and magnified collision" grow noBody className="ct-chamber-panel" testId="chamber">
+    <DashPanel ariaLabel="Reaction vessel and magnified collision" grow noBody className="ct-chamber-panel" testId="chamber" data-inspection={String(inspect)}>
       <div className="ct-vessel" ref={stageRef} data-testid="vessel">
         <canvas ref={canvasRef} role="img" aria-label={vesselLabel} className="ct-canvas" data-testid="vessel-canvas" />
         <ul className="ct-key" aria-label="Particle key">
@@ -268,14 +273,15 @@ function Workspace({ seedProp }) {
       </div>
       <div className="ct-tools">
         <ChamberToolbar>
-          <ToolButton icon={playing ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />} label={playing ? "Pause" : "Play"} title={playing ? "Pause the simulation" : "Play the simulation"} onClick={() => setPlaying((v) => !v)} primary testId="play-pause" />
+          <ToolButton icon={playing ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />} label={playing ? "Pause" : "Play"} title={playing ? "Pause the simulation" : "Play the simulation"} onClick={() => { leaveInspect(); live.current.playing = !playing; setPlaying((v) => !v); }} primary testId="play-pause" />
           <ToolButton icon={<StepForward size={14} aria-hidden="true" />} label="Step" title="Advance 0.1 s of simulated time" onClick={() => { setPlaying(false); stepOnce(); }} testId="step" />
-          <ToolButton icon={<Target size={14} aria-hidden="true" />} label="Next reaction" title="Pause at the next reaction: run until the next successful collision, then pause and show it" pressed={pauseOnReaction} onClick={() => { setPauseOnReaction((v) => !v); setPlaying(true); }} testId="pause-on-reaction" />
+          <ToolButton icon={<Target size={14} aria-hidden="true" />} label="Next reaction" title="Pause at the next reaction: run until the next successful collision, then pause and show it" pressed={pauseOnReaction} onClick={() => { leaveInspect(); setPauseOnReaction((v) => !v); setPlaying(true); }} testId="pause-on-reaction" />
+        <ToolButton icon={<ScanSearch size={14} aria-hidden="true" />} label={inspect ? "Show vessel" : "Inspect collision"} pressed={inspect} onClick={toggleInspect} testId="inspect-collision" />
         </ChamberToolbar>
         <span className="ct-speed"><MiniSwitch ariaLabel="Speed" testId="speed" options={SPEEDS} value={speed} onChange={setSpeed} /></span>
       </div>
       <div className="ct-mag" data-testid="mag">
-        <CollisionViewer event={mag.ev} siteDeg={p.site} reduced={reduced} replayToken={mag.token} counts={snap.counts} pinned={mag.pinned} onPin={onPin}
+        <CollisionViewer event={mag.ev} inspect={inspect} siteDeg={p.site} reduced={reduced} replayToken={mag.token} counts={snap.counts} pinned={mag.pinned} onPin={onPin}
           followText={playing ? "Following the latest collision (reactions first)." : "Paused."} />
       </div>
     </DashPanel>

@@ -1,9 +1,11 @@
 import { Atom, Share2 } from "lucide-react";
+import { classify } from "../model/builder.js";
 import ViewerStage from "./ViewerStage.jsx";
 
 /** The big viewer plus the Electron-Domain / Molecular Geometry segmented control directly below it. */
 export default function ViewerPanel({ stageRef, model, resetKey, view, setMode, angleEntries, interactive = true, selectedId, onSelect, onRemove, onDragActive, selectionBar, emptyHint, hint, liveHint = false, ariaLabel }) {
   const empty = !model.central;
+  const geometry = classify(model);
   return (
     <div className="vx-viewer" data-testid="vsepr-viewer">
       <div className="vx-viewer-box">
@@ -23,6 +25,9 @@ export default function ViewerPanel({ stageRef, model, resetKey, view, setMode, 
           {hint && <p className="vx-viewer-hint" data-testid="viewer-hint" data-live={liveHint ? "1" : undefined}>{hint}</p>}
         </ViewerStage>
       </div>
+      {!empty && <div className="vx-domain-summary" data-testid="domain-comparison">
+        <span><b>{geometry.b}</b> bonding {geometry.b===1?"domain":"domains"} <span aria-hidden="true">+</span> <b>{geometry.l}</b> lone {geometry.l===1?"pair":"pairs"} = <b>{geometry.n}</b> total</span><span>{view.mode==="ed"?"All electron domains":"Atoms only define the molecular shape"} · <b>{(view.mode==="ed"?geometry.ed:geometry.mg) || "–"}</b></span>
+      </div>}
       <div className="vx-seg vx-seg--big" role="radiogroup" aria-label="Geometry view" data-testid="geometry-switch">
         <button type="button" role="radio" aria-checked={view.mode === "ed"} className="vx-seg-btn" onClick={() => setMode("ed")} title="Electron-domain geometry: every bonding and lone-pair domain" data-testid="mode-ed"><Share2 size={16} aria-hidden="true" /><span>Electron-domain geometry</span></button>
         <button type="button" role="radio" aria-checked={view.mode === "mg"} className="vx-seg-btn" onClick={() => setMode("mg")} title="Molecular geometry: the shape made by the atoms only (lone pairs are not atoms)" data-testid="mode-mg"><Atom size={16} aria-hidden="true" /><span>Molecular geometry</span></button>

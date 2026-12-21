@@ -387,5 +387,23 @@ await test("TOGGLE RULE: Show the answer / Hide the answer in the challenge", as
   await click(T("ch-reveal")); assert.ok($(T("ch-answer"))); assert.match(txt(T("ch-reveal")), /Hide/); await click(T("ch-reveal")); assert.ok(!$(T("ch-answer")));
 });
 
+
+await test("Phase 2 Batch 10: live bond count, hydrogen display and aromatic electron evidence", async () => {
+  await mount(); await lib("ethene");
+  assert.equal(txt(T("evidence-carbon")), "2"); assert.equal(txt(T("evidence-hydrogen")), "4");
+  assert.equal(txt(T("evidence-sigma")), "5"); assert.equal(txt(T("evidence-pi")), "1");
+  await click(T("evidence-hydrogens")); assert.equal($(T("evidence-hydrogens")).getAttribute("aria-pressed"),"true");
+  assert.equal(txt(T("evidence-hydrogen")), "4");
+  await lib("ethyne"); assert.equal(txt(T("evidence-sigma")), "3"); assert.equal(txt(T("evidence-pi")), "2");
+  await lib("benzene"); assert.equal(txt(T("evidence-aromatic")), "6"); assert.equal(txt(T("evidence-sigma")), "12");
+});
+await test("Phase 2 Batch 10: presentation focus preserves model and naming walkthrough", async () => {
+  await mount(); await lib("butane"); await click(T("present-toggle")); await click(T("present-naming-toggle"));
+  const first = txt(T("present-naming-step")); await click(T("present-naming-next"));
+  const second = txt(T("present-naming-step")); assert.notEqual(first,second);
+  await click(T("model-focus")); assert.ok(!$(T("present-rep-view"))); assert.ok($(T("present-stage")));
+  await click(T("model-focus")); assert.ok($(T("present-rep-view"))); assert.equal(txt(T("present-naming-step")),second);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

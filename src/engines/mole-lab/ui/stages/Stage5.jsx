@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import StageFrame from "../StageFrame.jsx";
-import { Pick, Caption, Fallback2D } from "../parts.jsx";
+import { Pick, Caption, Fallback2D, FlatDriver } from "../parts.jsx";
 import LabCanvas from "../../scene/LabCanvas.jsx";
 import Board, { boardLayout } from "../../scene/Board.jsx";
 import { REACTION_LIST, DEFAULT_REACTION, stage5Board, labelOf, formulaOf } from "../../engine/labConfig.js";
@@ -45,7 +45,8 @@ export default function Stage5({ shell }) {
   const bounds = stacked ? { w: Math.max(lay.width + 1.8, 8), h: lay.height + 1.2, cx: 0, cy: (lay.height - 0.7) / 2 + 0.5, depth: 1 } : { w: lay.width + 1.8, h: 5.9, cx: 0, cy: 1.75, depth: 1 };
   const colours = useMemo(() => board.reactants.map((s) => atomColour(Object.keys(getSubstance(s.id).composition)[0])), [board]);
   const note = ionicNote(board.reaction); const bal = checkBalance(board.reaction).balanced;
-  const fb = [...groups[0].items, ...groups[1].items].map((it) => ({ substanceId: it.substanceId, fraction: it.fraction, formula: labelOf(it.substanceId), text: `${(it.amount ?? 1).toFixed(2)} mol` }));
+  const fb = groups.map(g=>({...g,items:g.items.map(it=>({...it,formula:labelOf(it.substanceId),text:`${it.fraction.toFixed(2)} mol`}))}));
+  const advanceFlat=useCallback(()=>{setShown(v=>{const next=Math.min(target,v+1);progress.current=WAY[next];return next;});},[target]);
   return (
     <StageFrame stage={5} title="Chemical Equations"
       controls={<>
@@ -66,7 +67,7 @@ export default function Stage5({ shell }) {
         </div></div>}
       aside={<div className="ml-equation" data-testid="ml-equation" aria-label="Balanced equation">{board.equation}</div>}>
       <LabCanvas reflect={shell.detail !== "low"} dark={shell.dark} reduced={shell.reduced} bounds={bounds} onSlow={shell.onSlow} testId="ml-bench" ariaLabel={`${board.equation}. ${board.sentence}.`}
-        fallback="WebGL is not available, so a 2D picture of the packets is shown." noGL={<Fallback2D items={fb} title={board.equation} note={board.sentence} />}>
+        fallback="WebGL is not available, so a 2D picture of the packets is shown." noGL={<Fallback2D groups={fb} title={board.equation} driver={<FlatDriver key={shown} active={shown<target} onFinish={advanceFlat} delay={shell.reduced?0:700}/>} note={board.sentence} />}>
         <Driver target={target} progressRef={progress} reduced={shell.reduced} onShown={setShown} />
         <Board groups={groups} detail={shell.detail} dark={shell.dark} reduced={shell.reduced} progressRef={progress} stacked={stacked} travel={{ colours }} running={shown === 1 || shown === 2} />
       </LabCanvas>

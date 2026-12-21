@@ -241,3 +241,19 @@
 .ns-root .ns-fine[open] > summary { border: 0; background: transparent; }
 .ns-root .ns-fine .ns-ctl { position: static; margin: 6px 0 0; width: auto; max-width: 100%; flex-wrap: wrap; border: 0; padding: 0; background: transparent; }
 .ns-root .ns-fine .ns-info { max-height: 38vh; overflow: auto; border: 0; padding: 4px 6px; background: transparent; }
+
+/* Batch 11: the classroom viewport belongs to the reaction, not an empty list column. */
+.ns-root[data-presenting="1"] .ns-main.has-left, .ns-root[data-presenting="1"] .ns-main.has-left.tray-closed { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+.ns-root .ns-center.le-center { overflow-y:auto; overflow-x:hidden; scrollbar-gutter:stable; }
+.ns-root .ns-center > .ns-ws { flex:1 0 clamp(340px,48dvh,660px); }
+.ns-root[data-presenting="1"] .ns-center > .ns-ws { flex-basis:clamp(360px,62dvh,800px); }
+.ns-root .ns-stagebar { max-width:calc(100% - 130px); }
+.ns-root .ns-stagebar .ns-stepchips { max-height:110px; overflow:auto; }
+.ns-root .ns-drawer { width: min(65%,900px); }
+.ns-root[data-layout="narrow"] .ns-drawer { width:100%; }
+.ns-root .ns-drawer .ns-mech-frame { min-height:320px; }
+@media(max-width:900px){.ns-root .ns-drawer {width:100%;}}
+.ns-root[data-layout="wide"] .ns-stagewrap:has(> .mt-drawer[data-mech-focus="0"]) {grid-template-columns:minmax(0,1fr) minmax(320px,46%);gap:7px;}
+.ns-root[data-layout="wide"] .ns-stagewrap > .mt-drawer[data-mech-focus="0"] {position:relative;inset:auto;width:100%;min-width:0;box-shadow:none;border:1px solid var(--ns-line);border-radius:12px;}
+.ns-root:not([data-layout="wide"]) .ns-stagewrap > .mt-drawer {width:100%;}
+.ns-root[data-layout="wide"] .ns-stagewrap:has(> .mt-drawer[data-mech-focus="0"]) .ns-stagebar {max-width:calc(100% - 25px);}

@@ -220,3 +220,28 @@
 .eq-fluct-note { margin: 0; font-size: 12px; flex: 1 1 260px; }
 
 .eq-root[data-theme="dark"] .eq-eqnote { color: #A6F0C1; }
+
+/* Batch 7: vessel takes the full visual width; rate balance is directly observable. */
+.eq-root .eq-vesselcard { container-type: inline-size; }
+.eq-root .eq-vesselrow { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.eq-root .eq-vesselbox { height: clamp(240px, 39dvh, 480px); }
+.eq-root .eq-vesselside { gap: 4px; }
+.eq-root .eq-species th[scope="row"] { display: flex; gap: 6px; }
+.eq-root .eq-species th, .eq-root .eq-species td { padding: 2px 5px; }
+.eq-root .eq-molicon { max-height: 32px; width: 52px; flex-shrink: 0; }
+.eq-root .eq-balance { display: grid; gap: 5px; padding: 9px 11px; border: 1px solid var(--eq-line); border-radius: 10px; background: var(--eq-solid); font-size: 13px; }
+.eq-balance-head, .eq-balance-caption { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 3px 12px; }
+.eq-balance-head small, .eq-balance-caption small { font-size: 11px; color: var(--eq-soft); }
+.eq-balance-row { display: grid; grid-template-columns: 58px minmax(0, 1fr) minmax(50px, auto); gap: 8px; align-items: center; }
+.eq-balance-row strong { text-align: right; font-variant-numeric: tabular-nums; }
+.eq-balance-track { height: 11px; border-radius: 8px; background: var(--eq-card); border: 1px solid var(--eq-line); overflow: hidden; }
+.eq-balance-fill { display: block; height: 100%; border-radius: inherit; }
+.eq-balance-fill--f { background: var(--eq-fwd); }
+.eq-balance-fill--r { background: var(--eq-rev); }
+.eq-balance-caption strong { font-size: 12px; }
+.eq-root[data-layout="wide"] .eq-grid[data-graph="hidden"] { grid-template-columns: minmax(0, 2fr) minmax(290px, 1fr); }
+.eq-root[data-viewport="1"] .eq-grid[data-graph="hidden"] .eq-vesselbox { height: clamp(270px, 48dvh, 570px); }
+@container (min-width: 820px) {
+  .eq-root .eq-vesselrow { grid-template-columns: minmax(0, 1fr) minmax(235px, 270px); }
+}
+.eq-root[data-layout="narrow"] .eq-vesselbox { height: 260px; }

@@ -349,3 +349,29 @@ span.hc-dot { cursor: default; }
 .hc-root[data-viewport="1"][data-layout="medium"], .hc-root[data-viewport="1"][data-layout="narrow"] { height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 /* embedded in a Learn page at a medium / narrow width: a viewport-fitting box (like the other sims) whose own content scrolls under the sticky header, never a 4000 px tall sim */
 .hc-root[data-viewport="0"][data-layout="medium"], .hc-root[data-viewport="0"][data-layout="narrow"] { height: var(--hc-h); min-height: 0; overflow-y: auto; overflow-x: hidden; }
+
+/* Phase 2 Batch 10 — the active model gets the largest region, with a small live evidence strip. */
+.hc-root .hc-tab-learn:not(.hc-nomodel):not(.hc-nochoice) { grid-template-columns: minmax(170px, 19%) minmax(0, 1fr) minmax(235px, 26%); }
+.hc-evidence { display: flex; align-items: center; gap: 9px 14px; flex-wrap: wrap; flex: 0 0 auto; padding: 7px 10px; border: 1px solid var(--hc-line); border-radius: 11px; background: var(--hc-card); color: var(--hc-ink); font-size: 12px; }
+.hc-evidence-composition { flex: 1 1 125px; display: grid; gap: 4px; }
+.hc-evidence-label { display: flex; justify-content: space-between; gap: 5px; font-size: 12px; }
+.hc-composition-bar { display: flex; height: 7px; border: 1px solid var(--hc-line); overflow: hidden; border-radius: 5px; background: var(--hc-solid); }
+.hc-composition-bar span:first-child { background: #52677e; }
+.hc-composition-bar span:last-child { background: #c0d8e9; }
+.hc-evidence-bonds { display: flex; flex-wrap: wrap; gap: 5px 11px; align-items: center; }
+.hc-evidence-bonds b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.hc-evidence-h { min-height: 32px; font-size: 12px; }
+.hc-root .hc-present { grid-template-rows: auto minmax(300px, 1fr) auto; overflow-y: auto; }
+.hc-root .hc-present-body { grid-template-columns: minmax(0, 1fr) minmax(250px, 28%); min-height: 0; }
+.hc-root .hc-present-body.hc-present-focus { grid-template-columns: minmax(0, 1fr); }
+.hc-present-side { overflow: auto; scrollbar-gutter: stable; }
+.hc-present-naming { display: grid; gap: 7px; }
+.hc-present-step { padding: 9px; display: grid; gap: 4px; background: var(--hc-card); border: 1px solid var(--hc-line); border-radius: 9px; font-size: 14px; }
+.hc-present-step span { color: var(--hc-soft); }
+.hc-present-naming .hc-btnrow { flex-wrap: wrap; }
+.hc-root[data-layout="medium"] .hc-tab-learn:not(.hc-nomodel):not(.hc-nochoice), .hc-root[data-layout="narrow"] .hc-tab-learn:not(.hc-nomodel):not(.hc-nochoice) { grid-template-columns: minmax(0, 1fr); }
+.hc-root[data-layout="medium"] .hc-present, .hc-root[data-layout="narrow"] .hc-present { grid-template-rows: auto auto auto; }
+.hc-root[data-layout="medium"] .hc-present-body, .hc-root[data-layout="narrow"] .hc-present-body { grid-template-columns: minmax(0, 1fr); }
+.hc-root[data-layout="medium"] .hc-present-body > .hc-stage, .hc-root[data-layout="narrow"] .hc-present-body > .hc-stage { min-height: clamp(320px, 54dvh, 550px); }
+.hc-root[data-layout="medium"] .hc-stagecol, .hc-root[data-layout="narrow"] .hc-stagecol { height: auto; min-height: 450px; }
+.hc-root[data-layout="narrow"] .hc-present-head { gap: 8px; }

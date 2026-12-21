@@ -19,7 +19,7 @@ function combine(keys) {
 const GAP = 1.35;
 function placeRow(items, role) { // items: [{ d }] left to right with plus signs between
   let x = 0; const out = [];
-  items.forEach((it, i) => { if (i > 0) { out.push({ type: "plus", x0: x, x1: x + 0.5, y: 0 }); x += GAP + 0.6; } const bb = bboxOfSpecies(it.d); const dx = x - bb.x0; out.push({ type: "species", role, d: shift(it.d, dx, 0), bb: { x0: bb.x0 + dx, x1: bb.x1 + dx, y0: bb.y0, y1: bb.y1 } }); x += bb.x1 - bb.x0; });
+  items.forEach((it, i) => { if (i > 0) { out.push({ type: "plus", x0: x + (GAP + 0.6)/2 - .25, x1: x + (GAP + 0.6)/2 + .25, y: 0 }); x += GAP + 0.6; } const bb = bboxOfSpecies(it.d); const dx = x - bb.x0; out.push({ type: "species", role, d: shift(it.d, dx, 0), bb: { x0: bb.x0 + dx, x1: bb.x1 + dx, y0: bb.y0, y1: bb.y1 } }); x += bb.x1 - bb.x0; });
   return out;
 }
 const atomEl = (g, id) => g.atoms.find((a) => a.id === id).el;

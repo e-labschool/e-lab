@@ -92,7 +92,7 @@ await test("[check 7] Show Attraction is disabled before ionization; Ionize enab
 });
 await test("[check 3,4,7] Ionize: one electron moves, Li+ shows 2 (outer ring gone), Cl- shows 2,8,8; attraction only afterwards", async () => {
   await click('[data-testid="tool-ionize"]');
-  assert.equal(stage(), "ionizing"); assert.ok(disabled('[data-testid="tool-attraction"]'), "attraction disabled while electrons are still moving");
+  assert.equal(stage(), "ionizing"); assert.ok($("[data-testid=ionic-seek]")); assert.match(txt("[data-testid=ion-transfer-ledger]"),/0\/1 electrons transferred/); assert.ok(disabled('[data-testid="tool-attraction"]'), "attraction disabled while electrons are still moving");
   await until(() => stage() === "ionized", 6000, "ionized");
   assert.deepEqual(shells(), ["Li⁺ · 2", "Cl⁻ · 2,8,8"]);
   assert.equal($$('[data-testid="atom-Li"] [data-ring]').filter((r) => Number(r.getAttribute("stroke-opacity")) > 0.01).length, 1, "Li+ has one visible shell");
@@ -136,6 +136,15 @@ await test("unsupported covalent-like ionic request (Al + Cl x3) explains instea
   assert.ok(disabled('[data-testid="tool-ionize"]')); assert.match(txt('[data-testid="bv-explain"]'), /largely covalent/);
 });
 
+await test("ionic quick example loads MgO with a two-electron transfer, then resets", async()=>{
+  await click('[data-testid="tool-reset"]'); await until(()=>stage()==="setup",3000);
+  await click('[data-testid="example-MgO"]');
+  assert.equal($('[data-testid="canvas"]').getAttribute("data-formula"),"MgO");
+  await click('[data-testid="tool-ionize"]');
+  await until(()=>stage()==="ionized",6000);
+  assert.match(txt('[data-testid="ion-transfer-ledger"]'),/2\/2 electrons transferred.*Total ionic charge = 0/);
+  await click('[data-testid="tool-reset"]');
+});
 console.log("Mode switching, covalent and metallic wiring");
 await test("[check 13] switching tabs changes the whole canvas and controls and resets state (modes never mix)", async () => {
   await click('[data-testid="tool-reset"]');
@@ -180,6 +189,14 @@ await test("slider scrubs far apart to bonded (and back); the picture is a pure 
   await setRange('[data-testid="tool-bring"]', 1000); assert.equal(stage(), "bonded");
   await setRange('[data-testid="tool-bring"]', 0); assert.equal(stage(), "setup");
   assert.equal($$('[data-testid="bond-line"]').length, 0, "no bond lines while the atoms are apart");
+});
+await test("covalent visual teaching checkpoints show actual shared pairs",async()=>{
+  const check=$('[data-testid="covalent-checkpoints"]');
+  assert.ok(check);
+  const buttons=[...check.querySelectorAll("button")];
+  await click(buttons[0]); assert.match(txt('[data-testid="shared-now"]'),/^0 \/ 1/);
+  await click(buttons[3]); assert.match(txt('[data-testid="shared-now"]'),/^1 \/ 1/);
+  await click(buttons[0]);
 });
 await test("[owner case] C + O + O is recognised as CO2 and Form molecule forms two double bonds (no 'bring closer' dead end)", async () => {
   await addAtoms(["C", "O", "O"]);
@@ -256,14 +273,22 @@ await test("two noble-gas atoms explain that full shells do not share (contact m
   assert.match(contactMessage("O", "O", { status: "ok", structure: { atoms: ["C", "O", "O"], bonds: [[0, 1, 2], [0, 2, 2]] }, info: { formula: "CO₂" } }), /not bonded to each other/);
   assert.equal(contactMessage("C", "O", { status: "ok", structure: { atoms: ["C", "O", "O"], bonds: [[0, 1, 2], [0, 2, 2]] }, info: { formula: "CO₂" } }), null);
 });
-await test("metallic mode without WebGL: controls are disabled with a visible reason, no dead 3D stage", async () => {
+await test("metallic mode without WebGL: projected particle view supports release, pause, lattice and charge balance", async () => {
   globalThis.__ELAB_ASSUME_GL = false;
   try {
     await click('[data-testid="tab-ionic"]'); await click('[data-testid="tab-metallic"]');
     await until(() => $('[data-testid="tool-release"]'), 8000, "metallic controls");
-    for (const id of ["tool-release", "tool-form-lattice", "tool-pause", "tool-replay", "add-1", "add-5"]) assert.ok(disabled(`[data-testid="${id}"]`), id);
-    assert.match(txt('[data-testid="bv-explain"]'), /3D view unavailable on this device/);
-    assert.ok($('[data-testid="webgl-fallback"]')); assert.equal($('[data-testid="tool-reset-view"]'), null);
+    assert.ok(disabled('[data-testid="tool-release"]')); assert.ok(!disabled('[data-testid="add-5"]'));
+    assert.ok($('[data-testid="webgl-fallback"]')); assert.ok($('[data-testid="metallic-diagram"]'));
+    await click('[data-testid="el-Mg"]'); await click('[data-testid="add-5"]');
+    await click('[data-testid="tool-release"]');
+    await until(()=>stage()==="released",6000,"release in projection");
+    assert.equal(txt('[data-testid="live-electrons"] dd'),"12");
+    assert.equal(txt('[data-testid="live-charge-balance"] dd'),"+12 − 12 = 0");
+    await click('[data-testid="tool-form-lattice"]');
+    await until(()=>stage()==="lattice",8000,"lattice in projection");
+    assert.match(txt('[data-testid="live-lattice"] dd'),/HCP/);
+    await click('[data-testid="tool-pause"]'); assert.match(txt('[data-testid="tool-pause"]'),/Play/);
   } finally { globalThis.__ELAB_ASSUME_GL = true; await click('[data-testid="tab-ionic"]'); }
 });
 await test("metallic mode opens its own 3D workspace and controls (WebGL fallback in jsdom)", async () => {

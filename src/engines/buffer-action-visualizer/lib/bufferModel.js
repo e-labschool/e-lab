@@ -40,11 +40,12 @@ export function unbufferedState(sys, h, oh) {
   return { pH: r.pH, H: r.H, OH: r.OH, totalCm3: V * 1000, netMmol: h - oh };
 }
 
-/** Representative particle sample (one dot = 1.0 mmol of buffer; free ions in units of one addition step). */
+/** Representative particle sample (one dot = 0.5 mmol of buffer at the default count; excess strong-reagent icons are illustrative). */
 export function targetCounts(sys, h, oh, dots = 10) {
   const b = bufferState(sys, h, oh);
   const base = Math.round(dots * b.baseFraction); const acid = dots - base;
-  const excess = h - oh - (0); // never positive/negative beyond buffer: free ions appear only when the pH is beyond the buffer
-  const free = { H: b.pH < sys.pKa - 2 ? Math.min(6, Math.max(1, Math.round((b.H * b.totalCm3) / 0.2))) : 0, OH: b.pH > sys.pKa + 2 ? Math.min(6, Math.max(1, Math.round((b.OH * b.totalCm3) / 0.2))) : 0 };
+  const excess = Math.sign(h-oh) * Math.max(0, Math.abs(h-oh)-START_MMOL);
+  const count = Math.abs(excess) > 1e-9 ? Math.min(6, Math.max(1, Math.round(Math.abs(excess)/0.2))) : 0;
+  const free = { H: excess > 0 ? count : 0, OH: excess < 0 ? count : 0 };
   return { acid, base, free, excess };
 }

@@ -139,6 +139,138 @@ test("Equivalence Point (AK-30/31): 0.1 cm3 drop button moves the pH trace by ex
   await mount(NEU); assert.ok($('[data-testid="equations"]'));
 });
 
+
+test("Batch 8: pH comparison pins actual values and ±1 pH gives reciprocal tenfold changes", async () => {
+  const { comparePH } = await import("../src/engines/ph-calculator-visualizer/lib/ph.js");
+  for (const [p,r] of [[4,3],[2,3],[15,-1],[3.14,3.14]]) {
+    const v=comparePH(p,r); assert.ok(Math.abs(v.hydroniumRatio*v.hydroxideRatio-1)<1e-12);
+    assert.equal(v.delta,p-r);
+  }
+  await mount(PHC); await click("Pin current pH"); assert.ok($('[data-testid="phc-reference"]'));
+  await click($('[aria-label="Increase pH by one"]'));
+  const cmp = () => $('[data-testid="phc-comparison"]');
+  assert.equal(Number(cmp().dataset.delta),1); assert.equal(Number(cmp().dataset.hRatio),0.1); assert.equal(Number(cmp().dataset.ohRatio),10);
+  assert.match(cmp().textContent,/10-fold lower.*10-fold higher/);
+  await click($('[aria-label="Decrease pH by one"]')); assert.equal(Number(cmp().dataset.delta),0);
+  await click("Neutral (7)"); assert.equal(Number($('[aria-label="pH scale"]').getAttribute("aria-valuenow")),7);
+  await click("Update reference"); assert.equal(Number(cmp().dataset.delta),0);
+  await click("Clear"); assert.equal(cmp(),null); assert.equal($('[data-testid="phc-reference"]'),null);
+  const track=$('[aria-label="pH scale"]'); track.setPointerCapture=()=>{}; track.getBoundingClientRect=()=>({top:0,height:425});
+  track.dispatchEvent(new MouseEvent("pointerdown",{bubbles:true,clientY:212.5})); await wait();
+  track.dispatchEvent(new MouseEvent("pointercancel",{bubbles:true})); track.dispatchEvent(new MouseEvent("pointermove",{bubbles:true,clientY:400})); await wait();
+  assert.equal(Number(track.getAttribute("aria-valuenow")),7,"cancelled touch does not continue dragging");
+  await click("Reset"); assert.equal(Number(track.getAttribute("aria-valuenow")),3);
+});
+
+test("Batch 8: water balance uses delivered moles, never fake excess and extends the log axis at low Kw", async () => {
+  const { logFloor, barFraction } = await import("../src/engines/h-oh-balance/HOHBalance.jsx");
+  const { waterState } = await import("../src/lib/acidbase/addition.js");
+  const { kwAt } = await import("../src/lib/acidbase/constants.js");
+  const severe=waterState({hclDrops:2000,c:1,kw:kwAt(0)});
+  const floor=logFloor(severe.H,severe.OH); assert.equal(floor,-15);
+  assert.ok(barFraction(severe.OH,"log",1,floor)>0);
+  await mount(HOH); await click("+1 drop HCl"); await click("+1 drop NaOH");
+  const balance=()=> $('[data-testid="hoh-dose-balance"]');
+  assert.equal(Number(balance().dataset.excess),0);
+  assert.ok(Math.abs(Number(balance().dataset.paired)-5e-6)<1e-14);
+  assert.match($('[data-testid="hoh-excess"]').textContent,/No stoichiometric excess/);
+  assert.match($('[data-testid="message"]').textContent,/No stoichiometric excess/);
+  assert.equal($('[data-testid="ph"]').textContent,"7.00");
+  await select("Reagent concentration",1); await typeInto($('[aria-label="Temperature in degrees Celsius"]'),"0","input");
+  for(let i=0;i<30;i++) await click("+10 drops HCl");
+  assert.equal(Number($('[data-testid="hoh-chart"]').dataset.logFloor),-15);
+  assert.equal($$(".hoh-axis span").length,16);
+  assert.ok($$(".hoh-bar-fill").every(e=>Number(e.dataset.fraction)>0));
+  assert.match($('[data-testid="hoh-last-dose"]').textContent,/10 drops HCl/);
+  await click("Reset"); assert.equal(Number(balance().dataset.paired),0);
+});
+
+test("Batch 8: neutralization manual step preserves every spectator and creates exactly one net water per step", async () => {
+  const S=await import("../src/engines/neutralization-particle-visualizer/lib/sim.js");
+  for(const [a,b] of [[6,4],[2,5],[10,10],[1,1]]) {
+    const w=S.createWorld(a,b); S.startMix(w); const n=ty=>w.particles.filter(p=>p.type===ty).length;
+    for(let k=1;k<=Math.min(a,b);k++){
+      assert.ok(S.nextPair(w)?.h&&S.nextPair(w)?.o); S.stepPair(w);
+      assert.equal(w.reacted,k); assert.equal(n("W"),k); assert.equal(n("NA"),b); assert.equal(n("CL"),a);
+      assert.equal(n("H"),a-k); assert.equal(n("OH"),b-k);
+      assert.ok(w.particles.every(p=>{const box=S.boundsFor(p,w.stage), r=S.TYPES[p.type].r;return p.x>=box.x+r-1e-6&&p.x<=box.x+box.w-r+1e-6&&p.y>=box.y+r-1e-6&&p.y<=box.y+box.h-r+1e-6;}));
+    }
+    assert.equal(w.stage,"done"); S.stepPair(w); assert.equal(n("W"),Math.min(a,b));
+  }
+  await mount(NEU);
+  await typeInto($('[aria-label="Amount of HCl in particles"]'),"6","input");
+  const count=ty=>Number($(`[data-count-type="${ty}"]`).dataset.count);
+  assert.equal(count("H"),6); assert.equal(count("CL"),6);
+  // Rebuilding the separate chamber must not kill the drifting-particle animation.
+  const xy=()=>[...document.querySelectorAll('[data-ion] circle:first-child')].map(p=>p.getAttribute("cx")+","+p.getAttribute("cy")).join("|");
+  let before=xy(); await wait(180); assert.notEqual(xy(),before);
+  await click("Mix stepwise"); assert.ok($('[data-testid="neu-next-pair"]')); assert.equal(count("W"),0);
+  before=xy(); await wait(180); assert.equal(xy(),before,"paused chamber is frozen");
+  assert.doesNotMatch($(".neu-out").textContent,/Final pH \(50/);
+  for(let k=1;k<=4;k++){
+    await click("React 1 pair"); assert.equal(count("W"),k); assert.equal(count("H"),6-k); assert.equal(count("OH"),4-k); assert.equal(count("NA"),4); assert.equal(count("CL"),6);
+    assert.equal($$('[data-ion="W"]').length,k); assert.ok($('[data-testid="neu-new-water"]'));
+  }
+  assert.match($('[data-testid="status"]').textContent,/NaOH was the limiting reagent.*2 H⁺ left over.*pH 1\.40/);
+  assert.equal($('[data-testid="neu-step-pair"]').disabled,true);
+  await click("Spectators"); assert.equal($('[data-ion="NA"]').getAttribute("opacity"),"1"); assert.equal($('[data-ion="H"]').getAttribute("opacity"),"0.32");
+  await click("Replay"); assert.equal(count("W"),0); assert.equal(count("H"),6);
+  await click("Mix"); await click("Pause"); before=xy(); await wait(160); assert.equal(xy(),before); await click("Resume");
+  assert.match($('[data-testid="neu-phase"]').textContent,/Reacting/);
+  await click("Reset"); assert.equal(count("H"),4); assert.equal(count("W"),0);
+});
+
+test("Batch 9: exact equivalence checkpoints and equivalent bars use the updated starting base", async () => {
+  await mount(EQ);
+  const ev = () => $('[data-testid="equivalent-balance"]');
+  assert.equal(Number(ev().dataset.eqOh),2.5);
+  await click("Just before"); assert.ok(Number(ev().dataset.excess)<0);
+  await click("At equivalence"); assert.equal(Number(ev().dataset.excess),0); assert.equal($('[data-testid="ph"]').textContent,"7.00");
+  await click("Just after"); assert.ok(Number(ev().dataset.excess)>0);
+  await click("Initial"); assert.equal($$("svg.eq2-trace circle").length,1);
+  await click("Add 2.5 cm³ NaOH"); assert.equal(Number(ev().dataset.eqOh),2.75);
+  await click("At equivalence"); assert.ok(Math.abs(Number(ev().dataset.excess))<1e-9);
+  await click($('input[type="checkbox"]'));
+  const acid=$$("select").find(el=>[...el.options].some(o=>o.value==="H2SO4"));
+  Object.getOwnPropertyDescriptor(dom.window.HTMLSelectElement.prototype,"value").set.call(acid,"H2SO4"); acid.dispatchEvent(new Event("change",{bubbles:true})); await wait();
+  await click("At equivalence"); assert.equal(Number(ev().dataset.excess),0); assert.ok(Number($('[data-testid="ph"]').textContent)>7);
+});
+
+test("Batch 9: titration checkpoints, prediction mode and repeat run", async () => {
+  await mount(TIT);
+  const point=()=> $('[data-testid="curve-point"]');
+  await click("Half-equivalence"); assert.equal(Number(point().dataset.volume),12.5); assert.ok(Math.abs(Number(point().dataset.ph)-4.76)<.01);
+  await click("Equivalence"); assert.equal(Number(point().dataset.volume),25); assert.ok(Number(point().dataset.ph)>7);
+  assert.ok($('[data-testid="current-volume-guide"]'));
+  await click("Features"); assert.equal($('[data-testid="titration-checkpoints"]'),null); assert.doesNotMatch($('[data-testid="titration-graph"]').getAttribute("aria-label"),/Equivalence point at/);
+  await click("Features"); await select("Flask solution","H3PO4");
+  await select("Titration checkpoint",4); assert.equal(Number(point().dataset.volume),50); assert.match($('[data-testid="state-text"]').textContent,/Second equivalence/i);
+  await click("Reset run"); assert.equal(Number(point().dataset.volume),0); assert.equal($('select[aria-label="Flask solution"]').value,"H3PO4");
+  await click("Unknown"); await click("+1.0 cm³"); await click($('[data-testid="record-reading"]')); assert.equal($('[data-testid="readings-panel"]').getAttribute("data-count"),"1");
+  const sample=$('[data-testid="unknown-head"]').textContent;
+  await click("Repeat run"); assert.equal($('[data-testid="unknown-volume"]').textContent,"0.00 cm³"); assert.equal($('[data-testid="readings-panel"]').getAttribute("data-count"),"0"); assert.equal($('[data-testid="unknown-head"]').textContent,sample);
+});
+
+test("Batch 9: buffer composition, frozen particle state, full pH scale, and reserve depletion", async () => {
+  await mount(BUF);
+  await click("Pause particles");
+  const composition=()=> $('[data-testid="buffer-composition"]');
+  const xy=()=>$$(".beaker-glass-svg [data-particle-kind] circle").map(c=>c.getAttribute("cx")+","+c.getAttribute("cy")).join(";");
+  const initial=xy(); await wait(140); assert.equal(xy(),initial);
+  assert.ok(Math.abs(Number(composition().dataset.acid)+Number(composition().dataset.base)-5)<1e-9);
+  assert.match(document.body.textContent,/0.5 mmol per dot/);
+  await select("Addition size","medium");
+  await click("Add H⁺ (HCl)");
+  assert.ok(Math.abs(Number(composition().dataset.base)-1.5)<.02);
+  assert.equal($('[data-testid="buffer-ph-scale"]').dataset.min,"0");
+  assert.equal($('[data-testid="buffer-ph-scale"]').dataset.max,"14");
+  await click("Add H⁺ (HCl)"); assert.equal($('[data-testid="buffer-depletion"]'),null);
+  await click("Add H⁺ (HCl)"); assert.ok($('[data-testid="buffer-depletion"]')); assert.match($('[data-testid="reaction"]').textContent,/0.50 mmol converts buffer forms.*0.50 mmol adds/);
+  await click("Add OH⁻ (NaOH)"); assert.match($('[data-testid="reaction"]').textContent,/0.50 mmol neutralizes previous excess/); assert.equal($('[data-testid="buffer-depletion"]'),null);
+  await click("Reset"); assert.equal($('[data-testid="ph-buffer"]').textContent,"4.76");
+  await click("Resume particles"); assert.ok(btn("Pause particles"));
+});
+
 for (const { name, fn } of pending) { try { await fn(); passed += 1; console.log(`ok  ${name}`); } catch (e) { process.exitCode = 1; console.error(`FAIL ${name}\n${e.stack}`); } }
 if (root) root.unmount();
 console.log(`\n${passed}/${pending.length} acid-base round-2 UI tests passed`);

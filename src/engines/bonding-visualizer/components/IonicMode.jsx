@@ -112,6 +112,7 @@ export default function IonicMode({ tabs, onReset }) {
   const togglePlay = () => { if (view === "lattice") setLat((l) => ({ ...l, playing: !l.playing })); else setPlaying((p) => !p); };
   const resetTool = () => { if (view === "lattice") setLat((l) => ({ ...l, reset: l.reset + 1, playing: false, placed: 0 })); else onReset(); };
 
+  const moved = scene.atoms.reduce((n, a) => n + a.electrons.filter((e) => e.arrived).length, 0);
   const formed = stage === "ionized" || stage === "attracting" || stage === "attracted";
   const lattice = analysis.cation && analysis.anion ? latticeSupport(analysis.cation, analysis.anion) : null;
   const latticeOk = !!(formed && lattice?.supported);
@@ -132,7 +133,7 @@ export default function IonicMode({ tabs, onReset }) {
 
   const live = useMemo(() => {
     const species = [...new Set(symbols)];
-    const ionStage = formed || stage === "ionizing";
+    const ionStage = formed;
     const atomsChip = species.length === 0 ? "none yet" : species.map((s) => {
       const e = getBondingElement(s);
       return ionStage && system ? `${chargeText(s, e.ionCharge)} ${shellText(e.ionShells)}` : `${s} ${shellText(e.shells)}`;
@@ -140,16 +141,31 @@ export default function IonicMode({ tabs, onReset }) {
     return [
       { id: "atoms", label: ionStage ? "Ions" : "Atoms", value: atomsChip, bg: "#eaf1ff", testId: "live-atoms" },
       { id: "formula", label: "Formula", value: analysis.formula ?? "–", bg: "#e8f7ef", testId: "live-formula" },
-      { id: "moved", label: "Electrons moved", value: system && stage !== "setup" ? String(system.electronsTransferred) : "0", bg: "#fff1e0", testId: "live-moved" },
+      { id: "moved", label: "Electrons moved", value: String(moved), bg: "#fff1e0", testId: "live-moved" },
       ...(view === "lattice" ? [{ id: "placed", label: "Ions placed", value: `${lat.placed}/${lat.total || "–"}`, bg: "#f1ebfb", testId: "live-placed" }] : []),
     ];
-  }, [symbols, formed, stage, system, analysis.formula, view, lat.placed, lat.total]);
+  }, [symbols, formed, stage, system, analysis.formula, view, lat.placed, lat.total, moved]);
 
   const lockReason = !inSetup || view !== "atoms" ? "Reset to add more atoms." : null;
   const canIonize = !!system && inSetup && view === "atoms";
   const canAddMissing = analysis.status === "incomplete" && analysis.missing.length > 0 && inSetup && view === "atoms";
 
   const legendFor = (a) => (a.chargeOpacity > 0.5 ? `${chargeText(a.symbol, a.charge)} · ${a.label}` : a.label);
+
+  const presets = [
+    ["NaCl", ["Na", "Cl"]], ["MgCl₂", ["Mg", "Cl", "Cl"]], ["MgO", ["Mg", "O"]],
+  ];
+  const loadExample = (syms) => {
+    setAtoms(syms.map((symbol, i) => ({ id: `a${++counter.current.id}`, symbol, ...spawnPosition(i, world), colorIdx: counter.current.color++ })));
+    setSelected(null); setNote(""); setOffset({ x: 0, y: 0 });
+  };
+  const options = view === "atoms" && (
+    <div className="bv-teaching-options">
+      {inSetup ? <div className="bv-example-row"><span>Try</span>{presets.map(([label, syms]) => <button key={label} type="button" className="bv-example" onClick={() => loadExample(syms)} title="Replace the current atoms with this example" data-testid={`example-${syms.join("")}`}>{label}</button>)}</div>
+        : <><div className="bv-example-row" data-testid="ion-transfer-ledger"><strong>{moved}/{system?.electronsTransferred ?? 0} electrons transferred</strong><span>{formed ? "Total ionic charge = 0" : moved === 0 ? "Watch the outer-shell electrons" : "Electrons arrive at the non-metal"}</span></div>
+          {(stage === "ionizing" || stage === "attracting") && <label className="bv-seek"><span>{stage === "ionizing" ? "Transfer" : "Attraction"}</span><input aria-label="Animation progress" data-testid="ionic-seek" type="range" min="0" max="100" value={Math.round(anim.p * 100)} onChange={(e) => { setPlaying(false); setAnim({ stage, p: Number(e.target.value) / 100 }); }} /><button type="button" className="bv-example" onClick={() => { setAnim({stage: stage === "ionizing" ? "ionized" : "attracted", p: 1}); setPlaying(false); }}>Finish step</button></label>}</>}
+    </div>
+  );
 
   const library = (
     <ElementLibrary
@@ -217,7 +233,7 @@ export default function IonicMode({ tabs, onReset }) {
     </Toolbar>
   );
 
-  return <ModeShell mode="ionic" state={view === "lattice" ? "lattice" : stage} tabs={tabs} onReset={onReset} library={library} canvas={canvas} toolbar={toolbar} live={live} explain={explain} />;
+  return <ModeShell mode="ionic" state={view === "lattice" ? "lattice" : stage} tabs={tabs} onReset={onReset} library={library} options={options} canvas={canvas} toolbar={toolbar} live={live} explain={explain} />;
 }
 
 function formatIons(system) {

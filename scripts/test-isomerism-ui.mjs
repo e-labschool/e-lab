@@ -258,4 +258,28 @@ await test("controls carry accessible names: icon-only buttons keep their text, 
   await openOpt(); for (const b of $$(".iso-root button")) { const name = (b.getAttribute("aria-label") || b.textContent || b.title || "").trim(); assert.ok(name.length > 0, `unnamed button ${b.className}`); }
   for (const el of $$(".iso-root input[type=range], .iso-root select")) { const lab = el.closest("label"); assert.ok(lab || el.getAttribute("aria-label"), `unlabelled ${el.tagName}`); } assert.ok($$("[role=status]").length >= 1); });
 
+
+await test("Phase 2 Batch 10: same molecular formula is visible before connectivity, then reset on next investigation", async () => {
+  await mount({config:{investigation:"intro"}});
+  assert.match(txt(T("evidence-formula")), /Same molecular formula/);
+  assert.ok(!$(T("evidence-connectivity")));
+  await click(T("compare")); assert.equal(txt(T("evidence-connectivity")),"Different connectivity");
+  assert.equal(txt(T("evidence-result")),"Structural isomers");
+  await click(T("intro-step-orient")); assert.ok(!$(T("evidence-connectivity")));
+  await click(T("link")); await click(T("match")); await adv(1500);
+  assert.match(txt(T("evidence-connectivity")), /Same connectivity/);
+  assert.ok(!$(T("evidence-result")));
+});
+await test("Phase 2 Batch 10: formula and connectivity are independent; separate view fits actual molecule sizes", async () => {
+  const { comparisonEvidence, separateFit } = await import("../src/engines/isomerism-explorer/lib/comparisonEvidence.js");
+  const { buildModel } = await import("../src/engines/isomerism-explorer/lib/model.js");
+  const a=buildModel("butane"), b=buildModel("2-methylpropane"), c=buildModel("ethane");
+  assert.equal(comparisonEvidence(a.graph,b.graph).sameFormula,true);
+  assert.equal(comparisonEvidence(a.graph,b.graph).sameConnectivity,false);
+  assert.equal(comparisonEvidence(a.graph,a.graph).sameConnectivity,true);
+  assert.equal(comparisonEvidence(a.graph,c.graph).sameFormula,false);
+  const ds=[{coords:{a:[3,0,0]},pose:{pos:[-30,0,0]}},{coords:{b:[1,0,0]},pose:{pos:[30,0,0]}}];
+  assert.equal(separateFit(ds),3.65); assert.equal(separateFit(ds,true),4.9);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

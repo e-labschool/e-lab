@@ -31,7 +31,7 @@ export default function Stage4({ shell }) {
   const per = gases.length; const spacing = 5.2;
   const jarH = 0.38 + gasHeight(rtp.volumeDm3) + 2.2;
   const bounds = { w: Math.max(6.6, per * spacing + 0.4), h: jarH + 1.6, cx: 0, cy: jarH / 2 + 0.3, depth: 1 };
-  const fb = gases.map(() => ({ substanceId: gas, fraction: Math.min(1, n), formula: labelOf(gas), text: `${fmtMol(n)} mol, ${dec(rtp.volumeDm3)} dm³` }));
+  const vessels = gases.map(g=>({substanceId:g,n,volume:rtp.volumeDm3,gas:true,released,label:labelOf(g),readout:`${fmtMol(n)} mol · ${dec(rtp.volumeDm3)} dm³ at RTP`}));
   const line = view === "three" ? `${fmtMol(n)} mol of each gas = ${dec(rtp.volumeDm3)} dm³ at RTP: the volume does not depend on which gas it is.` : rtp.line;
   return (
     <StageFrame stage={4} title="Gas Volume"
@@ -53,7 +53,7 @@ export default function Stage4({ shell }) {
         </details></>} />}
       aside={<><div className="ml-bigpill" data-testid="ml-bigpill">{view === "three" ? `${fmtMol(n)} mol = ${dec(rtp.volumeDm3)} dm³ at RTP` : "1 mol = 24 dm³ at RTP"}</div><div className="ml-note" data-testid="ml-gasnote">Molecules are representative; a real gas is mostly empty space.</div></>}>
       <LabCanvas reflect={shell.detail !== "low"} dark={shell.dark} reduced={shell.reduced} bounds={bounds} onSlow={shell.onSlow} testId="ml-bench" ariaLabel={`${line} Glass gas jars.`}
-        fallback="WebGL is not available, so a 2D picture is shown." noGL={<Fallback2D items={fb} title={line} note={`Each jar holds ${fmtMol(n)} mol = ${dec(rtp.volumeDm3)} dm³.`} />}>
+        fallback="WebGL is not available, so a 2D picture is shown." noGL={<Fallback2D vessels={vessels} title={line} note={released?"Equal amounts occupy equal volumes at the same temperature and pressure.":"Packed depiction; release to see the same particles spread out."} />}>
         {gases.map((g, i) => (
           <GasCylinder key={g + n} gasId={g} volumeDm3={rtp.volumeDm3} mol={n} detail={shell.detail} released={released} label={`${formulaOf(g)}(g)`} highlight={view === "three" && g === gas}
             dark={shell.dark} reduced={shell.reduced} position={[(i - (per - 1) / 2) * spacing, 0, 0]} speedFactor={speedOf(g)} />

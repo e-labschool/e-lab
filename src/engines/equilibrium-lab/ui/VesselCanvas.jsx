@@ -40,7 +40,7 @@ function VesselCanvas({ trRef, rid, running, reduced, dark }) {
       if (cancelled) return; raf = requestAnimationFrame(draw);
       const tr = trRef.current; if (!tr) return; const v = view.current; const run = runRef.current; const red = reducedRef.current;
       const dtRaw = v.last == null ? 0 : (now - v.last) / 1000; v.last = now; const dt = Math.min(dtRaw, globalThis.__EQ_DT_MAX ?? 0.05);
-      const ch = tr.s; const counts = visualCounts(tr.vis); const key = `${ch.rid}|${ch.V}|${ch.T}|${ch.cat}|${JSON.stringify(counts)}|${tr.vis.seq}`;
+      const ch = tr.s; const counts = visualCounts(tr.vis); const key = `${ch.rid}|${ch.V}|${ch.T}|${ch.cat}|${JSON.stringify(counts)}|${tr.vis.seq}|${darkRef.current}`;
       const targetH = rx.gas ? hFracFor(ch.V, ch.V0) : 0.74;
       if (v.h == null) v.h = targetH; const moving = Math.abs(v.h - targetH) > 0.001;
       if (moving) v.h = red ? targetH : v.h + (targetH - v.h) * Math.min(1, dt * 5); 

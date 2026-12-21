@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
+import { BondDiagram } from "./TeachingDiagram.jsx";
 import Stage from "../scene/Stage.jsx";
 import BondScene from "../scene/BondScene.jsx";
 import { Card, EnScale, Key, Pills, Row } from "./parts.jsx";
@@ -24,17 +25,18 @@ export default function BondTab({ reduced, simple = false }) {
       <Card className="pp-card--stage" title={<><span className="pp-n">2</span>Inside a Covalent Bond</>} aside={<Pills ariaLabel="View" testId="bond-view" size="sm" value={view} onChange={setView} options={VIEWS} />}>
         <h4 className="pp-stagetitle" data-testid="view-title">{TITLES[view]}: {pair.label} <span>({sharing === "equal" ? "equal EN, symmetric" : "different EN, asymmetric"})</span></h4>
         <div className="pp-stagewrap">
-          <Stage testId="pp-stage-bond" ariaLabel={sr} width={compare && !(pair.a === "H" && pair.b === "H") ? 14.5 : 9.6} height={6.2} tilt={0.05} reduced={reduced} fallback={sr}>
+          <Stage testId="pp-stage-bond" ariaLabel={sr} width={compare && !(pair.a === "H" && pair.b === "H") ? 14.5 : 9.6} height={6.2} tilt={0.05} reduced={reduced} fallback={sr} diagram={<BondDiagram {...{pair,view,compare,showPair}} progress={anim.p}/>}>
             <BondScene pair={pair} view={view} progress={anim.p} reduced={reduced} compare={compare} showPair={showPair} />
           </Stage>
           <p className="pp-modelnote" data-testid="model-note">Simplified electron-density model: not to scale.{showPair ? " The two dots are a simplification of the shared pair, not real electron positions." : ""}</p>
         </div>
         <div className="pp-bar">
-          <button type="button" className="pp-btn pp-btn--primary" onClick={anim.play} data-testid="play" aria-label="Play animation">{anim.playing ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />} Play Animation</button>
+          <button type="button" className="pp-btn pp-btn--primary" onClick={anim.play} data-testid="play" aria-label={anim.playing?"Pause animation":"Play animation"}>{anim.playing ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />} {anim.playing?"Pause":anim.p===1?"Replay":"Play animation"}</button>
           <button type="button" className="pp-btn" onClick={anim.reset} data-testid="bond-reset"><RotateCcw size={15} aria-hidden="true" /> Reset</button>
           <label className="pp-check"><input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} data-testid="compare" /> Compare with H₂</label>
           <label className="pp-check" title="Two dots as a simplification of the shared pair"><input type="checkbox" checked={showPair} onChange={(e) => setShowPair(e.target.checked)} data-testid="show-pair" /> Show the shared pair (simplified)</label>
         </div>
+        <label className="pp-timeline"><span>Redistribution <output>{Math.round(anim.p*100)}%</output></span><input aria-label="Electron density animation progress" type="range" min="0" max="1" step=".01" value={anim.p} onChange={e=>anim.seek(e.target.value)}/></label>
         <p className="pp-caption" aria-live="polite" data-testid="caption">{caption}</p>
       </Card>
       <div className="pp-side">

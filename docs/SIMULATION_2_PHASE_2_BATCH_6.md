@@ -1,0 +1,23 @@
+# Simulation 2.0 — Phase 2 / Batch 6: Polarity, intermolecular forces and Mole Lab
+
+Cumulative base: `elab-site-v6-simulation-2-phase-2-batch-5-bonding-geometry-hybridisation.zip`. Three further engines bring individually enhanced simulations to 18 of 40 (45%). The preceding shared full-screen foundation, previous batches, registry, lessons, teacher/student/admin workflows and deployment requirements are unchanged. No database migration or access-policy change.
+
+## Polarity Playground
+- Electron tug-of-war: a large teaching diagram performs the same electronegativity comparison, shifts the conceptual shared pair and marks the resulting partial charges. Real-atom prediction still hides the answer until the learner chooses.
+- Inside a Covalent Bond: bond/cloud/dipole views and optional H₂ comparison project the existing model density-region surfaces and bonding lens. The animation can pause, resume, replay, reset and scrub to any selected progress. The shared pair is an illustrative marker, not an electron trajectory.
+- Molecular Polarity: six direct, reversible checkpoints (geometry, individual dipoles, moving copies, completed sum, resultant, classification) pause the animation for teacher-led explanation. The selected molecule, comparator, existing molecule dataset, vector addition model and challenge remain. Molecular-model and bond-dipole modes now frame the molecule itself rather than reserving unused vector-sum space.
+- 3D remains the default on capable devices. The optional 2D projection uses the same atom poses and model vectors, including cancellation; lengths are qualitative, and projected angles are not physical 3D angles. Light/dark label contrast and compact viewport control spacing were adjusted.
+
+## Intermolecular Forces Visualiser
+- A live projected molecule view replaces the previously static fallback. Both 3D and 2D use the same force model: permanent/temporary partial charges and interaction indicators update as the lesson changes. The teacher can pause at any lesson checkpoint, compare interactions, and return to the existing Explore workspace.
+- 2D supports selection and keyboard movement/rotation; pointer dragging, full electron-density / ESP surfaces and free 3D orbit remain WebGL features. The teaching projection is not a quantitative force-field calculation and the dashed lines are not covalent bonds.
+- Existing Explore, Learn, ranking, energy/phase-change graph, heat controls and dark scientific chamber remain. Labels and controls have high contrast against that chamber, including when the rest of the site uses light mode.
+
+## Mole Lab
+- All six stages retain identical zip-lock bags. Proportional fill is derived from actual mole fractions, with representative model-derived molecule/atom/ion glyphs and composition; the bag is a counting model, not a molar-volume measurement.
+- Mass conversion: digital balance reflects actual engine mass. Concentration: bags show every packet; the fallback compares the same final volume with differing amounts using model-derived ion groups, and Pour completes without WebGL. Gas volume: each selected gas is shown independently, with equal amounts and same RTP volume where applicable; Release shows the same representative particles occupying more of the apparatus.
+- Chemical equations: separate reactant and product groups, clear direction arrow and functional Run/Step/Reset even without WebGL. Limiting reagent: consumed, remaining and formed amounts use the original reaction engine, with leftover labels. Existing 3D experiment, all six stage controls, calculations, gas apparatus and teacher's content remain.
+- Responsive/scalable packet and vessel views, light/dark backgrounds, and optional 2D teaching mode. The 2D diagrams are representative; they do not reproduce continuous 3D particle trajectories, drag-to-pour or 3D inspection.
+
+## Verification and remaining staging checks
+Existing chemistry-model, mounted UI, earlier Batch 5, shared 3D, dashboard and fullscreen shell tests were run. Added mounted DOM regression tests for actual pause/resume and direct vector checkpoints; a valid hydrogen-bond indicator and flat keyboard movement; correct distinct gas labels, equal-volume concentration comparison, working non-WebGL pour and reaction sequences. Production Vite build and static deployment artifact scan pass. Sample actual-renderer SVG outputs were inspected separately. The static model/DOM checks do not establish live browser pixel quality, WebGL interaction/performance or fullscreen on every screen: Chromium is not runnable in the execution environment. Verify in staging on desktop/mobile/projector before production deployment. No new backend changes are required.

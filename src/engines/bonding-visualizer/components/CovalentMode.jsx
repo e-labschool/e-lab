@@ -262,7 +262,7 @@ export default function CovalentMode({ tabs, onReset }) {
   const centreSym = ok && shown.structure.centre != null ? shown.structure.atoms[shown.structure.centre] : null;
   const live = [
     { id: "mol", label: "Molecule", value: ok ? `${info.formula}  ${info.structural}` : pending ? "..." : "–", bg: "#e8f7ef", testId: "live-molecule" },
-    { id: "shared", label: "Shared pairs", value: ok ? String(info.bondingPairs) : "–", bg: "#eaf1ff", testId: "live-shared" },
+    { id: "shared", label: "Shared pairs (final)", value: ok ? String(info.bondingPairs) : "–", bg: "#eaf1ff", testId: "live-shared" },
     { id: "lone", label: "Lone pairs", value: ok ? String(info.lonePairs) : "–", bg: "#fff1e0", testId: "live-lone" },
     { id: "centre", label: centreSym ? `Central atom` : "Central atom", value: ok ? (centreSym ?? "none") : "–", bg: "#f1ebfb", testId: "live-central" },
     { id: "charge", label: "Net charge", value: ok ? sgn(info.charge) : sgn(charge), bg: "#f3f4f8", testId: "live-charge" },
@@ -296,6 +296,8 @@ export default function CovalentMode({ tabs, onReset }) {
   const library = <ElementLibrary groups={GROUPS} onAdd={addAtom} dropRef={boxRef} mode="covalent" hint="Click or drag atoms onto the canvas, or pick a molecule above the canvas." />;
 
   const showLabel = ok && p >= 0.88 && view === "lewis";
+  const sharedNow = frame.electrons.filter((e) => e.shared).length / 2;
+  const checkpoints = [["Separate", 0], ["Overlap", 0.42], ["Share pairs", 0.71], ["Bonded", 1]];
   const canvas = (
     <div className="bv-covwrap">
       <div className="bv-canvas" ref={boxRef} tabIndex={0} onKeyDown={onKeyDown} data-testid="canvas" data-stage={frame.stage} data-p={p.toFixed(3)} data-formula={ok ? info.formula : ""} data-atoms={atoms.length} data-status={pending ? "pending" : (result?.status ?? "empty")} data-view={view} data-outer={outerOnly ? "1" : "0"} data-small={small ? "1" : "0"} aria-label="Covalent bonding canvas. N selects the next atom, arrow keys move it, Delete removes it, Enter forms the molecule.">
@@ -339,6 +341,7 @@ export default function CovalentMode({ tabs, onReset }) {
   const formTitle = pending ? "Working out the structure" : !ok ? (result?.message ?? "Add atoms first") : "Bring the atoms together and form the bonds automatically";
   const toolbar = (
     <Toolbar label="Covalent bonding controls">
+      {ok && view === "lewis" && <div className="bv-checkpoints" data-testid="covalent-checkpoints"><span className="bv-pair-count" data-testid="shared-now">{sharedNow} / {info.bondingPairs} shared pairs</span>{checkpoints.map(([label, value]) => <button type="button" key={label} className="bv-example" aria-pressed={Math.abs(p - value) < 0.015} onClick={() => scrub(value)}>{label}</button>)}</div>}
       <Tool primary icon={<Merge size={15} aria-hidden="true" />} label="Form molecule" title={formTitle} disabled={atoms.length === 0} onClick={formMolecule} testId="tool-form-bond" />
       <label className="bv-bring" title={ok ? "Drag to move the atoms from far apart to bonded" : "Needs a recognised molecule"}>
         <span className="bv-bring-label">Far apart</span>

@@ -210,3 +210,17 @@
 /* a lab with a tall toolbar keeps a usable canvas: the lab's own area scrolls (NEXT and the list stay fixed) */
 .iso-root .iso-learncol > .iso-work { overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
 .iso-root .iso-learncol .iso-stagearea { flex: 1 0 300px; min-height: 300px; }
+
+/* Batch 10 — formula and connectivity evidence beside the active investigation. */
+.iso-evidence { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; background: var(--iso-card); border: 1px solid var(--iso-line); border-radius: 9px; padding: 6px 9px; }
+.iso-evidence-counts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.iso-evidence-counts > span { display: inline-flex; align-items: baseline; gap: 5px; padding: 3px 7px; border: 1px solid var(--iso-line); border-radius: 6px; font-variant-numeric: tabular-nums; font-size: 12px; }
+.iso-evidence-counts b { font-size: 15px; }
+.iso-evidence-summary { display: flex; flex-wrap: wrap; gap: 3px 9px; align-items: center; font-size: 13px; }
+.iso-evidence-summary > span { color: var(--iso-soft); }
+.iso-evidence-summary > b { border: 1px solid #118a79; border-radius: 6px; padding: 2px 6px; }
+.iso-root .iso-learncol .iso-stagearea { flex: 1 0 clamp(310px, 44dvh, 560px); min-height: clamp(310px, 44dvh, 560px); }
+.iso-root[data-presenting="1"] .iso-learncol .iso-stagearea { flex-basis: clamp(330px, 56dvh, 760px); min-height: clamp(330px, 56dvh, 760px); }
+.iso-root[data-layout="narrow"] .iso-stagewrap.iso-twin { flex-direction: column; }
+.iso-root[data-layout="narrow"] .iso-twincell { min-height: 230px; }
+.iso-root[data-layout="narrow"] .iso-stagearea:has(.iso-stagewrap.iso-twin) { flex-basis: 470px; min-height: 470px; }

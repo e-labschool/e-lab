@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, MeshReflectorMaterial } from "@react-three/drei";
 import * as THREE from "three";
@@ -69,12 +69,13 @@ function FpsMonitor({ onSlow, enabled }) {
 
 /** The shared lab viewport for EVERY stage: painted backdrop, guarded transparent canvas (context loss, keyboard orbit), IBL, lights, bench, camera. */
 export default function LabCanvas({ dark, reflect = false, bounds, focus, reduced, ariaLabel, testId, fallback, noGL, onSlow, children, overlay, onPointerMissed }) {
+  const [flat,setFlat]=useState(false);
   const controlsRef = useRef(null); const bgRef = useRef(null);
   useEffect(() => { if (bgRef.current) paintBackdrop(bgRef.current, dark); }, [dark]);
   return (
     <div className="ml-viewport">
       <canvas ref={bgRef} className="ml-backdrop" aria-hidden="true" />
-      <GuardedFrame className="ml-stage" testId={testId} ariaLabel={ariaLabel} fallback={fallback} noGL={noGL}
+      <GuardedFrame className="ml-stage" testId={testId} ariaLabel={ariaLabel} fallback={fallback} noGL={noGL} prefer2D={flat}
         render={({ canvasKey, aa, camRef }) => (
           <Canvas key={canvasKey} dpr={[1, 1.75]} frameloop="always" shadows={false} camera={{ fov: FOV, position: [0, 3, 14], near: 0.5, far: 120 }}
             gl={{ antialias: aa, alpha: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: dark ? 0.9 : 0.98 }}
@@ -90,7 +91,7 @@ export default function LabCanvas({ dark, reflect = false, bounds, focus, reduce
             <Bench dark={dark} reflect={reflect} />
             {children}
           </Canvas>
-        )}>{overlay}</GuardedFrame>
+        )}>{overlay}{noGL&&<button type="button" className="ml-btn ml-render-switch" aria-pressed={flat} onClick={()=>setFlat(v=>!v)}>{flat?"3D view":"2D diagram"}</button>}</GuardedFrame>
     </div>
   );
 }

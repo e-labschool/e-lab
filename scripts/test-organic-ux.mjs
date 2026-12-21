@@ -102,5 +102,15 @@ await test("Next / Back / Replay are big targets in the stylesheet (Next >= 56 p
   const fs = await import("node:fs"); const css = fs.readFileSync(new URL("../src/engines/shared-learn-explore/learnExplore.css", import.meta.url), "utf8");
   assert.match(css, /\.le-nextbar \.le-nextbtn \{[^}]*min-height:\s*(5[6-9]|[6-9]\d)px/s); assert.match(css, /\.le-nextbar \.le-btn \{[^}]*min-height:\s*(4[4-9]|[5-9]\d)px/s); });
 
+await test("Batch 11: displayed bonding electrons remain distinct; half-heads and unique marker references are real SVG", () => {
+  const f=fissionFrames()[0];
+  const html=renderToStaticMarkup(h("div",null,h(MechanismFigure,{frame:f,trace:.5}),h(MechanismFigure,{frame:f})));
+  const container=document.createElement("div");container.innerHTML=html;
+  const marks=[...container.querySelectorAll("marker")].map(m=>m.id);assert.equal(marks.length,new Set(marks).size);
+  const bond=container.querySelector("[data-be-bond]"); const [a,b]=bond.querySelectorAll("circle");
+  assert.ok(Math.hypot(Number(a.getAttribute("cx"))-Number(b.getAttribute("cx")),Number(a.getAttribute("cy"))-Number(b.getAttribute("cy")))>18,"the two dots do not visually overlap");
+  const half=container.querySelector("marker[id^=mech-half] path");assert.equal(half.getAttribute("fill"),"none");
+  assert.equal(container.querySelectorAll("[data-electrons='1']").length,2);
+});
 if (mounted) { mounted.root.unmount(); mounted.host.remove(); }
 console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

@@ -82,6 +82,17 @@ await test("first atom becomes the central atom; surrounding atoms use the selec
   assert.equal(dd("row-ed"), "Tetrahedral"); assert.equal(dd("row-mg"), "Trigonal pyramidal"); assert.match(dd("row-angle"), /≈ 107° \(approx\.\)/);
   assert.equal($(T("idealised-badge")), null); assert.match(txt(T("vsepr-explain")), /3 bonding \+ 1 lone pair = 4 domains \(AX₃E\)/);
 });
+await test("projected NH3 view shows domains and switches geometry, plane and theme without changing model",async()=>{
+  assert.ok($(T("geometry-diagram")));
+  assert.match(txt(T("domain-comparison")),/3 bonding domains.*1 lone pair.*4 total.*Tetrahedral/);
+  await click(T("mode-mg")); assert.match(txt(T("domain-comparison")),/Trigonal pyramidal/);
+  const select=$('select[aria-label="Projection plane"]'); assert.ok(select);
+  select.value="xz"; select.dispatchEvent(new window.Event("change",{bubbles:true})); await tick();
+  assert.equal(dd("row-molecule"),"NH₃ (ammonia)");
+  document.documentElement.classList.add("dark"); await tick(); assert.equal($(".vx-theme").dataset.vxTheme,"dark");
+  document.documentElement.classList.remove("dark"); await tick(); assert.equal($(".vx-theme").dataset.vxTheme,"light");
+  await click(T("mode-ed"));
+});
 await test("H2O, CH4, BF3 and SF6 by clicks; double/triple bonds are one domain each; CO2 recognised", async () => {
   await build("O", "H", 2, 2); assert.equal(dd("row-axe"), "AX₂E₂"); assert.equal(dd("row-mg"), "Bent"); assert.match(dd("row-angle"), /104\.5/);
   await build("C", "H", 4, 0); assert.equal(dd("row-axe"), "AX₄"); assert.match(dd("row-angle"), /109\.5°/);

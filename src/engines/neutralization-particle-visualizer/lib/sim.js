@@ -50,6 +50,45 @@ export function startMix(w) {
   w.stage = "mixing"; w.t = 0;
 }
 
+
+/** Complete exactly one scheduled pair. The water marker is the net product in the H⁺ shorthand.
+ * The two spectators are never touched, and the same helper is used by automatic and manual motion. */
+function reactPair(w, pr, h, o) {
+  const x = (h.x + o.x) / 2, y = (h.y + o.y) / 2;
+  pr.done = true; w.reacted += 1;
+  w.particles = w.particles.filter(p => p.id !== h.id && p.id !== o.id);
+  const product = { id: `w${w.nextWater++}`, type: "W", x, y, vx: rnd(-1, 1) * SPEED * 0.5, vy: rnd(-1, 1) * SPEED * 0.5, state: "free", partner: null };
+  clampIn(product, BEAKERS.mixed);
+  w.particles.push(product);
+  w.lastProductId = product.id;
+  if (w.pairs.every(p => p.done)) w.stage = "done";
+}
+
+/** Advance to one reaction product without running a physical clock or taking another pair.
+ * When paused partway through an automatic run, prefer a pair already in contact/approach. */
+export function stepPair(w) {
+  if (w.stage !== "mixing") return w;
+  const byId = new Map(w.particles.map(p => [p.id,p]));
+  const remaining = w.pairs.filter(p => !p.done);
+  const pr = remaining.find(p => byId.get(p.h)?.state === "pairing") ?? remaining[0];
+  if (!pr) { w.stage = "done"; return w; }
+  const h = byId.get(pr.h), o = byId.get(pr.o);
+  if (!h || !o) return w;
+  reactPair(w, pr, h, o);
+  separate(w.particles.filter(p => p.state !== "pairing"), 6);
+  for (const p of w.particles) clampIn(p, BEAKERS.mixed);
+  return w;
+}
+
+export function nextPair(w) {
+  if (!w || w.stage !== "mixing") return null;
+  const byId = new Map(w.particles.map(p => [p.id,p]));
+  const remaining = w.pairs.filter(p => !p.done);
+  const pr = remaining.find(p => byId.get(p.h)?.state === "pairing") ?? remaining[0];
+  if (!pr) return null;
+  return { h: byId.get(pr.h), o: byId.get(pr.o) };
+}
+
 export function stepWorld(w, dt, reducedMotion = false) {
   const ps = w.particles; const byId = new Map(ps.map((p) => [p.id, p]));
   if (w.stage === "mixing") {
@@ -62,9 +101,7 @@ export function stepWorld(w, dt, reducedMotion = false) {
         const dx = o.x - h.x, dy = o.y - h.y; const d = Math.hypot(dx, dy);
         const step = reducedMotion ? 1e9 : PAIR_SPEED * dt;
         if (d <= TYPES.H.r + TYPES.OH.r + 2 || step >= d) {
-          const x = (h.x + o.x) / 2, y = (h.y + o.y) / 2; pr.done = true; w.reacted += 1;
-          w.particles = w.particles.filter((p) => p.id !== h.id && p.id !== o.id);
-          w.particles.push({ id: `w${w.nextWater++}`, type: "W", x, y, vx: rnd(-1, 1) * SPEED * 0.5, vy: rnd(-1, 1) * SPEED * 0.5, state: "free", partner: null });
+          reactPair(w, pr, h, o);
           return stepWorld(w, 0, reducedMotion);
         }
         const ux = dx / d, uy = dy / d; h.x += ux * step; h.y += uy * step; o.x -= ux * step; o.y -= uy * step;

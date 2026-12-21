@@ -1,6 +1,8 @@
 import { useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { Box, Minus, Plus, Rotate3d, RotateCcw } from "lucide-react";
+import { Minus, Plus, Rotate3d, RotateCcw } from "lucide-react";
+import GeometryDiagram from "./GeometryDiagram.jsx";
+import { PLANES } from "../../shared-3d/projection.js";
 import SceneContent from "./Scene.jsx";
 import { BOND_LEN, fitDistance } from "./sceneMath.js";
 import { useStageGuard } from "../../shared-3d/useStageGuard.js";
@@ -37,6 +39,9 @@ export default function ViewerStage({
   const [auto, setAuto] = useState(false);
   const [resetToken, setResetToken] = useState(0);
   const { webgl, aa, lost, canvasKey } = useStageGuard(containerRef);
+  const [diagram, setDiagram] = useState(false);
+  const [plane, setPlane] = useState("oblique");
+  const show3D = webgl && !diagram;
   const reduced = useReducedMotion();
   const camRef = useRef(null);
   const desc = useMemo(() => {
@@ -170,27 +175,28 @@ export default function ViewerStage({
 
   return (
     <div
-      ref={containerRef} className="vx-stage" tabIndex={mini ? -1 : 0} role="application" aria-label={desc ? `${ariaLabel}. ${desc}` : ariaLabel} aria-describedby={mini ? undefined : "vx-keyhint"} data-s3d-stage data-webgl={webgl ? "1" : "0"} data-testid={mini ? "vsepr-mini" : "vsepr-stage"} data-mode={mode} data-n={model.domains.length}
+      ref={containerRef} className="vx-stage" tabIndex={mini ? -1 : 0} role="application" aria-label={desc ? `${ariaLabel}. ${desc}` : ariaLabel} aria-describedby={mini || !show3D ? undefined : "vx-keyhint"} data-s3d-stage data-webgl={webgl ? "1" : "0"} data-testid={mini ? "vsepr-mini" : "vsepr-stage"} data-mode={mode} data-n={model.domains.length}
       data-settled="1" data-dragging="0" data-dropping="0" data-selected={selectedId ?? ""}
       onPointerDownCapture={onPointerDownCapture} onPointerMove={onPointerMove}
       onPointerUp={(e) => endGesture(e, false)} onPointerCancel={(e) => endGesture(e, true)} onKeyDown={onKeyDown}
     >
-      {webgl ? (
+      {show3D ? (
         <Canvas key={canvasKey} flat dpr={mini ? 1.5 : [1, 1.75]} camera={cam} frameloop={mini ? "demand" : "always"} gl={{ antialias: aa, alpha: true, powerPreference: "low-power" }} style={{ touchAction: "none" }} resize={{ scroll: false }}>
           <CameraKeyApi apiRef={camRef} />
           <SceneContent live={live} apiRef={apiRef} labelRefs={labelRefs} mini={mini} autoRotate={auto && !reduced} camDistance={camDistance} resetToken={resetToken} onFrame={onFrame} />
         </Canvas>
       ) : (
-        <div className="vx-nogl" data-testid="webgl-fallback" role="status"><Box size={22} aria-hidden="true" /><p><b>3D view unavailable on this device.</b></p><p>{fallback ?? "You can still build molecules with the toolbox; the information panel and Lewis structure update as usual."}</p></div>
+        <div className="vx-projected" data-testid={!webgl ? "webgl-fallback" : "geometry-projection"}><GeometryDiagram model={model} view={view} plane={plane} selectedId={selectedId} onSelect={onSelect} interactive={interactive} mini={mini}/>{!mini && <p className="vx-projection-note">{!webgl ? "3D unavailable · " : ""}Relaxed geometry projection; apparent angles differ from 3D angles.</p>}</div>
       )}
       {!mini && webgl && lost && <ContextLostNotice />}
-      {!mini && webgl && <StageKeyHint id="vx-keyhint" />}
-      {!mini && webgl && (
+      {!mini && show3D && <StageKeyHint id="vx-keyhint" />}
+      {!mini && show3D && (
         <>
           <div className="vx-angle-layer" aria-hidden="true">
             {LABEL_SLOTS.map((i) => <div key={i} ref={(el) => { labelRefs.current[i] = el; }} className="vx-angle-label" data-on="0" data-testid={`angle-label-${i}`} />)}
           </div>
           <div className="vx-viewtools" role="group" aria-label="3D view controls">
+            <button type="button" className="vx-vt" onClick={()=>setDiagram(true)} aria-label="2D diagram">2D diagram</button>
             <button type="button" className="vx-vt" aria-pressed={auto && !reduced} disabled={reduced} onClick={() => setAuto((a) => !a)} title={reduced ? "Auto-rotation is off because your system asks for reduced motion. Drag or use the arrow keys to rotate." : "Rotate: drag empty space to orbit, or toggle slow auto-rotation"} data-testid="vt-rotate"><Rotate3d size={18} aria-hidden="true" /><span>Rotate</span></button>
             <button type="button" className="vx-vt" onClick={() => apiRef.current?.zoom(0.8)} title="Zoom in (or use the scroll wheel / pinch)" data-testid="vt-zoom-in"><Plus size={18} aria-hidden="true" /><span>Zoom in</span></button>
             <button type="button" className="vx-vt" onClick={() => apiRef.current?.zoom(1.25)} title="Zoom out" data-testid="vt-zoom-out"><Minus size={18} aria-hidden="true" /><span>Zoom out</span></button>
@@ -198,6 +204,10 @@ export default function ViewerStage({
           </div>
         </>
       )}
+      {!mini && !show3D && <div className="vx-projection-tools" role="group" aria-label="Geometry rendering">
+        {webgl && <button type="button" className="vx-vt" aria-pressed={diagram} onClick={()=>setDiagram(v=>!v)}>{show3D?"2D diagram":"3D view"}</button>}
+        {!show3D && <select aria-label="Projection plane" value={plane} onChange={e=>setPlane(e.target.value)}>{Object.entries(PLANES).map(([key,p])=><option key={key} value={key}>{p.label}</option>)}</select>}
+      </div>}
       {children}
     </div>
   );

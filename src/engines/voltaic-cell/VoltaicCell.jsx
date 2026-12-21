@@ -1,3 +1,4 @@
+import { CellFocus, CellLens, CellReadout, ChargePath, lensReveal } from "../electrochem-shared/CellTeaching.jsx";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { BatteryCharging } from "lucide-react";
 import InteractiveFrame from "../../components/interactive-shell/InteractiveFrame.jsx";
@@ -29,12 +30,12 @@ function learnSteps(s, t, cell) {
     const m = cell.metal; const ion = ionLabel(m.sym, m.z);
     return [
       { title: "The reference", cap: "The standard hydrogen electrode (SHE) is the reference half-cell: platinum in 1 mol dm⁻³ H⁺ with H₂ gas bubbling over it at 100 kPa. Its potential is DEFINED as 0.00 V.", patch: { closed: false }, reveal: {} },
-      { title: "A metal half-cell", cap: `${m.sym} in 1 mol dm⁻³ ${ion}, joined to the SHE by a salt bridge. A high-resistance voltmeter measures the difference. Predict which way the electrons will flow.`, patch: { closed: false }, reveal: {} },
+      { title: "A metal half-cell", cap: `${m.sym} in 1 mol dm⁻³ ${ion}, joined to the SHE by a salt bridge. A high-resistance voltmeter measures the difference. Predict the direction electrons would travel if a load replaced the voltmeter.`, patch: { closed: false }, reveal: {} },
       { title: "Connect the voltmeter", cap: "Close the circuit. The reading is E⦵ of the metal half-cell, because the SHE contributes exactly 0.00 V.", patch: { closed: true }, reveal: { meter: true } },
       { title: "The anode", cap: cell.metalIsAnode ? `${m.sym} is more reactive than hydrogen (E⦵ ${fmtV(m.E)} V). It loses electrons, so it is the anode and the negative electrode.` : "Hydrogen is more reactive than the metal here, so H₂ loses electrons on the platinum. The SHE is the anode.", patch: { closed: true }, reveal: { meter: true, anode: true } },
       { title: "The cathode", cap: cell.metalIsAnode ? "H⁺ ions take the electrons and form H₂ on the platinum. The SHE is the cathode." : `${ion} ions take the electrons and form ${m.sym}. The metal is the cathode (E⦵ ${fmtV(m.E)} V).`, patch: { closed: true }, reveal: { meter: true, anode: true, cathode: true } },
-      { title: "The salt bridge", cap: "Ions move through the salt bridge to keep both beakers neutral and complete the circuit.", patch: { closed: true }, reveal: { meter: true, anode: true, cathode: true, ions: true } },
-      { title: "Read off E⦵", cap: `E⦵(${m.sym}) = ${fmtV(m.E)} V. ${cell.metalIsAnode ? "Negative: the metal gives electrons to H⁺, so it reacts with dilute acid." : "Positive: the metal ion takes electrons from H₂, so the metal does not react with dilute acid."}`, patch: { closed: true }, reveal: { meter: true, anode: true, cathode: true, ions: true, calc: true } },
+      { title: "The salt bridge", cap: "The bridge provides ionic continuity. With a high-resistance meter, sustained charge transfer is negligible.", patch: { closed: true }, reveal: { meter: true, anode: true, cathode: true, flow: true, ions: true } },
+      { title: "Read off E⦵", cap: `E⦵(${m.sym}) = ${fmtV(m.E)} V. ${cell.metalIsAnode ? "Negative: the metal gives electrons to H⁺, so it reacts with dilute acid." : "Positive: the metal ion takes electrons from H₂, so the metal does not react with dilute acid."}`, patch: { closed: true }, reveal: { meter: true, anode: true, cathode: true, flow: true, ions: true, calc: true } },
     ];
   }
   if (t.layout === "salt") {
@@ -42,11 +43,11 @@ function learnSteps(s, t, cell) {
     const A = cell.anode; const C = cell.cathode;
     return [
       { title: "Two half-cells", cap: `${A.sym} in ${A.salt}(aq), and ${C.sym} in ${C.salt}(aq). Which metal is more reactive? Predict, then press Next.`, patch: { closed: false, load: "voltmeter", extent: 0 }, reveal: {} },
-      { title: "Join the circuit", cap: "Close the circuit. The voltmeter shows the cell voltage, and electrons start to flow through the wire.", patch: { closed: true, load: "voltmeter" }, reveal: { meter: true } },
-      { title: "Oxidation at the anode", cap: `${A.sym} is more reactive (E⦵ ${fmtV(A.E)} V), so it loses electrons. It is the anode, the negative electrode. Electrons flow from it.`, patch: { closed: true, load: "voltmeter" }, reveal: { meter: true, anode: true } },
-      { title: "Reduction at the cathode", cap: `${ionLabel(C.sym, C.z)} ions gain those electrons (E⦵ ${fmtV(C.E)} V). It is the cathode, the positive electrode.`, patch: { closed: true, load: "voltmeter" }, reveal: { meter: true, anode: true, cathode: true } },
-      { title: "The salt bridge", cap: "Ions move through the salt bridge and keep each beaker electrically neutral. Without it the circuit is broken and the reaction stops.", patch: { closed: true, load: "lamp" }, reveal: { meter: true, anode: true, cathode: true, ions: true } },
-      { title: "Calculate E⦵cell", cap: `${cell.workings}. Positive, so the reaction is spontaneous.`, patch: { closed: true, load: "lamp" }, reveal: { meter: true, anode: true, cathode: true, ions: true, calc: true } },
+      { title: "Join the circuit", cap: "Close the circuit. The high-resistance voltmeter measures the potential difference with negligible current.", patch: { closed: true, load: "voltmeter" }, reveal: { meter: true } },
+      { title: "Oxidation at the anode", cap: `${A.sym} is more reactive (E⦵ ${fmtV(A.E)} V), so it loses electrons. Connect a lamp instead of the meter: electrons now flow from the negative anode.`, patch: { closed: true, load: "lamp" }, reveal: { meter: true, anode: true, flow: true } },
+      { title: "Reduction at the cathode", cap: `${ionLabel(C.sym, C.z)} ions gain those electrons (E⦵ ${fmtV(C.E)} V). It is the cathode, the positive electrode.`, patch: { closed: true, load: "lamp" }, reveal: { meter: true, anode: true, cathode: true, flow: true } },
+      { title: "The salt bridge", cap: "Ions move through the salt bridge and keep each beaker electrically neutral. Without it the circuit is broken and the reaction stops.", patch: { closed: true, load: "lamp" }, reveal: { meter: true, anode: true, cathode: true, flow: true, ions: true } },
+      { title: "Calculate E⦵cell", cap: `${cell.workings}. Positive, so the reaction is spontaneous.`, patch: { closed: true, load: "lamp" }, reveal: { meter: true, anode: true, cathode: true, flow: true, ions: true, calc: true } },
     ];
   }
   const base = [
@@ -75,13 +76,13 @@ function SaltStage({ s, cell, env, rev }) {
   const A = metalById(s.a); const B = metalById(s.b); // left and right
   const anodeLeft = cell.anode.id === A.id; const xA = 203; const xC = 593;
   const xAnode = anodeLeft ? xA : xC; const xCath = anodeLeft ? xC : xA;
-  const closed = s.closed; const lamp = s.load === "lamp"; const flow = closed && !s.reverse && (rev.meter || rev.flow !== false);
-  const ext = lamp ? s.extent : 0;
-  const level = closed && lamp && !s.reverse ? Math.min(1, cell.E / 2) : 0;
+  const closed = s.closed; const lamp = s.load === "lamp"; const running = closed && lamp && !s.reverse && s.bridgeConnected && s.extent < 1; const flow = running && rev.flow;
+  const ext = s.extent;
+  const level = running ? Math.min(1, cell.E / 2) : 0;
   const nA = (m, c) => Math.round(Math.max(3, Math.min(11, 7 + 3 * Math.log10(c))));
   const bridge = "M290 310 V232 Q290 200 322 200 H478 Q510 200 510 232 V310";
   const sideInfo = [{ m: A, x: 90, cx: xA, role: anodeLeft ? "ox" : "re", conc: s.concA }, { m: B, x: 480, cx: xC, role: anodeLeft ? "re" : "ox", conc: s.concB }];
-  const meterVal = closed ? fmtV(s.reverse ? -cell.E : cell.E) : "0.00";
+  const meterVal = closed && s.bridgeConnected ? fmtV(cell.E) : "—";
   return (
     <svg className="ec-svg" viewBox="20 14 760 512" role="img" aria-label={`Voltaic cell: ${cell.anode.sym} anode (negative) and ${cell.cathode.sym} cathode (positive) joined by a wire and a salt bridge. ${cell.workings}`} data-testid="stage-salt">
       <rect className="ec-bench" x="40" y="470" width="720" height="14" rx="7" />
@@ -94,40 +95,39 @@ function SaltStage({ s, cell, env, rev }) {
             <rect x={cx - w / 2} y={160} width={w} height={270} rx="3" fill={m.metal} stroke="#475569" strokeWidth="1.5" />
             {!isAnode && ext > 0 && <rect x={cx - w / 2 - 1} y={290} width={w + 2} height={140} rx="3" fill={m.id === "Cu" ? "#c4713d" : m.metal} opacity={0.35 + ext * 0.5} />}
             <Drift x={x + 10} y={300} w={212} h={140} n={n} color={m.ion} label={ionLabel(m.sym, m.z)} seed={i + 3} r={8} reduced={reduced} still={!closed} />
-            <text className="ec-lbl--s" x={x + 115} y={462} textAnchor="middle">{m.salt}(aq){s.nernst ? `  ${conc.toFixed(2)} mol dm⁻³` : ""}</text>
-            <Tag x={x + 115} y={504} kind={isAnode ? "ox" : "re"} text={`${m.sym}  ${isAnode ? "Anode (−) oxidation" : "Cathode (+) reduction"}`} w={230} />
-            {closed && lamp && !s.reverse && (isAnode
-              ? <Stream d={`M${cx + 16} 380 H${cx + 66}`} on dir={1} n={3} dur={3} color={m.ion} reduced={reduced} r={6} />
+            <text className="ec-lbl--s ec13-on-liquid" x={x + 115} y={462} textAnchor="middle">{m.salt}(aq){s.nernst ? `  ${conc.toFixed(2)} mol dm⁻³` : ""}</text>
+            {(isAnode ? rev.anode : rev.cathode) ? <Tag x={x + 115} y={504} kind={isAnode ? "ox" : "re"} text={`${m.sym}  ${isAnode ? "Anode (−) oxidation" : "Cathode (+) reduction"}`} w={230} /> : <text className="ec-lbl" x={x+115} y={504} textAnchor="middle">{m.sym} half-cell</text>}
+            {running && (rev.products ?? (isAnode ? rev.anode : rev.cathode)) && (isAnode
+              ? <Stream d={`M${cx + (cx < 400 ? 16 : -16)} 380 H${cx + (cx < 400 ? 66 : -66)}`} on dir={1} n={3} dur={3} color={m.ion} reduced={reduced} r={6} />
               : <Stream d={`M${cx + (cx < 400 ? 66 : -66)} 380 H${cx + (cx < 400 ? 16 : -16)}`} on dir={1} n={3} dur={3} color={m.ion} reduced={reduced} r={6} />)}
           </g>);
       })}
       {/* salt bridge */}
-      <path d={bridge} fill="none" stroke="#e7d9a8" strokeWidth="26" strokeLinecap="round" /><path d={bridge} fill="none" stroke="#b9a86a" strokeWidth="2" strokeLinecap="round" opacity="0.6" transform="translate(0 -12)" />
+      <path d={bridge} fill="none" stroke="#e7d9a8" opacity={s.bridgeConnected ? 1 : .18} strokeWidth="26" strokeLinecap="round" /><path d={bridge} fill="none" stroke="#b9a86a" strokeWidth="2" strokeLinecap="round" opacity={s.bridgeConnected ? .6 : .1} transform="translate(0 -12)" />
       <text className="ec-lbl--s" x="400" y="186" textAnchor="middle">salt bridge (KNO₃)</text>
-      {closed && !s.reverse && (rev.ions !== false) && <>
-        <Stream d={bridge} on dir={anodeLeft ? 1 : -1} n={3} dur={5} color="#f59e0b" reduced={reduced} r={7} />
-        <Stream d={bridge} on dir={anodeLeft ? -1 : 1} n={3} dur={5} color="#16a34a" reduced={reduced} r={7} />
+      {running && rev.ions && <>
+        <ChargePath d="M282 310 V232 Q282 192 322 192 H478 Q518 192 518 232 V310" on dir={anodeLeft ? 1 : -1} n={3} dur={5} color="#f59e0b" reduced={reduced} r={7} />
+        <ChargePath d="M298 310 V232 Q298 208 322 208 H478 Q502 208 502 232 V310" on dir={anodeLeft ? -1 : 1} n={3} dur={5} color="#16a34a" reduced={reduced} r={7} />
         <g className="ec-lbl--s" aria-hidden="true"><circle cx="338" cy="218" r="6" fill="#f59e0b" /><text x="348" y="222">K⁺</text><circle cx="398" cy="218" r="6" fill="#16a34a" /><text x="408" y="222">NO₃⁻</text></g></>}
       {/* wire, switch, meter / lamp */}
-      <path className="ec-wire" d={`M${xAnode} 160 V90 H300`} /><path className="ec-wire" d={`M${xCath} 160 V90 H500`} />
+      <path className="ec-wire" d={`M${xA} 160 V90 H300`} /><path className="ec-wire" d={`M${xC} 160 V90 H500`} />
       <path className="ec-wire" d="M338 90 H362" /><path className="ec-wire" d="M438 90 H462" />
       <path className="ec-wire" d={closed ? "M300 90 H338" : "M300 90 L326 58"} /><path className="ec-wire" d="M462 90 H500" />
       <circle cx="300" cy="90" r="6" fill="#64748b" /><circle cx="338" cy="90" r="6" fill="#64748b" />
-      <Electrons d={`M${xAnode} 160 V90 H${xCath} V160`} on={flow} dir={1} n={8} dur={lamp ? 3 : 3} slow={!lamp} reduced={reduced} />
+      <ChargePath electron d={`M${xA} 160 V90 H${xC} V160`} on={flow} dir={anodeLeft ? 1 : -1} n={8} dur={3} reduced={reduced} />
       {lamp ? <Lamp x={400} y={90} level={level} label="Lamp" /> : <Meter x={400} y={90} value={meterVal} label="V" />}
-      {closed && <text className="ec-lbl--s" x={xAnode + (xAnode < 400 ? -14 : 14)} y="140" textAnchor={xAnode < 400 ? "end" : "start"}>e⁻ leave</text>}
-      {closed && <text className="ec-lbl--s" x={xCath + (xCath < 400 ? -14 : 14)} y="140" textAnchor={xCath < 400 ? "end" : "start"}>e⁻ arrive</text>}
-      <text className="ec-lbl--s" x="400" y="40" textAnchor="middle">{closed ? (s.reverse ? "Reverse reaction: not spontaneous, so no current" : "Circuit closed") : "Circuit open: no current"}</text>
+      {flow && <text className="ec-lbl--s" x={xAnode + (xAnode < 400 ? -14 : 14)} y="140" textAnchor={xAnode < 400 ? "end" : "start"}>e⁻ leave</text>}
+      {flow && <text className="ec-lbl--s" x={xCath + (xCath < 400 ? -14 : 14)} y="140" textAnchor={xCath < 400 ? "end" : "start"}>e⁻ arrive</text>}
+      <text className="ec-lbl--s" x="400" y="40" textAnchor="middle">{!closed ? "Circuit open: no current" : !s.bridgeConnected ? "Salt bridge removed: no sustained current" : s.reverse ? "Hypothetical reverse reaction: not spontaneous" : !lamp ? "High-resistance voltmeter: negligible current" : s.extent >= 1 ? "Reactants depleted: lamp off" : "Circuit closed: electrons travel through the wire"}</text>
     </svg>);
 }
 
 const H_COL = "#dc2626";
 function SheStage({ s, cell, env, rev }) {
   const { reduced } = env; const m = cell.metal; const closed = s.closed; const anodeLeft = !cell.metalIsAnode; // SHE is always on the left
-  const xL = 203; const xR = 593; const flow = closed && !s.reverse && rev.meter !== false;
+  const xL = 203; const xR = 593;
   const bridge = "M290 310 V232 Q290 200 322 200 H478 Q510 200 510 232 V310";
-  const eDir = cell.metalIsAnode ? -1 : 1; // electrons flow metal -> Pt when the metal is the anode
-  const value = closed ? fmtV(s.reverse ? -m.E : m.E) : "0.00";
+  const value = closed ? fmtV(m.E) : "—";
   return (
     <svg className="ec-svg" viewBox="20 14 760 512" role="img" aria-label={`Standard hydrogen electrode on the left joined to a ${m.sym} half-cell on the right. The voltmeter reads E standard of ${m.sym}: ${fmtV(m.E)} volts.`} data-testid="stage-she">
       <rect className="ec-bench" x="40" y="470" width="720" height="14" rx="7" />
@@ -141,7 +141,7 @@ function SheStage({ s, cell, env, rev }) {
         <text className="ec-lbl--s" x="98" y="112" textAnchor="start">H₂ gas in</text><text className="ec-lbl--s" x="98" y="150" textAnchor="start">100 kPa</text>
         <Bubbles x={xL - 18} y0={392} y1={176} on n={9} spread={22} reduced={reduced} size={5} />
         <Drift x={100} y={300} w={210} h={140} n={6} color={H_COL} label="H⁺" seed={2} r={8} reduced={reduced} still={!closed} />
-        <text className="ec-lbl--s" x={xL} y={462} textAnchor="middle">H⁺(aq)  1 mol dm⁻³</text>
+        <text className="ec-lbl--s ec13-on-liquid" x={xL} y={462} textAnchor="middle">H⁺(aq)  1 mol dm⁻³</text>
         <Tag x={xL} y={504} kind={anodeLeft ? "ox" : "re"} text={`SHE  ${anodeLeft ? "Anode (−) oxidation" : "Cathode (+) reduction"}`} w={230} />
       </g>
       {/* right: metal half-cell */}
@@ -150,23 +150,19 @@ function SheStage({ s, cell, env, rev }) {
         <rect x={xR - 13} y={160} width="26" height="270" rx="3" fill={m.metal} stroke="#475569" strokeWidth="1.5" />
         <text x={xR} y={300} textAnchor="middle" transform={`rotate(-90 ${xR} 300)`} style={{ fontSize: 14, fontWeight: 800 }} fill="#0f172a">{m.sym}</text>
         <Drift x={490} y={300} w={212} h={140} n={6} color={m.ion} label={ionLabel(m.sym, m.z)} seed={5} r={8} reduced={reduced} still={!closed} />
-        <text className="ec-lbl--s" x={xR} y={462} textAnchor="middle">{m.salt}(aq)  1 mol dm⁻³</text>
+        <text className="ec-lbl--s ec13-on-liquid" x={xR} y={462} textAnchor="middle">{m.salt}(aq)  1 mol dm⁻³</text>
         <Tag x={xR} y={504} kind={anodeLeft ? "re" : "ox"} text={`${m.sym}  ${anodeLeft ? "Cathode (+) reduction" : "Anode (−) oxidation"}`} w={230} />
       </g>
       {/* salt bridge */}
-      <path d={bridge} fill="none" stroke="#e7d9a8" strokeWidth="26" strokeLinecap="round" /><path d={bridge} fill="none" stroke="#b9a86a" strokeWidth="2" strokeLinecap="round" opacity="0.6" transform="translate(0 -12)" />
+      <path d={bridge} fill="none" stroke="#e7d9a8" opacity={s.bridgeConnected ? 1 : .18} strokeWidth="26" strokeLinecap="round" /><path d={bridge} fill="none" stroke="#b9a86a" strokeWidth="2" strokeLinecap="round" opacity={s.bridgeConnected ? .6 : .1} transform="translate(0 -12)" />
       <text className="ec-lbl--s" x="400" y="186" textAnchor="middle">salt bridge (KNO₃)</text>
-      {closed && !s.reverse && rev.ions !== false && <>
-        <Stream d={bridge} on dir={anodeLeft ? 1 : -1} n={3} dur={5} color="#f59e0b" reduced={reduced} r={7} />
-        <Stream d={bridge} on dir={anodeLeft ? -1 : 1} n={3} dur={5} color="#16a34a" reduced={reduced} r={7} />
-        <g className="ec-lbl--s" aria-hidden="true"><circle cx="338" cy="218" r="6" fill="#f59e0b" /><text x="348" y="222">K⁺</text><circle cx="398" cy="218" r="6" fill="#16a34a" /><text x="408" y="222">NO₃⁻</text></g></>}
       {/* wire and voltmeter */}
       <path className="ec-wire" d={`M${xL} 160 V90 H360`} /><path className="ec-wire" d={`M${xR} 160 V90 H440`} />
-      <Electrons d={`M${xL} 160 V90 H${xR} V160`} on={flow} dir={eDir} n={8} dur={3} slow reduced={reduced} />
+      
       <Meter x={400} y={90} value={value} label="V" />
-      {closed && <text className="ec-lbl--s" x={xL + 10} y="76" textAnchor="start">{cell.metalIsAnode ? "e⁻ arrive" : "e⁻ leave"}</text>}
-      {closed && <text className="ec-lbl--s" x={xR - 10} y="76" textAnchor="end">{cell.metalIsAnode ? "e⁻ leave" : "e⁻ arrive"}</text>}
-      <text className="ec-lbl--s" x="400" y="40" textAnchor="middle">{closed ? "Circuit closed: the voltmeter reads E⦵ of the metal" : "Circuit open: no reading"}</text>
+      
+      
+      <text className="ec-lbl--s" x="400" y="40" textAnchor="middle">{closed ? "High-resistance voltmeter: E⦵ of metal; negligible current" : "Circuit open: no reading"}</text>
     </svg>);
 }
 
@@ -225,11 +221,11 @@ function SingleStage({ s, t, env, rev }) {
         const right = goRight(ion.q); const y = 300 + i * 56;
         return (<g key={ion.s}>
           <Drift x={296} y={270 + i * 24} w={208} h={180} n={3 + (i === 0 ? 1 : 0)} color={ion.c} label={ion.s} seed={i + 7} r={9} reduced={reduced} still={!closed} />
-          {closed && (rev.ions !== false) && <Stream d={right ? `M300 ${y} H500` : `M500 ${y} H300`} on dir={1} n={3} dur={4} color={ion.c} reduced={reduced} r={8} />}
+          {closed && rev.ions && <ChargePath d={right ? `M300 ${y} H500` : `M500 ${y} H300`} on dir={1} n={3} dur={4} color={ion.c} reduced={reduced} r={8} />}
         </g>);
       })}
-      {lay && closed && rev.ions !== false && <Stream d={goRight(1) ? "M290 380 H510" : "M510 380 H290"} on dir={1} n={3} dur={4} color="#ef4444" reduced={reduced} r={8} />}
-      <text className="ec-lbl--s" x="400" y="462" textAnchor="middle">{t.electrolyte}</text>
+      {lay && closed && rev.ions && <ChargePath d={goRight(1) ? "M290 380 H510" : "M510 380 H290"} on dir={1} n={3} dur={4} color="#ef4444" reduced={reduced} r={8} />}
+      <text className="ec-lbl--s ec13-on-liquid" x="400" y="462" textAnchor="middle">{t.electrolyte}</text>
       <Tag x={240} y={504} kind={neg.anodeTerminal === "−" ? "ox" : "re"} text={`${neg.anodeTerminal === "−" ? "Anode (−) oxidation" : "Cathode (−) reduction"}`} w={210} />
       <Tag x={560} y={504} kind={neg.anodeTerminal === "−" ? "re" : "ox"} text={`${neg.anodeTerminal === "−" ? "Cathode (+) reduction" : "Anode (+) oxidation"}`} w={210} />
       {/* external circuit */}
@@ -237,7 +233,7 @@ function SingleStage({ s, t, env, rev }) {
       <circle cx="300" cy="110" r="6" fill="#64748b" /><circle cx="338" cy="110" r="6" fill="#64748b" />
       {!charging ? <Lamp x={400} y={106} level={lampLevel} label="Lamp" /> : (
         <g data-testid="charger"><rect x="352" y="84" width="112" height="52" rx="8" fill="#1d4ed8" stroke="#1e3a8a" strokeWidth="3" /><text x="408" y="108" textAnchor="middle" style={{ fontSize: 13, fontWeight: 800 }} fill="#fff">CHARGER</text><text x="368" y="127" textAnchor="middle" style={{ fontSize: 18, fontWeight: 900 }} fill="#fff">−</text><text x="448" y="127" textAnchor="middle" style={{ fontSize: 18, fontWeight: 900 }} fill="#fff">+</text></g>)}
-      <Electrons d={circuit} on={closed && rev.flow !== false} dir={charging ? -1 : 1} n={8} dur={3} reduced={reduced} />
+      {charging ? <><ChargePath electron d="M560 205 V110 H464" on={closed && rev.flow} reduced={reduced}/><ChargePath electron d="M352 110 H240 V205" on={closed && rev.flow} reduced={reduced}/></> : <ChargePath electron d={circuit} on={closed && rev.flow} n={8} dur={3} reduced={reduced} />}
       <text className="ec-lbl--s" x="400" y="40" textAnchor="middle">{closed ? (charging ? "Charging: the charger pushes electrons into the negative terminal" : "Discharging: electrons leave the negative terminal") : "Circuit open: no current"}</text>
       <g data-testid="voltage-badge"><rect x="626" y="22" width="140" height="44" rx="12" fill="var(--ec-solid)" stroke="#64748b" strokeWidth="2" /><text x="696" y="40" textAnchor="middle" className="ec-lbl--s">terminal voltage</text><text x="696" y="59" textAnchor="middle" style={{ fontSize: 17, fontWeight: 800 }}>{closed ? `${V.toFixed(2)} V` : "—"}</text></g>
     </svg>);
@@ -249,14 +245,16 @@ function Shell({ standalone }) {
   const [s, dispatch] = useReducer(reduce, "primary", createState);
   const sRef = useRef(s); sRef.current = s;
   const [mode, setMode] = useState("explore"); const [step, setStep] = useState(-1); const [predict, setPredict] = useState(false);
+  const [focus, setFocus] = useState(false); const [lens,setLens] = useState("all");
   useEffect(() => { const h = { getState: () => sRef.current, dispatch, setMode, setStep }; globalThis.__EC_VOLTAIC = h; return () => { if (globalThis.__EC_VOLTAIC === h) delete globalThis.__EC_VOLTAIC; }; }, []);
   useTicker(s.closed, (dt) => dispatch({ type: "tick", dt }));
   const t = typeById(s.tab, s.typeId); const cell = useMemo(() => (t.layout === "salt" ? daniellCell(s.a, s.b, { concA: s.concA, concC: s.concB, nernstOn: s.nernst }) : t.layout === "she" ? sheCell(s.a) : { valid: false }), [t, s.a, s.b, s.concA, s.concB, s.nernst]);
   const steps = useMemo(() => (mode === "learn" ? learnSteps(s, t, cell) : []), [mode, s.tab, s.typeId, s.a, s.b, cell, t]);
   const rev = mode === "explore" ? ALL : (steps[step]?.reveal ?? {});
+  const visual = lensReveal(rev,lens,mode);
   const applyStep = (i) => { setStep(i); const p = steps[i]?.patch; if (p) dispatch({ type: "patch", patch: p }); };
-  useEffect(() => { setStep(-1); setPredict(false); }, [s.tab, s.typeId, mode]);
-  const changeMode = (m) => { setMode(m); setStep(-1); if (m === "learn") dispatch({ type: "patch", patch: { closed: false, extent: 0 } }); };
+  useEffect(() => { setStep(-1); setPredict(false); }, [s.tab, s.typeId, s.a, s.b, mode]);
+  const changeMode = (m) => { setMode(m); setStep(-1); if (m === "learn") dispatch({ type: "patch", patch: { closed: false, extent: 0, bridgeConnected:true, reverse:false, soc:s.tab==="secondary"?.8:1, flat:false, full:false } }); };
   const pr = predictFor(s, t, cell); const eqs = currentEquations(t, s.mode); const E = t.layout === "salt" ? (cell.valid ? cell.E : 0) : terminalV(t, s.soc, s.mode);
   const set = (patch) => dispatch({ type: "patch", patch });
   const flatMsg = s.flat ? (s.tab === "primary" ? "The cell is flat: the reactants are used up. A primary cell cannot be recharged." : "The cell is flat. Switch to Charge to restore it.") : s.full ? "Fully charged." : "";
@@ -266,10 +264,10 @@ function Shell({ standalone }) {
     : [...(t.ions ?? []).map((i) => ({ c: i.c, label: i.s })), ...(t.layered ? [{ c: "#ef4444", label: "Li⁺ in the layers" }] : []), { c: "#f97316", label: "electrons (e⁻)" }];
   const gSrc = t.layout === "salt" && cell.valid ? { n: cell.n, E0: cell.E0, Es: cell.E } : t.layout === "she" ? { n: cell.n, E0: cell.Ecell, Es: cell.Ecell } : null;
   const gb = gSrc && gibbs(gSrc.n, s.reverse ? -gSrc.E0 : gSrc.E0, { Estart: s.reverse ? -gSrc.Es : gSrc.Es, xi: s.reverse || t.layout === "she" ? 0 : s.extent });
-  const lampLevelSalt = s.closed && lamp && cell.valid ? Math.min(1, cell.E / 2) : 0;
+  const lampLevelSalt = s.closed && lamp && cell.valid && s.bridgeConnected && !s.reverse && s.extent < 1 ? Math.min(1, cell.E / 2) : 0;
 
   return (
-    <div ref={env.rootRef} className="ec-root elab-sim" data-testid="voltaic-cell" data-layout={env.layout} data-theme={env.dark ? "dark" : "light"} data-viewport={isViewport ? "1" : "0"} data-tab={s.tab} data-type={s.typeId} data-mode={s.mode}>
+    <div ref={env.rootRef} className="ec-root elab-sim" data-ec13="true" data-focus={focus ? "1" : "0"} data-testid="voltaic-cell" data-layout={env.layout} data-theme={env.dark ? "dark" : "light"} data-viewport={isViewport ? "1" : "0"} data-tab={s.tab} data-type={s.typeId} data-mode={s.mode}>
       <header className="ec-header">
         <div className="ec-brand"><span className="ec-logo" aria-hidden="true"><BatteryCharging size={19} /></span>
           <div><h2 className="ec-title">Voltaic Cells</h2><p className="ec-sub">Chemical energy into electrical energy: primary and secondary cells, and how standard electrode potentials are measured against the hydrogen electrode.</p></div></div>
@@ -277,7 +275,7 @@ function Shell({ standalone }) {
           {[["primary", "Primary cell", "not rechargeable"], ["secondary", "Secondary cell", "rechargeable"], ["she", "Electrode potentials", "hydrogen reference"]].map(([id, l, sm]) => (
             <button key={id} type="button" role="tab" aria-selected={s.tab === id} className={"ec-tab" + (s.tab === id ? " is-on" : "")} data-testid={`tab-${id}`} onClick={() => s.tab !== id && dispatch({ type: "tab", tab: id })}>{l}<small>{sm}</small></button>))}
         </div>
-        <div className="ec-actions"><ModeSwitch mode={mode} onChange={changeMode} testId="ec-mode" /><SimulationActions targetRef={frameRef} simulationId={simulationId} iconOnly /></div>
+        <div className="ec-actions"><CellFocus focus={focus} setFocus={setFocus} /><ModeSwitch mode={mode} onChange={changeMode} testId="ec-mode" /><SimulationActions targetRef={frameRef} simulationId={simulationId} iconOnly /></div>
       </header>
 
       <main className="ec-body">
@@ -292,7 +290,7 @@ function Shell({ standalone }) {
               <h3 className="ec-h" style={{ marginTop: 10 }}>Right beaker</h3>
               <Chips items={METALS.map((m) => ({ id: `r${m.id}`, label: m.sym, disabled: m.id === s.a }))} value={`r${s.b}`} onPick={(id) => set({ b: id.slice(1), closed: false, extent: 0 })} label="Metal in the right beaker" />
               <div style={{ marginTop: 10 }}><div className="ec-h">Connect with</div><Segment items={[{ id: "voltmeter", label: "Voltmeter" }, { id: "lamp", label: "Lamp" }]} value={s.load} onPick={(id) => set({ load: id })} label="What is in the circuit" testId="load" /></div>
-              <label className="ec-check"><input type="checkbox" checked={s.nernst} onChange={(e) => set({ nernst: e.target.checked })} data-testid="nernst-toggle" /> A Level: concentration effect</label>
+              <label className="ec-check"><input type="checkbox" checked={s.nernst} onChange={(e) => set({ nernst: e.target.checked })} data-testid="nernst-toggle" /> Concentration effect (Nernst)</label>
               {s.nernst && <><Slider label="Left ion" value={Math.log10(s.concA)} min={-2} max={0.3} step={0.05} onChange={(v) => set({ concA: +(10 ** v).toFixed(4) })} text={`${s.concA.toFixed(2)} mol dm⁻³`} testId="conc-a" /><Slider label="Right ion" value={Math.log10(s.concB)} min={-2} max={0.3} step={0.05} onChange={(v) => set({ concB: +(10 ** v).toFixed(4) })} text={`${s.concB.toFixed(2)} mol dm⁻³`} testId="conc-b" /></>}
             </section>)}
           {s.tab === "secondary" && (
@@ -300,7 +298,7 @@ function Shell({ standalone }) {
               <p className="ec-faint" style={{ marginTop: 6 }}>Terminal signs never change. Which electrode is the ANODE does.</p></section>)}
           {(t.layout === "salt" || t.layout === "she") && (
             <section className="ec-card"><h3 className="ec-h">Spontaneous?</h3>
-              <label className="ec-check"><input type="checkbox" checked={s.reverse} onChange={(e) => set({ reverse: e.target.checked, extent: 0 })} data-testid="reverse-toggle" /> Ask for the REVERSE reaction</label>
+              <label className="ec-check"><input type="checkbox" checked={s.reverse} onChange={(e) => set({ reverse: e.target.checked, extent: 0 })} data-testid="reverse-toggle" /> Calculate the hypothetical REVERSE reaction</label>
               <p className="ec-faint" style={{ marginTop: 4 }}>E⦵cell and ΔG⦵ change sign: it will not go by itself.</p></section>)}
           <IonKey items={keyItems} />
           {s.tab === "primary" && t.layout === "single" && (
@@ -308,8 +306,10 @@ function Shell({ standalone }) {
         </div>
 
         <section className="ec-stagecard" aria-label="Cell diagram">
-          {t.layout === "salt" ? <SaltStage s={s} cell={cell} env={env} rev={rev} /> : t.layout === "she" ? <SheStage s={s} cell={cell} env={env} rev={rev} /> : <SingleStage s={s} t={t} env={env} rev={rev} />}
-          {gb && <GibbsStrip g={gb} kt={kText(gb.log10K)} fv={fmtV} reverse={s.reverse} running={s.closed && lamp && s.extent > 0 && !s.reverse} nernstOn={s.nernst && t.layout === "salt"} />}
+          <CellLens value={lens} onChange={setLens} status={t.layout==="she" ? "Potential measurement · negligible current" : t.layout==="salt" && !s.bridgeConnected ? "Ionic circuit interrupted" : s.closed ? (t.layout==="salt" && !lamp ? "Voltmeter · negligible current" : t.layout==="salt" && s.extent>=1 ? "Reactants depleted" : s.reverse ? "Hypothetical reverse" : s.mode==="charge"?"Charging":"Circuit connected") : "Circuit open"} learn={mode==="learn" || t.layout==="she"}>{t.layout==="salt" && mode==="explore" && <button type="button" className="ec-btn ec-btn--small" data-testid="bridge-toggle" aria-pressed={s.bridgeConnected} onClick={()=>set({bridgeConnected:!s.bridgeConnected})}>{s.bridgeConnected?"Remove salt bridge":"Replace salt bridge"}</button>}</CellLens>
+          {t.layout === "salt" ? <SaltStage s={s} cell={cell} env={env} rev={visual} /> : t.layout === "she" ? <SheStage s={s} cell={cell} env={env} rev={rev} /> : <SingleStage s={s} t={t} env={env} rev={visual} />}
+          {gb && rev.calc && !focus && <><div className="ec13-schematic">Thermodynamic trend (schematic; not measured terminal voltage)</div><GibbsStrip g={gb} kt={kText(gb.log10K)} fv={fmtV} reverse={s.reverse} running={s.closed && lamp && s.bridgeConnected && s.extent > 0 && s.extent<1 && !s.reverse} nernstOn={s.nernst && t.layout === "salt"} /></>}
+          {focus && <CellReadout>{mode==="explore" && <>{t.layout!=="she" && <label>Cell <select value={s.typeId} onChange={e=>dispatch({type:"type",id:e.target.value})}>{typesFor(s.tab).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}{(t.layout==="salt" || t.layout==="she") && <label>Metal <select value={s.a} onChange={e=>set({a:e.target.value,extent:0,closed:false})}>{METALS.filter(m=>t.layout==="she" || m.id!==s.b).map(m=><option key={m.id} value={m.id}>{m.sym}</option>)}</select></label>}{t.layout==="salt" && <><label>Right metal <select value={s.b} onChange={e=>set({b:e.target.value,extent:0,closed:false})}>{METALS.filter(m=>m.id!==s.a).map(m=><option key={m.id} value={m.id}>{m.sym}</option>)}</select></label><label>Load <select value={s.load} onChange={e=>set({load:e.target.value})}><option value="lamp">Lamp</option><option value="voltmeter">Voltmeter</option></select></label></>}</>}{rev.anode && <b>{eqs ? eqs.negative.text : cell.anodeEq}</b>}{rev.cathode && <b>{eqs ? eqs.positive.text : cell.cathodeEq}</b>}{t.layout==="single" && <span>Charge: {Math.round(s.soc*100)}% · {nominalE(t).toFixed(2)} V nominal</span>}{rev.calc && t.layout==="salt" && cell.valid && <span>Calculated E = {fmtV(cell.E)} V</span>}{rev.calc && t.layout==="she" && <span>E⦵({cell.metal.sym}) = {fmtV(cell.metal.E)} V</span>}</CellReadout>}
           {mode === "learn" && <div className="ec-learnwrap"><NextBar index={step} total={steps.length} title={steps[step]?.title} caption={steps[step]?.cap} onNext={() => applyStep(Math.min(step + 1, steps.length - 1))} onBack={() => applyStep(Math.max(step - 1, 0))} onFinish={() => changeMode("explore")} endHint="That is the whole story. Try Explore to change the cell yourself." /></div>}
         </section>
 
@@ -341,8 +341,8 @@ function Shell({ standalone }) {
                   <div className="ec-readout"><span className="ec-big" data-testid="ecell">{fmtV(cell.E)} V</span><span className={"ec-pill " + (s.reverse ? "ec-pill--bad" : "ec-pill--ok")}>{s.reverse ? "forward reaction shown; reverse is not spontaneous" : "spontaneous"}</span></div>
                   <p>{cell.workings}</p><p>{dGText(cell.n, cell.E0)}</p>
                   {s.nernst && <p data-testid="nernst-line"><strong>Nernst (A Level):</strong> E = E⦵ − (0.0592 / {cell.n}) log Q = {cell.E.toFixed(3)} V at these concentrations.</p>}
-                  <p className="ec-faint">The more reactive metal (more negative E⦵) is always the anode.</p></section>)}
-              {cell.valid && s.closed && lamp && <section className="ec-card"><Bar label="Anode used up" value={s.extent} right={`${Math.round(s.extent * 100)}%`} /><p className="ec-faint" style={{ marginTop: 6 }}>Lamp {lampLevelSalt > 0.3 ? "lit" : lampLevelSalt > 0 ? "dim" : "off"}: a cell of {fmtV(cell.E)} V.</p></section>}
+                  <p className="ec-faint">At standard conditions the half-cell with the more negative reduction potential is the anode. Concentration can affect potentials.</p></section>)}
+              {cell.valid && s.closed && lamp && <section className="ec-card"><Bar label="Reaction progress (schematic)" value={s.extent} right={`${Math.round(s.extent * 100)}%`} /><p className="ec-faint" style={{ marginTop: 6 }}>Lamp {lampLevelSalt > 0.3 ? "lit" : lampLevelSalt > 0 ? "dim" : "off"}: a cell of {fmtV(cell.E)} V.</p></section>}
             </>
           ) : (
             <>

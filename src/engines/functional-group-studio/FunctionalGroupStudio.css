@@ -332,3 +332,24 @@
 .fg-root .fg-center.le-center .fg-stagewrap, .fg-root .fg-center.le-center .fg-stage { min-height: 0; }
 .fg-root .fg-toolbar { padding: 4px 12px; gap: 6px 10px; }
 .fg-root .fg-center.le-center .fg-ws { grid-template-rows: minmax(0, 1fr) auto auto; }
+
+/* Phase 2 Batch 10: a live teaching strip rather than another sidebar. */
+.fg-teaching-strip, .fg-present-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 6px 9px; background: var(--fg-card); border: 1px solid var(--fg-line); border-radius: 10px; color: var(--fg-ink); flex: 0 0 auto; }
+.fg-teaching-identity { display: inline-flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.fg-teaching-identity b { font-size: 18px; }
+.fg-teaching-identity span { font-size: 12px; color: var(--fg-soft); }
+.fg-teaching-series { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-variant-numeric: tabular-nums; font-size: 13px; }
+.fg-teaching-series strong { padding: 2px 6px; border: 1px solid var(--fg-line); border-radius: 5px; color: var(--fg-ink); }
+.fg-series-same { color: var(--fg-soft); font-size: 11px; }
+.fg-teaching-strip .fg-btn { min-height: 32px; font-size: 12px; }
+.fg-cmphead { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 5px 9px; margin-bottom: 4px; }
+.fg-root .fg-center.le-center { overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
+.fg-root .fg-center.le-center > .fg-ws.le-fill { flex: 1 0 auto; min-height: 0; }
+.fg-root .fg-center.le-center .fg-ws { grid-template-rows: minmax(clamp(300px, 42dvh, 530px), 1fr) auto; }
+.fg-root[data-presenting="1"] .fg-center.le-center .fg-ws { grid-template-rows: minmax(clamp(330px, 55dvh, 710px), 1fr) auto; }
+.fg-root[data-layout="wide"] .fg-main.has-left:not(.tray-closed):not(.is-present):not(.has-details) { grid-template-columns: minmax(180px, 22%) minmax(0, 1fr); }
+.fg-root .fg-main.is-present.is-present-question { grid-template-columns: minmax(230px, 30%) minmax(0, 1fr) !important; }
+.fg-root[data-layout="narrow"] .fg-main, .fg-root[data-layout="narrow"] .fg-main.is-present.is-present-question { grid-template-columns: minmax(0,1fr) !important; overflow-y: auto; }
+.fg-root[data-layout="narrow"] .fg-center.le-center { overflow: visible; }
+.fg-root[data-layout="narrow"] .fg-center.le-center .fg-ws { min-height: 340px; }
+@media (prefers-reduced-motion: reduce) { .hc-evidence *, .iso-evidence *, .fg-teaching-strip * { transition-duration: 0s !important; } }

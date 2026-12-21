@@ -145,7 +145,7 @@ await test("Back to molecules returns to the workspace", async () => { await cli
 await test("[BS-30] without WebGL the Explore stage shows a flat side view of the placed molecules (not an empty panel) and says what needs WebGL", async () => {
   await click(T("tab-explore")); await click(T("clear-workspace")); await click(T("tray-H2O")); await click(T("tray-H2O"));
   const v = $(T("imf-static-view")); assert.ok(v, "static view"); assert.equal($$(`${T("imf-static-view")} [data-molecule="H2O"]`).length, 2);
-  assert.equal($$(`${T("imf-static-view")} circle`).length, 6, "2 x (O + 2 H)"); assert.match(txt(T("webgl-fallback")), /3D view unavailable.*flat side view/);
+  assert.equal($$(`${T("imf-static-view")} circle[data-atom]`).length, 6, "2 x (O + 2 H)"); assert.match(txt(T("webgl-fallback")), /3D view unavailable.*flat side view/);
   await click(T("clear-workspace"));
 });
 
@@ -205,5 +205,14 @@ await test("[BS-32] the heating graph announces phase changes in a polite live r
   await click(T("heat-back"));
 });
 
+await test("Batch 6: live projection uses actual lesson interaction lines and selecting a checkpoint pauses", async () => {
+  await click(T("tab-learn")); await click(T("lesson-hbond")); await click(T("btn-replay")); await click(T("step-3"));
+  assert.ok($(T("imf-static-view"))); const at=txt(T("live-step")); await tick(700); assert.equal(txt(T("live-step")),at);
+  assert.ok($$('[data-testid="imf-projected-force"]').some(l=>l.dataset.kind==="hbond"),"valid hydrogen bond is drawn");
+  await click(T("btn-try-explore")); await until(()=>$(T("explore-chamber")),2000,"explore");
+  const svg=$(T("imf-static-view")), mol=svg.querySelector("[data-molecule]"); await click(mol); const before=mol.querySelector("circle[data-atom]").getAttribute("cx");
+  $(T("imf-stage")).dispatchEvent(new window.KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true})); await tick(100);
+  assert.notEqual(svg.querySelector("[data-selected='1'] circle[data-atom]").getAttribute("cx"),before);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

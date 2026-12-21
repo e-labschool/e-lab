@@ -157,6 +157,7 @@ function Workspace() {
     latency.current.clickAt = performance.now(); latency.current.ms = null; setPlaying(true);
   };
   const jumpStep = (k) => {
+    setPlaying(false);
     const S = simRef.current; const kk = Math.max(0, Math.min(lesson.steps.length - 1, k)); S.lt = kk === 0 ? 0.001 : lessonStepSettled(lesson, kk);
     S.mark = { t0: performance.now(), key: "stepLatency" }; applyLesson(lesson, S.lt); setStep(kk); stageRef.current?.invalidate();
   };

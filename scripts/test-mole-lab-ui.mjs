@@ -105,6 +105,27 @@ test("reset returns to a valid state and the tabs survive switching back", async
   assert.ok($('[data-testid="ml-controls-1"]'));
 });
 
+test("Batch 6: equal size bag fractions, independent gases, and stage 3 comparison are correctly represented", async () => {
+  await click('[data-testid="ml-tab-1"]');
+  assert.ok($('[data-testid="ml-bag-fill"]')); const fill=$('[data-testid="ml-bag-fill"]');
+  assert.ok(Number(fill.getAttribute("height"))>=0 && Number(fill.getAttribute("height"))<=56);
+  await click('[data-testid="ml-tab-3"]'); await click('[data-testid="ml-pour"]'); await wait(850);
+  assert.match($('[data-testid="ml-pour"]').textContent,/Start again/);
+  await click('[data-testid="ml-compare"]');
+  const v=[...document.querySelectorAll('[data-testid="ml-vessel"]')];
+  assert.equal(v.length,2); assert.equal(Number(v[1].dataset.n),2*Number(v[0].dataset.n)); assert.equal(v[1].dataset.volume,v[0].dataset.volume);
+  await click('[data-testid="ml-tab-4"]'); const g=[...document.querySelectorAll('[data-testid="ml-vessel"]')];
+  assert.equal(g.length,3); assert.equal(new Set(g.map(v=>v.querySelector("figcaption b").textContent)).size,3);
+  assert.equal(new Set(g.map(v=>v.dataset.n)).size,1);
+});
+test("Batch 6: fallback reaction advances to product formation without WebGL and resets", async () => {
+  await click('[data-testid="ml-tab-5"]'); assert.equal(document.querySelectorAll(".ml-fb-group").length,2);
+  await click('[data-testid="ml-run"]'); await wait(2350);
+  const groups=[...document.querySelectorAll(".ml-fb-group")];
+  assert.ok([...groups[0].querySelectorAll("[data-fraction]")].every(b=>b.dataset.fraction==="0"));
+  assert.ok([...groups[1].querySelectorAll("[data-fraction]")].every(b=>b.dataset.fraction==="1"));
+  await click('[data-testid="ml-reset-run"]'); assert.ok([...groups[0].querySelectorAll("[data-fraction]")].every(b=>b.dataset.fraction==="1"));
+});
 for (const { name, fn } of pending) {
   try { await fn(); passed += 1; console.log(`  ok   ${name}`); } catch (e) { failed += 1; console.log(`  FAIL ${name}\n       ${e.message}`); }
 }

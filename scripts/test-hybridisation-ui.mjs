@@ -55,7 +55,7 @@ await test("registered in both registries and the resource registry", () => {
 console.log("Orbital Lab");
 await mount();
 await test("exactly two tabs; Orbital Lab first", () => { const tabs = $$(`${T("hybridisation-tabs")} [role="tab"], ${T("hybridisation-tabs")} button`); assert.equal(tabs.length, 2); assert.ok($(T("tab-lab")) && $(T("tab-molecules"))); });
-await test("without WebGL the fallback message shows and the controls still work", () => { assert.ok($(T("webgl-fallback")), "fallback"); assert.ok($(T("select-element"))); });
+await test("without WebGL the fallback message shows and the controls still work", () => { assert.ok($(T("webgl-fallback")), "fallback"); assert.ok($(T("orbital-diagram"))); assert.ok($(T("select-element"))); });
 await test("element dropdown lists the 11 IB-level elements (Xe, which only has d-orbital models, appears with the Beyond-the-IB-course switch; behaviour changed on purpose, BS-21)", () => { assert.deepEqual($$(`${T("select-element")} option`).map((o) => o.value), ["H", "Be", "B", "C", "N", "O", "F", "Si", "P", "S", "Cl"]); });
 await test("carbon ground state: 2s2 2p2 boxes, config line, specific orbital boxes", () => {
   assert.equal($(T("select-element")).value, "C"); assert.match(txt(T("config-line")), /2s.*2p/);
@@ -110,6 +110,15 @@ await test("ethene steps Next to 5/5 with 5 sigma and 1 pi; Previous and Reset w
   assert.match(txt(T("step-count")), /5 \/ 5/); assert.equal(txt(T("count-sigma")).replace(/\D/g, "") || "", txt(T("count-sigma")).replace(/\D/g, ""));
   assert.equal($(T("hy-stage")).getAttribute("data-sigma"), "5"); assert.equal($(T("hy-stage")).getAttribute("data-pi"), "1"); assert.ok($(T("btn-next")).disabled);
   await click(T("btn-prev")); assert.match(txt(T("step-count")), /4 \/ 5/); await click(T("btn-mol-reset")); assert.match(txt(T("step-count")), /1 \/ 5/);
+});
+await test("molecule step summary and orbital sections remain live in both themes",async()=>{
+  await setSelect(T("select-molecule"),"C2H4");
+  assert.ok($(T("mix-summary")));
+  await click(T("btn-next")); assert.ok($(T("orbital-diagram")));
+  await setSelect('select[aria-label="Orbital section plane"]',"xz");
+  assert.ok($(T("orbital-diagram")).querySelector("path"));
+  document.documentElement.classList.add("dark"); await tick(); assert.equal($(".hy-theme").dataset.hyTheme,"dark");
+  document.documentElement.classList.remove("dark"); await tick(); assert.equal($(".hy-theme").dataset.hyTheme,"light");
 });
 await test("every molecule reaches its final step with the expected totals", async () => {
   const { compileMolecule } = await import("../src/engines/hybridisation-explorer/model/moleculeLayout.js"); const { MOLECULE_IDS } = await import("../src/engines/hybridisation-explorer/model/moleculeData.js");

@@ -90,7 +90,6 @@ function EverydayScene({ ev, running, reduced, speed, layout = "wide", compact =
     const runRef = { current: running };
     // paint once from the animator's own state (a paused bus stays exactly where it was: frozen, not reset)
     frame(performance.now());
-    if (running) raf = requestAnimationFrame(frame);
     return () => { cancelled = true; runRef.current = false; cancelAnimationFrame(raf); };
   }, [running, reduced, g.W, g.laneF, g.laneR]);
 

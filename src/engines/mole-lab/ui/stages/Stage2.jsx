@@ -43,7 +43,7 @@ export default function Stage2({ shell }) {
       aside={<div className="ml-legend" data-testid="ml-molar-mass">Molar mass M = {fmtFixed(info.M, 2)} g mol⁻¹</div>}
       caption={<Caption line={eff.line} testId="ml-line" more={<><p>One packet is one mole of {formulaOf(id)} atoms, so a full packet has a mass of M grams; a half packet has half of that.</p><p>Drawn particle sizes are a design convention only (for example Ca is drawn a little larger than Mg): they do not decide molar mass.</p><p>Molar masses are the IB data booklet values.</p></>} />}>
       <LabCanvas reflect={shell.detail !== "low"} dark={shell.dark} reduced={shell.reduced} bounds={bounds} onSlow={shell.onSlow} testId="ml-bench" ariaLabel={`${eff.line}. Packets on a digital balance.`}
-        fallback="WebGL is not available, so a 2D picture of the packets is shown." noGL={<Fallback2D items={fb} title={eff.line} note={`Balance reads ${eff.display} g.`} />}>
+        fallback="WebGL is not available, so a 2D picture of the packets is shown." noGL={<Fallback2D items={fb} balance={eff.display} title={eff.line} note={`Balance reads ${eff.display} g.`} />}>
         <BalanceScene id={id} packets={L2.packets} info={eff} shell={shell} />
       </LabCanvas>
     </StageFrame>

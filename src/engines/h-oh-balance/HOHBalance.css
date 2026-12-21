@@ -26,3 +26,41 @@
 @container (max-width: 760px) { .hoh-grid { grid-template-columns: minmax(0, 1fr); } .hoh-chart { min-height: 260px; } }
 @media (max-width: 760px) { .ab-root.hoh { grid-template-rows: auto auto auto; } }
 .hoh-temp input[type=range] { width: 100%; accent-color: var(--sim-btn-accent, #4d60e0); min-height: 24px; } .hoh-temp strong { color: var(--ab-ink); }
+
+/* Batch 8: experiment and graph stay central, with a compact quantitative evidence strip. */
+.hoh { grid-template-rows: minmax(0,1fr) auto auto; }
+.hoh-grid { grid-template-columns: minmax(220px, .95fr) minmax(300px, 1.65fr) minmax(190px, .78fr); gap: 10px; }
+.hoh-left, .hoh-mid, .hoh-right { padding: 12px; border-radius: 12px; }
+.hoh-beaker { width: 100%; max-width: 330px; max-height: none; height: auto; }
+.hoh-chart { min-height: 320px; }
+.hoh-bar { width: 26%; max-width: 100px; }
+.hoh-bar-fill { min-height: 0; border-radius: 7px 7px 0 0; }
+.hoh-bar-val { font-size: 12px; }
+.hoh-ph { padding: 12px 6px; }
+.hoh-ph strong { font-size: clamp(36px,4vw,60px); }
+.hoh-dose-balance { display: grid; grid-template-columns: minmax(140px,.85fr) minmax(240px,1.5fr) minmax(150px,1fr); align-items: center; gap: 12px; padding: 10px 12px; background: var(--ab-panel); border: 1px solid var(--ab-line-soft); border-radius: 12px; }
+.hoh-balance-title, .hoh-balance-result { display: grid; gap: 3px; font-size: 12px; }
+.hoh-balance-title span, .hoh-balance-result span { font-size: 11px; color: var(--ab-muted); }
+.hoh-balance-bars { display: grid; gap: 6px; }
+.hoh-balance-row { display: grid; grid-template-columns: 34px minmax(0,1fr) minmax(95px,auto); align-items: center; gap: 7px; font-size: 12px; }
+.hoh-balance-row b { text-align: right; font-variant-numeric: tabular-nums; }
+.hoh-balance-track { display: flex; height: 12px; border-radius: 5px; background: #0e1520; border: 1px solid var(--ab-line-soft); overflow: hidden; }
+.hoh-last { color: var(--ab-ink); font-size: 12px; font-weight: 600; }
+.hoh-details summary { cursor: pointer; font-size: 12px; color: var(--ab-ink); font-weight: 650; }
+.hoh-details[open] p { margin-top: 7px; }
+.hoh-dose { animation: hoh-drop .65s ease-in forwards; }
+@keyframes hoh-drop { 0% { transform: translateY(0); opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(var(--hoh-drop-distance,65px)); opacity: 0; } }
+@container (max-width: 960px) {
+  .hoh-grid { grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); }
+  .hoh-right { grid-column: 1/-1; grid-template-columns: minmax(110px,.6fr) minmax(0,1.4fr); align-items: start; }
+  .hoh-details { grid-column: 1/-1; }
+  .hoh-dose-balance { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .hoh-balance-result { grid-column: 1/-1; }
+}
+@container (max-width: 620px) {
+  .hoh-grid, .hoh-dose-balance, .hoh-right { grid-template-columns: minmax(0,1fr); }
+  .hoh-chart { min-height: 310px; }
+}
+@media (prefers-reduced-motion: reduce) { .hoh-dose { display: none; } }
+.hoh.is-viewport { height: auto; min-height: 100%; grid-template-rows: auto auto auto; }
+.hoh.is-viewport .hoh-chart { min-height: clamp(320px,43dvh,530px); }

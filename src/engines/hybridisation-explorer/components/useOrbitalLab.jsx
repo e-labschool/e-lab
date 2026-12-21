@@ -36,7 +36,7 @@ const fitFor = (atoms, count) => {
   return { key: `lab:${count}`, center: c, radius: rad, keepDirection: atoms.length > 1 };
 };
 
-export default function useOrbitalLab() {
+export default function useOrbitalLab({themeVersion=0}={}) {
   const [hist, dispatch] = useReducer(reduce, undefined, createHistory);
   const [tool, setTool] = useState("move");
   const [showSigma, setShowSigma] = useState(true); const [showPi, setShowPi] = useState(true); const [autoSnap, setAutoSnap] = useState(false);
@@ -232,7 +232,7 @@ export default function useOrbitalLab() {
       <div className="hy-viewer">
         <ViewerStage
           view={view} fit={fit} tool={tool} getAtom={getAtom} onOrbitalClick={onOrbitalClick} onAtomClick={onAtomClick} onHover={onHover}
-          onGestureStart={onGestureStart} onTransform={onTransform} onGestureEnd={onGestureEnd} onMorphDone={() => setMixAnim(null)} tools={tools} warm={warm}
+          onGestureStart={onGestureStart} onTransform={onTransform} onGestureEnd={onGestureEnd} onMorphDone={() => setMixAnim(null)} tools={tools} warm={warm} themeVersion={themeVersion}
           ariaLabel="3D workspace: atoms and their orbitals" testId="hy-stage"
           extraData={{ "data-active": present.activeId, "data-atoms": present.atoms.length, "data-sigma": analysis.sigma, "data-pi": analysis.pi, "data-mixing": mixAnim ? "1" : "0", "data-formed": (present.formed ?? []).length, "data-overlap": overlaps.length ? overlaps[0].measure.toFixed(3) : "0" }}
         >

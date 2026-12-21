@@ -88,5 +88,6 @@ export function simulateLesson(lesson) { if (cache.has(lesson.id)) return cache.
 export async function lessonAt(scene, lesson, k, xi = 0.5) {
   stageLesson(scene, lesson); const token = (scene.runId = (scene.runId ?? 0) + 1);
   for (let i = 0; i < k; i += 1) if (!(await playStep(scene, lesson, i, { instant: true, token }))) return false;
+  if (scene.runId !== token) return false;
   const st = lesson.steps[k]; if (!st) return true; const r = resolveStep(scene, st); if (!r) return false; const a = scene.stageApproach(r.spec, r.info, { dir: st.face ? [0, st.face, 0] : null, engage: true }); if (!a.ok) return false; scene.setXi(0, xi); return true;
 }

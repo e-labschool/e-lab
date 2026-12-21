@@ -21,7 +21,7 @@ function MiniDropper({ color, label, dropping }) {
         <path d="M 9 24 L 15 24 L 12.7 33 L 11.3 33 Z" fill="rgba(230,240,250,0.35)" stroke="rgba(225,235,250,0.5)" strokeWidth="0.75" />
         {dropping && <circle cx="12" cy="36" r="2.6" fill={color} className="mini-dropper-drop" />}
       </svg>
-      <span className="mini-dropper-label" style={{ color }}>{label}</span>
+      <span className="mini-dropper-label" style={{ color: label === "H⁺" ? "#fda4af" : "#93c5fd" }}>{label}</span>
     </div>
   );
 }

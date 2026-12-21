@@ -20,6 +20,7 @@ import { fmtBoiling } from "../../data/properties.js";
 import { condensedFormula } from "../../lib/condensed.js";
 import { makeDesc, layoutRow } from "../desc.js";
 import { Btn, Seg, Toggle, Hint } from "../parts.jsx";
+import ConnectivityEvidence from "../ConnectivityEvidence.jsx";
 import Workspace from "../Workspace.jsx";
 import CompareTable from "../CompareTable.jsx";
 import TwinStage from "../TwinStage.jsx";
@@ -47,6 +48,7 @@ export default function StructLab({ ctx, kind }) {
   const [mode, setMode] = useState("compare"); const [gid, setGid] = useState(cfg.groups[0].id); const group = cfg.groups.find((g) => g.id === gid) ?? cfg.groups[0];
   const [picks, setPicks] = useState(group.items.slice(0, 2)); const [hl, setHl] = useState("none"); const [hideH, setHideH] = useState(false); const [space, setSpace] = useState(false); const [linked, setLinked] = useState(true); const [revealed, setRevealed] = useState(false);
   useEffect(() => { setPicks(group.items.slice(0, 2)); if (hl === "class" && !group.classes) setHl("none"); }, [gid]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setRevealed(false); }, [gid, picks]);
   const api = useRef(null);
   const models = useMemo(() => picks.map((id) => buildModel(id)), [picks]);
   const rowL = useMemo(() => layoutRow(models), [models]);
@@ -75,7 +77,7 @@ export default function StructLab({ ctx, kind }) {
   </>);
   if (mode === "build") return <BuildLab ctx={ctx} cfg={cfg} kind={kind} start={picks[0]} startGroup={group} toolbar={toolbar} api={api} />;
   const stage = <TwinStage descs={descs} linked={linked} styles={styles} apiRefs={[api, null]} showH={!hideH} space={space} reduced={reduced} fitKey={`${gid}|${picks.join()}`} radius={rowL.halfH} halfW={rowL.halfW} captions={picks.map((id) => cap(displayName(buildModel(id), { stereo: false })))} testId="stage" />;
-  return (<Workspace present={present} toolbar={toolbar} stage={stage} table={<CompareTable cols={cols} rows={rows} caption={`${cfg.title} comparison`} />} question={cfg.question} conclusion={<p>{cfg.conclusion}</p>} revealed={revealed} setRevealed={setRevealed} />);
+  return (<Workspace present={present} toolbar={toolbar} stage={stage} table={<CompareTable cols={cols} rows={rows} caption={`${cfg.title} comparison`} />} question={cfg.question} conclusion={<p>{cfg.conclusion}</p>} revealed={revealed} setRevealed={setRevealed} extra={models.length === 2 ? <ConnectivityEvidence a={models[0].graph} b={models[1].graph} revealed={revealed} /> : null} />);
 }
 
 function BuildLab({ ctx, cfg, kind, start, startGroup, toolbar, api }) {

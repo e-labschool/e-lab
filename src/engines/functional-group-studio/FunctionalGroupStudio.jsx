@@ -11,6 +11,7 @@ import { Tray, LearnList, NextBar, MiniPicture, MoleculeTools, ResetView } from 
 import MolStage from "../isomerism-explorer/scene/MolStage.jsx";
 import { Btn, Popover, Seg, Toggle } from "./ui/parts.jsx";
 import Details, { InfoStrip, Stepper } from "./ui/Panels.jsx";
+import GroupTeachingStrip from "./ui/GroupTeachingStrip.jsx";
 import RepView from "./ui/RepView.jsx";
 import QuestionPanel, { BuildChallenge, TypeLevel } from "./ui/Identify.jsx";
 import { CLASSES, classById, classIndex, clampParams, controlMax, graphFor, step as stepParams, canStep, COMPARES, MULTI, SKELETONS } from "./lib/library.js";
@@ -41,6 +42,7 @@ function Shell({ config }) {
   const [tab, setTab] = useSimulationSessionState("tab", config?.tab ?? "build", TAB_OK); const [rep, setRep] = useSimulationSessionState("rep", "3d", REP_OK);
   const [view, setViewState] = useState({ space: false, labels: false, showH: true, groups: true }); const setView = (p) => setViewState((s) => ({ ...s, ...p }));
   const [ws, setWsRaw] = useState(W.newWorkspace); const wsRef = useRef(ws); wsRef.current = ws; const [cws, setCwsRaw] = useState(W.newWorkspace); const cwsRef = useRef(cws); cwsRef.current = cws;
+  const [compareRevealed, setCompareRevealed] = useState(true);
   const [learn, setLearn] = useState({ classId: "alcohols", params: {}, rel: null, compare: null, showCompare: false });
   const [ch, setCh] = useState({ type: "identify", level: "foundation", ix: 0 }); const [cst, setCst] = useState(freshQ); const [score, setScore] = useState({ right: 0, tried: 0 });
   const [trayOpen, setTrayOpen] = useState(true); const [armed, setArmed] = useState(null); const [pop, setPop] = useState(null); const [present, setPresent] = useState(false); const [details, setDetails] = useState(false);
@@ -53,7 +55,7 @@ function Shell({ config }) {
   const cls = classById(learn.classId); const params = clampParams(cls, learn.params[cls.id] ?? {});
   const learnGraph = useMemo(() => (learn.rel ? gOf(learn.rel) : graphFor(cls, params)), [cls, learn.rel, JSON.stringify(params)]); // eslint-disable-line react-hooks/exhaustive-deps
   const learnPose = useMemo(pose0, [learn.classId, learn.rel, learn.showCompare]);
-  const cmp = learn.showCompare ? COMPARES.find((c) => c.id === learn.compare) ?? COMPARES[0] : null;
+  const cmp = learnTab && learn.showCompare ? COMPARES.find((c) => c.id === learn.compare) ?? COMPARES[0] : null;
   const cmpPoses = useMemo(() => [{ pos: [-3, 0, 0], quat: [0, 0, 0, 1] }, { pos: [3, 0, 0], quat: [0, 0, 0, 1] }], [cmp?.id]);
   const q = useMemo(() => C.questionAt(ch.type, ch.level, ch.ix), [ch.type, ch.level, ch.ix]); const qPose = useMemo(pose0, [q?.smiles]);
   const items = useMemo(() => {
@@ -64,7 +66,7 @@ function Shell({ config }) {
   const models = useMemo(() => items.map((it) => modelOf(it.key, it.graph, it.pose)), [items]);
   const curKey = learnTab ? (cmp ? null : "learn") : idTab ? "q" : active.selected ?? (active.bodies.length === 1 ? active.bodies[0].id : null);
   const cur = items.find((i) => i.key === curKey) ?? null; const d = cur ? describe(cur.graph) : null; const ds = items.map((i) => describe(i.graph));
-  useEffect(() => { setNameStep(0); setFocusAtoms(null); }, [curKey, cur?.graph]);
+  useEffect(() => { setNameStep(0); setFocusAtoms(null); if (learnTab) { setSelAtom(null); setMsg(null); } }, [curKey, cur?.graph, learnTab]);
 
   // ---- messages ----------------------------------------------------------------------------------------------------------------------------------------------
   const say = (text, tone = "info") => setMsg({ text, tone, at: Date.now() });
@@ -79,13 +81,13 @@ function Shell({ config }) {
     const g = gOf(smiles); const r = W.addMolecule(activeRef.current, g, pos); if (!r.ok) { say(r.message, "warn"); return r; } setActive(r.ws); setSelAtom(null); const dd = describe(g); say(`Added ${dd.name ?? dd.formulaUnicode} (${dd.formulaUnicode}).`, "ok"); return r;
   }, [activeRef, setActive]);
   const onAtom = useCallback((atomId, key) => {
-    if (idTab) return; // one-step questions: the molecule is only turned and looked at, never picked apart atom by atom
+    if (idTab || (learnTab && cmp && !compareRevealed)) return; // one-step questions: the molecule is only turned and looked at, never picked apart atom by atom
     if (canvasMode) { const body = activeRef.current.bodies.find((b) => b.id === key); if (!body) return; setActive(W.select(activeRef.current, key));
       if (armedTool) { applyTo(key, armedTool, { atom: atomId }); return; } }
     setSelAtom({ key, atom: atomId });
     const gg = (items.find((i) => i.key === key) ?? {}).graph; if (gg) { const dd = describe(gg); const gr = dd.groups.find((x) => x.atoms.includes(atomId) || x.core.includes(atomId)); const c = dd.classification.find((x) => x.group === gr && x.applicable);
       say(gr ? `This atom is part of the ${gr.type} group.${c ? ` ${c.explanation}` : ""}` : `This atom is not part of a recognised functional group (${gg.atoms.find((a) => a.id === atomId)?.el}).`); }
-  }, [idTab, canvasMode, armedTool, applyTo, items, activeRef, setActive]);
+  }, [idTab, canvasMode, armedTool, applyTo, items, activeRef, setActive, learnTab, cmp, compareRevealed]);
   const onBond = useCallback((bondId, key) => {
     if (!canvasMode) return; setActive(W.select(activeRef.current, key)); if (armedTool?.kind === "bond") applyTo(key, armedTool, { bond: bondId }); else if (armedTool) say("Tap an atom for this tool (a bond tool needs a bond).", "info");
   }, [canvasMode, armedTool, applyTo, activeRef, setActive]);
@@ -133,9 +135,9 @@ function Shell({ config }) {
   const del = (id) => { setActive(W.removeBody(activeRef.current, id)); setSelAtom(null); say("Molecule removed (Undo brings it back)."); };
 
   // ---- Learn --------------------------------------------------------------------------------------------------------------------------------------------------------
-  const setLP = (patch) => setLearn((s) => ({ ...s, ...patch }));
-  const pickClass = (i) => setLP({ classId: CLASSES[i].id, rel: null, showCompare: false }); const stepCtl = (id, dv) => setLP({ rel: null, params: { ...learn.params, [cls.id]: stepParams(cls, learn.params[cls.id] ?? {}, id, dv) } });
-  const setChoice = (id, v) => setLP({ rel: null, params: { ...learn.params, [cls.id]: clampParams(cls, { ...(learn.params[cls.id] ?? {}), [id]: v }) } });
+  const setLP = (patch) => { if ("showCompare" in patch || "classId" in patch) setCompareRevealed(true); setLearn((s) => ({ ...s, ...patch })); };
+  const pickClass = (i) => setLP({ classId: CLASSES[i].id, rel: null, showCompare: false }); const stepCtl = (id, dv) => setLearn(s => ({ ...s, rel:null, params: {...s.params, [cls.id]:stepParams(cls,s.params[cls.id]??{},id,dv)} }));
+  const setChoice = (id, v) => setLearn(s => ({ ...s, rel:null, params: {...s.params, [cls.id]:clampParams(cls,{...s.params[cls.id],[id]:v})} }));
   const series = useMemo(() => { const nc = cls.controls.find((c) => c.id === "n"); if (!nc || cls.id === "alkanes" && false) return null; const out = []; for (let n = nc.min; n <= nc.max; n += 1) { const g = graphFor(cls, { ...params, n }); const dd = describe(g); out.push({ n, name: dd.name ?? dd.formulaUnicode, formula: dd.formulaUnicode }); } return out; }, [cls, JSON.stringify(params)]); // eslint-disable-line react-hooks/exhaustive-deps
   const learnExtra = learnTab && !cmp && d ? (
     <section className="fg-dsec" data-testid="d-series"><h4>Homologous series</h4>
@@ -152,11 +154,11 @@ function Shell({ config }) {
   const finish = (res, extra = {}) => { setCst((s) => ({ ...s, result: res, counted: true, ...extra })); if (!cst.counted) setScore((s) => ({ right: s.right + (res.correct ? 1 : 0), tried: s.tried + 1 })); };
   const onPick = (type) => { if (!q || ch.type !== "identify" || cst.result?.correct) return; const r = C.checkIdentifyPick(q.graph, q.target, type); finish(r, { wrong: r.correct ? cst.wrong : [...cst.wrong, type], revealed: r.correct }); };
   const onWord = (word) => { if (!q || ch.type !== "classify" || cst.result?.correct) return; const r = C.checkClassifyPick(q.graph, word); finish(r, { wrongWords: r.correct ? cst.wrongWords : [...cst.wrongWords, word], revealed: r.correct }); };
-  const onCheckName = () => { if (!q || ch.type !== "name") return; const r = C.checkName(q.graph, cst.text); finish(r); };
+  const onCheckName = () => { if (!q || ch.type !== "name") return; const r = C.checkName(q.graph, cst.text); finish(r, { revealed:r.correct }); };
   const onReveal = () => { if (!q) return; const dd = describe(q.graph); setCst((s) => ({ ...s, revealed: true })); if (ch.type === "name") say(`The name is ${dd.name ?? "not generated"}. ${dd.naming.supported ? "" : dd.nameNote}`, "ok"); };
   const onHint = () => { if (!q) return; const hs = C.nameHints(q.graph); setCst((s) => ({ ...s, hints: hs.slice(0, Math.min(5, s.hints.length + 1)) })); };
   const chBodyGraph = () => { const b = W.selectedBody(cwsRef.current) ?? (cwsRef.current.bodies.length === 1 ? cwsRef.current.bodies[0] : null); return b; };
-  const onCheckBuild = () => { const b = chBodyGraph(); if (!b) { say(cwsRef.current.bodies.length ? "Tap the molecule you want checked, then press Check." : "Build a molecule on the canvas first.", "warn"); return; } const r = C.checkBuild(b.graph, q); finish(r); };
+  const onCheckBuild = () => { const b = chBodyGraph(); if (!b) { say(cwsRef.current.bodies.length ? "Tap the molecule you want checked, then press Check." : "Build a molecule on the canvas first.", "warn"); return; } const r = C.checkBuild(b.graph, q); finish(r, { revealed:r.correct }); };
   const onRevealBuild = () => { const t = gOf(q.smiles); const r = W.addMolecule(cwsRef.current, t, null); if (r.ok) setCwsRaw(r.ws); setCst((s) => ({ ...s, buildRevealed: true })); };
   const idHalo = idTab && cst.revealed;
   const extraFor = (key) => { const atoms = new Map(); const e = { atoms };
@@ -165,7 +167,7 @@ function Shell({ config }) {
     if (focusAtoms && key === curKey) for (const a of focusAtoms) atoms.set(a, REVEAL);
     if (dragTarget && dragTarget.bodyId === key) { if (dragTarget.target.atom) atoms.set(dragTarget.target.atom, dragTarget.ok ? OKC : NOC); else e.bonds = new Map([[dragTarget.target.bond, dragTarget.ok ? OKC : NOC]]); }
     return e; };
-  const styles = useMemo(() => { const o = {}; for (const it of items) o[it.key] = halosFor(it.graph, { groups: view.groups && (!idTab || idHalo), extra: extraFor(it.key) }); return o; }, [items, view.groups, idTab, idHalo, q, ch.type, selAtom, focusAtoms, dragTarget, curKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const styles = useMemo(() => { const o = {}; for (const it of items) o[it.key] = halosFor(it.graph, { groups: view.groups && (!idTab || idHalo) && (!(learnTab && cmp) || compareRevealed), extra: extraFor(it.key) }); return o; }, [items, view.groups, idTab, idHalo, q, ch.type, selAtom, focusAtoms, dragTarget, curKey, learnTab, cmp, compareRevealed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- left panel -----------------------------------------------------------------------------------------------------------------------------------------------------
   const tray = (<Tray title="Tray" sections={sections} open={trayOpen} onToggle={() => setTrayOpen(!trayOpen)} onDrop={(tile) => tapTile(tile)} hostDrag={hostDrag} onClear={onClear} help="Drag a tile onto the canvas, or tap it. Tap a group, then tap an atom." />);
@@ -184,20 +186,21 @@ function Shell({ config }) {
         {cls.related.map((s) => { const dd = describe(gOf(s)); return <button key={s} type="button" className={"fg-chip2" + (learn.rel === s ? " is-on" : "")} aria-pressed={learn.rel === s} onClick={() => setLP({ rel: learn.rel === s ? null : s })} data-testid={`rel-${s}`}>{dd.name ?? dd.formulaUnicode}</button>; })}</div>}
       {cmp && <div className="fg-related" role="group" aria-label="Comparison"><span className="fg-steplabel">Compare</span>{COMPARES.map((c) => <button key={c.id} type="button" className={"fg-chip2" + (cmp.id === c.id ? " is-on" : "")} aria-pressed={cmp.id === c.id} onClick={() => setLP({ compare: c.id })} data-testid={`cmp-${c.id}`}>{c.label}</button>)}</div>}
     </div>) : null;
-  const compareCard = cmp ? (() => { const a = describe(gOf(cmp.a)); const b = describe(gOf(cmp.b)); const same = a.formula === b.formula; const sameMol = canonicalKey(gOf(cmp.a)) === canonicalKey(gOf(cmp.b));
-    return (<div className="fg-cmpcard" data-testid="cmp-card"><table><thead><tr><th /><th>A</th><th>B</th></tr></thead><tbody>
+  const compareCard = learnTab && cmp ? (() => { const a = describe(gOf(cmp.a)); const b = describe(gOf(cmp.b)); const same = a.formula === b.formula; const sameMol = canonicalKey(gOf(cmp.a)) === canonicalKey(gOf(cmp.b));
+    return (<div className="fg-cmpcard" data-testid="cmp-card"><div className="fg-cmphead"><strong>Compare the two structures</strong><button type="button" className="fg-btn" aria-expanded={compareRevealed} data-testid="fg-compare-reveal" onClick={() => {setCompareRevealed(v=>!v);setMsg(null);setSelAtom(null);}}>{compareRevealed ? "Hide explanation" : "Reveal explanation"}</button></div>{compareRevealed ? <><table><thead><tr><th /><th>A</th><th>B</th></tr></thead><tbody>
       <tr><th>Name</th><td>{a.name ?? "—"}</td><td>{b.name ?? "—"}</td></tr><tr><th>Formula</th><td>{a.formulaUnicode}</td><td>{b.formulaUnicode}</td></tr><tr><th>Group</th><td>{a.groups.map((x) => x.type).join(", ") || "none"}</td><td>{b.groups.map((x) => x.type).join(", ") || "none"}</td></tr></tbody></table>
-      <p data-testid="cmp-fact"><b>{same ? (sameMol ? "Same molecule." : "Same molecular formula, different molecules (isomers).") : "Different molecular formulae."}</b> {cmp.why}</p></div>); })() : null;
+      <p data-testid="cmp-fact"><b>{same ? (sameMol ? "Same molecule." : "Same molecular formula, different molecules (isomers).") : "Different molecular formulae."}</b> {cmp.why}</p></> : <p data-testid="fg-compare-prompt">Predict whether A and B have the same formula and explain how the functional groups differ.</p>}</div>); })() : null;
   const bottomMsg = msg?.text ?? (learnTab ? (cmp ? "Two molecules side by side: their groups and formulae are derived from the structures." : "Step the chain length or the position of the group, or tap any atom to see which group it belongs to.")
     : idTab ? (ch.type === "name" ? "Type the name, then press Check. Use Show hint if you are stuck." : "Turn the molecule if you like, then tap one answer.") : isChBuild ? "Build the molecule from the tray, then press Check." : (armedTool ? `${armedTool.name} selected: tap an ${armedTool.kind === "bond" ? "C–C bond" : "atom"} of a molecule.` : active.bodies.length ? "Drag a group tile onto an atom or bond. Tap a molecule to move, turn or remove it." : "Blank canvas: drag a skeleton from the tray (or tap it)."));
   const strip = learnTab ? (cmp ? null : <InfoStrip d={d} />) : idTab ? null : <InfoStrip d={d} empty={active.bodies.length > 1 ? "Tap a molecule to see its details." : "Nothing on the canvas yet."} />;
   const buildTarget = isChBuild && q ? C.buildTarget(q) : null;
   const ci = classIndex(learn.classId);
-  const nextBar = learnTab ? <NextBar index={ci} total={CLASSES.length} title={cmp ? "Compare two molecules" : d ? (d.display ?? d.formulaUnicode) : cls.label} caption={cmp ? cmp.why : `${cls.label}: ${cls.feature}${d ? ` · ${d.formulaUnicode} · group: ${groupSummary(d)}` : ""}`} endHint="That was the last class. Try Build & Explore: drag a group onto a molecule and watch its name change."
+  const nextBar = learnTab ? <NextBar index={ci} total={CLASSES.length} title={cmp ? "Compare two molecules" : d ? (d.display ?? d.formulaUnicode) : cls.label} caption={cmp ? (compareRevealed ? cmp.why : "Predict the molecular relationship from the two structures.") : `${cls.label}: ${cls.feature}${d ? ` · ${d.formulaUnicode} · group: ${groupSummary(d)}` : ""}`} endHint="That was the last class. Try Build & Explore: drag a group onto a molecule and watch its name change."
     onNext={() => pickClass(Math.min(CLASSES.length - 1, ci + 1))} onBack={() => pickClass(Math.max(0, ci - 1))} onFinish={() => { setTab("build"); setPop(null); }} testId="fg-nextbar" /> : null;
   const fit = learnTab ? { radius: fitRadius(items.map((i) => i.graph)) * (cmp ? 1 : 1), halfW: (cmp ? 7.4 : fitRadius(items.map((i) => i.graph)) * 1.35) } : idTab ? { radius: fitRadius(items.map((i) => i.graph)), halfW: fitRadius(items.map((i) => i.graph)) * 1.4 } : FIT_BUILD;
   const fitKey = learnTab ? `l-${learn.classId}-${learn.rel ?? "d"}-${cmp?.id ?? ""}-${Math.ceil(fit.radius)}` : idTab ? `q-${ch.type}-${ch.level}-${ch.ix}` : "build";
-  const repItems = items.map((i) => ({ ...i, title: undefined }));
+  const hideIdentity = idTab && !cst.revealed || (learnTab && !!cmp && !compareRevealed);
+  const repItems = items.map((i) => ({ ...i, title: hideIdentity ? (learnTab ? i.title : "Unknown molecule") : undefined }));
   useEffect(() => { globalThis.__FG_TEST = { api: () => apiRef.current, ws: () => wsRef.current, cws: () => cwsRef.current, state: () => ({ tab, rep, view, learn, ch, cst, score, armed, details, layout, msg: msg?.text, selAtom, present, pop, models: models.map((m) => m.key), selected: active.selected, bodies: active.bodies.map((b) => ({ id: b.id, smiles: describe(b.graph).formula, pos: [...b.pose.pos] })) }),
     setTab, setRep, setLearn: setLP, setView, tools: TOOLS, applyTo: (bodyId, toolId, target) => applyTo(bodyId, toolById(toolId), target), addSkeleton: (s) => addSkeleton(s, null), dropTool: (toolId, cx, cy) => { const t = findTarget(toolById(toolId), cx, cy); if (!t) return null; return applyTo(t.bodyId, toolById(toolId), t.target); }, lastDrop: () => lastDrop.current, undo: onUndo, redo: onRedo, clear: onClear, rotate, setDetails, setCh, setType, setLevel, onPick, onWord, onCheckName, onCheckBuild, nextQ, setCst, question: () => q, describeSel: () => d, setArmed, toolOf: toolById, MULTI, setNameStep, clickAtom: onAtom, ghostNow: () => ghost }; return () => { delete globalThis.__FG_TEST; }; });
   useEffect(() => { if (!present) return undefined; const esc = (e) => { if (e.key === "Escape") setPresent(false); }; document.addEventListener("keydown", esc, true); return () => document.removeEventListener("keydown", esc, true); }, [present]);
@@ -236,15 +239,20 @@ function Shell({ config }) {
             </Popover>)}
           </div>
         </div>)}
-      <main className={"fg-main has-left" + (showTray || !(isBuildTab || isChBuild) ? "" : " tray-closed") + (present ? " is-present" : "") + (showDetails ? " has-details" : "")} data-testid="fg-main">
-        {!present && left}
+      <main className={"fg-main has-left" + (showTray || !(isBuildTab || isChBuild) ? "" : " tray-closed") + (present ? " is-present" + (idTab ? " is-present-question" : "") : "") + (showDetails ? " has-details" : "")} data-testid="fg-main">
+        {(!present || idTab) && left}
         <div className="fg-center le-center">
+          {present && <div className="fg-present-tools" role="toolbar" aria-label="Presentation view">
+            <Seg value={rep} onChange={setRep} label="Representation" testId="rep" options={REPS} />
+            {learnTab && <Btn icon={Columns2} onClick={() => setLP({ showCompare: !learn.showCompare, compare: learn.compare ?? COMPARES[0].id })} on={learn.showCompare} testId="compare" label="Compare two molecules side by side">Compare</Btn>}
+          </div>}
           {learnBar}
+          {learnTab && !cmp && <GroupTeachingStrip cls={cls} params={params} related={learn.rel} d={d} groups={view.groups} onGroups={() => setView({groups:!view.groups})} onMember={nextParams => setLearn(s => ({...s,rel:null,params:{...s.params,[cls.id]:nextParams}}))} />}
           <div className="fg-ws le-fill" data-testid="fg-workspace">
             <div className="fg-stagewrap" ref={boxRef} data-le-drop="1" data-testid="fg-stagewrap">
               <MolStage models={models} styles={styles} radius={fit.radius} halfW={fit.halfW} fitKey={fitKey} reduced={reduced} apiRef={apiRef} testId="fg-stage" className="fg-stage" ariaLabel="3D molecular model" product="Functional Group Studio"
                 onAtom={rep === "3d" ? onAtom : undefined} onBond={rep === "3d" && canvasMode ? onBond : undefined} onEmpty={onEmpty} drag={rep === "3d" ? dragProp : undefined} space={view.space} labels={view.labels} showH={view.showH} />
-              {rep !== "3d" && items.length > 0 && <RepView items={repItems} rep={rep} groups={view.groups && (!idTab || idHalo)} selKey={curKey} onSelect={canvasMode ? (k) => setActive(W.select(activeRef.current, k)) : undefined} onAtom={(a, k) => onAtom(a, k)} onDelete={canvasMode ? del : undefined} selAtoms={idTab ? { key: "q", ids: q?.target ? q.target.atoms : q?.examine ? [...q.examine.atoms, q.examine.atom] : [] } : selAtom ? { key: selAtom.key, ids: [selAtom.atom] } : null} />}
+              {rep !== "3d" && items.length > 0 && <RepView items={repItems} rep={rep} groups={view.groups && (!idTab || idHalo) && (!(learnTab && cmp) || compareRevealed)} hideIdentity={hideIdentity} selKey={curKey} onSelect={canvasMode ? (k) => setActive(W.select(activeRef.current, k)) : undefined} onAtom={(a, k) => onAtom(a, k)} onDelete={canvasMode ? del : undefined} selAtoms={idTab ? { key: "q", ids: q?.target ? q.target.atoms : q?.examine ? [...q.examine.atoms, q.examine.atom] : [] } : selAtom ? { key: selAtom.key, ids: [selAtom.atom] } : null} />}
               {canvasMode && active.bodies.length === 0 && <p className="le-blankmsg fg-blankmsg" data-testid="fg-blank">{isChBuild ? "Build the molecule from the tray" : "Blank canvas: drag a tile from the tray"}</p>}
               {rep === "3d" && selBody && <MoleculeTools at={at} name="molecule" onRotate={rotate} onDelete={() => del(selBody.id)} />}
               {rep === "3d" && <ResetView onClick={() => apiRef.current?.reset?.()} />}

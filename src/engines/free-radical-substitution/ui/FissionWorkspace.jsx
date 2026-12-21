@@ -42,8 +42,8 @@ export default function FissionWorkspace({ scene, view, apiRef, reduced, fmode, 
   const drawerOpts = { homolytic: scene.lastFissionKeys?.homolytic ?? molecule.homolytic, heterolytic: scene.lastFissionKeys?.heterolytic ?? molecule.second };
   return (
     <div className={"fr-ws fr-fission has-left" + (learn ? " is-learn" : "") + (trayOpen || learn ? "" : " tray-closed") + (mech ? " has-drawer" : "")} data-testid="fr-fission" data-fmode={fmode} data-mode={mode} data-step={learn ? sel : ""} data-broken={broken ? "1" : "0"} data-blank={!have ? "1" : "0"}>
-      {learn ? <LearnList title="Bond fission" subtitle="the two ways a bond can break" items={reactions.map((r) => ({ id: r.id, label: r.label }))} sel={sel} onPick={play} busy={running} testId="fr-learnpanel" />
-        : <Tray scene={scene} api={apiRef} stage="fission" opts={{}} open={trayOpen} onToggle={() => { autoTray.current = false; onTray(); }} onClear={clear} fission mode={fmode} title="Molecules" />}
+      {!present && (learn ? <LearnList title="Bond fission" subtitle="the two ways a bond can break" items={reactions.map((r) => ({ id: r.id, label: r.label }))} sel={sel} onPick={play} busy={running} testId="fr-learnpanel" />
+        : <Tray scene={scene} api={apiRef} stage="fission" opts={{}} open={trayOpen} onToggle={() => { autoTray.current = false; onTray(); }} onClear={clear} fission mode={fmode} title="Molecules" />)}
       <div className="fr-stagewrap">
         <div className="fr-stagebar"><div className="fr-chip" data-testid="fr-stage-label"><b>{text ? text.title : "Bond fission"}</b> <span>{text ? text.example : "Homolytic: Cl₂ → 2Cl•   ·   Heterolytic: HCl → H⁺ + Cl⁻"}</span></div></div>
         <FrsStage scene={scene} view={view} apiRef={apiRef} testId="fr-stage" reduced={reduced} fit={{ radius: 1.5, halfW: 4.6 }}>
@@ -59,10 +59,10 @@ export default function FissionWorkspace({ scene, view, apiRef, reduced, fmode, 
         {!learn && !present && <MolTools scene={scene} apiRef={apiRef} />}
         </FrsStage>
         {learn ? <NextBar index={sel} total={reactions.length} busy={running} title={rx?.label} caption={msg ?? rx?.caption} onNext={() => play(Math.min(reactions.length - 1, sel + 1))} onBack={() => play(Math.max(0, sel - 1))} onReplay={() => play(sel)} onFinish={onExplore}
-          endHint="Both kinds of fission seen. Now press Try Explore and break a bond yourself." testId="fr-nextbar" /> : !present && (
+          endHint="Both kinds of fission seen. Now press Try Explore and break a bond yourself." testId="fr-nextbar" /> : (
           <div className="fr-learnbar fr-breakbar" role="group" aria-label="Break the bond">
             <Btn icon={Scissors} on={broken} onClick={() => playAll(broken ? 0 : 1)} disabled={!have} label={broken ? "Rejoin the bond" : "Break the bond"} testId="fr-break" className="fr-big fr-next">{broken ? "Rejoin the bond" : "Break the bond"}</Btn>
-            <Btn icon={SlidersHorizontal} on={fine} onClick={onFine} label="Fine control: break the bond a little at a time" testId="fine-toggle" className="fr-mini">Fine control</Btn>
+            {!present && <Btn icon={SlidersHorizontal} on={fine} onClick={onFine} label="Fine control: break the bond a little at a time" testId="fine-toggle" className="fr-mini">Fine control</Btn>}
           </div>)}
       {!learn && <div className="fr-info" data-testid="fr-info">
         <p className="fr-hintline" role="status" aria-live="polite" data-testid="fr-hint">{hint}</p>

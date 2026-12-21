@@ -1,6 +1,5 @@
 import { useCallback, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { Box } from "lucide-react";
 import ImfScene from "./ImfScene.jsx";
 import StaticView from "./StaticView.jsx";
 import { useStageGuard } from "../../shared-3d/useStageGuard.js";
@@ -27,8 +26,9 @@ export default function ImfStage({
   const [resetToken, setResetToken] = useState(0);
   const { webgl, aa, lost, canvasKey } = useStageGuard(containerRef);
   const camRef = useRef(null);
+  const [flat,setFlat]=useState(false); const show3D=webgl&&!flat; const [,refresh]=useState(0); const lastPaint=useRef(0); const current3D=useRef(show3D); current3D.current=show3D;
   const setCursor = (c) => { const el = containerRef.current; if (el && el.dataset.cursor !== c) el.dataset.cursor = c; };
-  const repaint = () => apiRef.current?.invalidate?.();
+  const repaint = () => { if(current3D.current) apiRef.current?.invalidate?.(); else { const now=performance.now(); if(now-lastPaint.current>32){lastPaint.current=now;refresh(v=>v+1);} } };
 
   const onPointerDownCapture = useCallback((e) => {
     if (!interactive || (e.button !== undefined && e.button > 0)) return;
@@ -87,10 +87,10 @@ export default function ImfStage({
       if (ka.type === "orbit") camRef.current?.orbit(ka.az, ka.pol); else if (ka.type === "zoom") camRef.current?.zoom(ka.factor); else setResetToken((t) => t + 1);
       return;
     }
-    if (sel == null || !api) return;
+    if (sel == null) return;
     if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); onRemove?.(sel); return; }
     const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (!dir) return;
-    e.preventDefault(); const ax = api.cameraAxes(); const m = list.find((x) => x.uid === sel); if (!m) return;
+    e.preventDefault(); const ax = current3D.current&&api?api.cameraAxes():{right:[1,0,0],up:[0,1,0]}; const m = list.find((x) => x.uid === sel); if (!m) return;
     if (e.shiftKey) { const q = qMul(qFromAxisAngle(ax.up, dir[0] * 0.2618), qMul(qFromAxisAngle(ax.right, -dir[1] * 0.2618), m.quat)); m.quat = qNorm(q); }
     else m.pos = clampPos([m.pos[0] + (ax.right[0] * dir[0] + ax.up[0] * dir[1]) * 0.5, m.pos[1] + (ax.right[1] * dir[0] + ax.up[1] * dir[1]) * 0.5, m.pos[2] + (ax.right[2] * dir[0] + ax.up[2] * dir[1]) * 0.5]);
     repaint(); onCommit?.(cloneAll(list));
@@ -117,16 +117,17 @@ export default function ImfStage({
       onPointerDownCapture={onPointerDownCapture} onPointerMove={onPointerMove} onPointerUp={(e) => endGesture(e, false)} onPointerCancel={(e) => endGesture(e, true)}
       onKeyDown={onKeyDown} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
     >
-      {webgl ? (
+      {show3D ? (
         <Canvas key={canvasKey} flat dpr={[1, 1.75]} frameloop="demand" camera={{ fov: 38, near: 0.5, far: 160, position: [0, 3, 15] }} gl={{ antialias: aa, alpha: true, powerPreference: "low-power" }} style={{ touchAction: "none" }} resize={{ scroll: false }}>
           <CameraKeyApi apiRef={camRef} />
           <ImfScene storeRef={molsRef} optsRef={optsRef} simRef={simRef} apiRef={apiRef} onSummary={onSummary} revision={revision} resetViewToken={resetToken} interactive={interactive} />
         </Canvas>
       ) : (
-        <div className="imf-nogl imf-nogl--with-view" data-testid="webgl-fallback" role="status"><StaticView molsRef={molsRef} ariaLabel={ariaLabel} /><p><Box size={16} aria-hidden="true" /> <b>3D view unavailable on this device.</b> {fallback ?? "This flat side view shows the molecules as placed. Dragging, rotating and the electron clouds need WebGL; the force selector, the strip below and the explanation still update, and the Boiling points tab works fully."}</p></div>
+        <div className="imf-nogl imf-nogl--with-view" data-testid="webgl-fallback"><StaticView {...{molsRef,ariaLabel,opts,simRef,onSummary,onSelect,interactive}}/><p><b>{webgl?"2D teaching projection":"3D view unavailable · live flat side view"}</b> · {interactive?"Select a molecule, then use arrow keys to move; Shift + arrows rotate. ":""}Dashed lines show model interactions. Full density surfaces require 3D.</p></div>
       )}
       <p id="imf-stage-help" className="imf-sr">Drag a molecule to move it, or switch to Rotate to turn it. Drag empty space to orbit the camera. With the workspace focused: arrow keys move the selected molecule, Shift plus arrows rotate it (with nothing selected the arrow keys orbit the camera, Page Up and Page Down zoom, 0 resets the view), plus and minus change the separation, and the square bracket keys cycle the selection.</p>
-      {lost && <ContextLostNotice />}
+      {webgl&&<button className="sim-btn imf-render-switch" type="button" aria-pressed={flat} onClick={()=>{apiRef.current=null;setFlat(v=>!v)}}>{flat?"3D view":"2D diagram"}</button>}
+      {show3D && lost && <ContextLostNotice />}
       {children}
     </div>
   );

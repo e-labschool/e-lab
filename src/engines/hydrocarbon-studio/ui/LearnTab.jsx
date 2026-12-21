@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 import { Hammer } from "lucide-react";
 import AnalysisPanel from "./AnalysisPanel.jsx";
+import BondEvidence from "./BondEvidence.jsx";
 import ModelStage from "./ModelStage.jsx";
 import { useOverlay } from "./useGuide.js";
 import { MINE, learnItems } from "./learnItems.js";
@@ -42,6 +43,7 @@ export default function LearnTab({ learnId, setLearnId, mol, hasMine, display, s
           fitKey={learnId} apiRef={apiRef} reducedMotion={reducedMotion} onPresent={onPresent} presenting={presenting}>
           <button type="button" className="hc-btn hc-btn-primary hc-editfloat" onClick={onEdit} data-testid="edit-in-builder" title="Copy this molecule into Explore and edit it; the library entry is unchanged"><Hammer size={15} aria-hidden="true" /> Edit in Explore</button>
         </ModelStage>
+        <BondEvidence graph={mol.graph} display={display} setDisplay={setDisplay} />
         <LearnNext learnId={learnId} hasMine={hasMine} onPick={pick} onExplore={onExplore} title={a.identity.status === "named" ? a.identity.display : "Valid structure"} caption={`${a.classification?.label ?? "Hydrocarbon"} · molecular formula ${a.formula.text}`} />
       </div>}
       {chosen && <AnalysisPanel graph={mol.graph} coords={mol.coords} selection={selection} onSelect={(s) => setSelection(s ? { atom: s.atom ?? null, bond: s.bond ?? null } : { atom: null, bond: null })} reps={reps} setReps={setReps} guide={guide} overlay={overlay} />}

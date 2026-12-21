@@ -15,7 +15,7 @@ import { normalizeConfig, configFromSearch } from "./model/config.js";
 import { fmt } from "./model/explain.js";
 import { totalPressureBar } from "./model/chem.js";
 import { ModeSelector, RunControls, PresetSelector, EverydayDisturb, ReactionSelector, ChemConditions, FluctToggle } from "./ui/Controls.jsx";
-import { EquilibriumIndicator, SpeciesTable, QKPanel, Guide, Explanation } from "./ui/Panels.jsx";
+import { EquilibriumIndicator, SpeciesTable, RateBalance, QKPanel, Guide, Explanation } from "./ui/Panels.jsx";
 import EverydayScene from "./ui/EverydayScene.jsx";
 import VesselCanvas from "./ui/VesselCanvas.jsx";
 import Graph from "./ui/Graph.jsx";
@@ -98,6 +98,7 @@ function VesselCard({ scene, running, reduced, dark, simple }) {
           {rx.controls.catalyst && <li data-testid="chip-cat">{tr.s.cat ? "catalyst" : "no catalyst"}</li>}
         </ul>
       </div>
+      <RateBalance snapshot={chemSnapshot(tr.s)} kind="ch" />
       <div className="eq-vesselrow">
         <div className="eq-vesselbox"><VesselCanvas trRef={trRef} rid={rx.id} running={running} reduced={reduced} dark={dark} /></div>
         <div className="eq-vesselside"><SpeciesTable tr={tr} />
@@ -147,10 +148,10 @@ function Shell({ config, standalone }) {
   let body;
   if (mode === "everyday") {
     body = (
-      <div className="eq-grid">
+      <div className="eq-grid" data-graph={ui.showGraph ? "shown" : "hidden"}>
         <div className="eq-col eq-col--main">
-          <section className="eq-card eq-stagecard"><EverydayScene ev={evTr} running={running} reduced={reduced} speed={ui.speed} layout={layout} simple={simple} fluct={ui.fluct} /><FluctToggle on={ui.fluct} onChange={(v) => dispatch({ type: "ui/fluct", value: v })} ev={evTr} simple={simple} /></section>
           <section className="eq-card eq-controls"><PresetSelector scene={sc} onPick={(p) => dispatch({ type: "setup/preset", preset: p })} simple={simple} />{runControls}</section>
+          <section className="eq-card eq-stagecard"><EverydayScene ev={evTr} running={running} reduced={reduced} speed={ui.speed} layout={layout} simple={simple} fluct={ui.fluct} /><RateBalance snapshot={evSnap} kind="ev" /><FluctToggle on={ui.fluct} onChange={(v) => dispatch({ type: "ui/fluct", value: v })} ev={evTr} simple={simple} /></section>
           {guide}
         </div>
         <div className="eq-col eq-col--side">
@@ -162,7 +163,7 @@ function Shell({ config, standalone }) {
       </div>);
   } else if (mode === "chemical") {
     body = (
-      <div className="eq-grid">
+      <div className="eq-grid" data-graph={ui.showGraph ? "shown" : "hidden"}>
         <div className="eq-col eq-col--main">
           <section className="eq-card eq-controls eq-rxcard"><ReactionSelector scene={sc} simple={simple} onReaction={(id) => dispatch({ type: "setup/reaction", id })} onRates={(r) => dispatch({ type: "setup/rates", ...r })} />{runControls}</section>
           <VesselCard scene={sc} running={running} reduced={reduced} dark={dark} simple={simple} />
@@ -180,7 +181,7 @@ function Shell({ config, standalone }) {
     body = (
       <div className="eq-grid eq-grid--compare">
         <div className="eq-compare-top">
-          <section className="eq-card eq-cmp-left"><h3 className="eq-cmp-title"><i className="eq-dot eq-dot--a" /> Everyday analogy</h3><EverydayScene ev={evTr} running={running} reduced={reduced} speed={ui.speed} layout={narrow ? "narrow" : layout} compact simple={simple} fluct={ui.fluct} /><FluctToggle on={ui.fluct} onChange={(v) => dispatch({ type: "ui/fluct", value: v })} ev={evTr} simple={simple} /></section>
+          <section className="eq-card eq-cmp-left"><h3 className="eq-cmp-title"><i className="eq-dot eq-dot--a" /> Everyday analogy</h3><EverydayScene ev={evTr} running={running} reduced={reduced} speed={ui.speed} layout={narrow ? "narrow" : layout} compact simple={simple} fluct={ui.fluct} /><RateBalance snapshot={evSnap} kind="ev" /><FluctToggle on={ui.fluct} onChange={(v) => dispatch({ type: "ui/fluct", value: v })} ev={evTr} simple={simple} /></section>
           <section className="eq-card eq-cmp-right"><h3 className="eq-cmp-title"><i className="eq-dot eq-dot--b" /> Chemical model: A ⇌ B</h3>
             <VesselCard scene={sc} running={running} reduced={reduced} dark={dark} simple={simple} /></section>
         </div>

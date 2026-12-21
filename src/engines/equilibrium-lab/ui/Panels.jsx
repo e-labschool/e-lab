@@ -52,6 +52,24 @@ export function SpeciesTable({ tr }) {
   );
 }
 
+/** Compare two actual rates on one local scale, not concentrations or cumulative counts. */
+export function RateBalance({ snapshot, kind }) {
+  const everyday = kind === "ev";
+  const f = everyday ? snapshot.rfDet : snapshot.rf;
+  const r = everyday ? snapshot.rrDet : snapshot.rr;
+  const top = Math.max(f, r);
+  const units = everyday ? "people / time unit" : "mol dm⁻³ s⁻¹";
+  const text = snapshot.status === "empty" ? "No active reaction or transfer" : snapshot.status === "attained" ? "Approximately equal rates — both processes continue" : f > r ? "Net forward" : "Net reverse";
+  return (
+    <section className="eq-balance" aria-label="Forward and reverse rate comparison" data-testid={`balance-${kind}`} data-forward={f} data-reverse={r} data-status={snapshot.status}>
+      <div className="eq-balance-head"><b>{everyday ? "Mean transfer rates" : "Reaction rates"}</b><small>{units}</small></div>
+      {[["Forward", f, "f"], ["Reverse", r, "r"]].map(([label, rate, id]) =>
+        <div key={id} className="eq-balance-row"><span>{label}</span><div className="eq-balance-track" aria-hidden="true"><span className={`eq-balance-fill eq-balance-fill--${id}`} style={{width: `${top > 0 ? (rate / top) * 100 : 0}%`}} /></div><strong>{fmt(rate, 3)}</strong></div>)}
+      <p className="eq-balance-caption"><strong>{text}</strong><small>Shared scale: 0–{fmt(top, 3)} {units}</small></p>
+    </section>
+  );
+}
+
 /** Q versus K bar: left of centre = Q < K (net forward), right = Q > K (net reverse). */
 export function QKPanel({ tr, simple }) {
   const ch = tr.s; const rx = REACTIONS[ch.rid]; const sn = chemSnapshot(ch); const [open, setOpen] = useState(true);
@@ -68,8 +86,8 @@ export function QKPanel({ tr, simple }) {
           <div><dt>Forward rate r<sub>f</sub></dt><dd data-testid="rf-value">{fmt(sn.rf)}</dd></div>
           <div><dt>Reverse rate r<sub>r</sub></dt><dd data-testid="rr-value">{fmt(sn.rr)}</dd></div>
         </dl>
-        <div className="eq-qkbar" role="img" aria-label={`Q is ${sn.direction === "equilibrium" ? "equal to" : sn.direction === "forward" ? "less than" : "greater than"} K`}>
-          <div className="eq-qkbar-track"><span className="eq-qkbar-mid" /><span className="eq-qkbar-dot" style={{ left: `${pos}%` }} /></div>
+        <div className="eq-qkbar" role="img" aria-label={sn.direction === "none" ? "Q is undefined; no position on the Q versus K scale" : `Q is ${sn.direction === "equilibrium" ? "equal to" : sn.direction === "forward" ? "less than" : "greater than"} K`}>
+          <div className="eq-qkbar-track"><span className="eq-qkbar-mid" />{sn.direction !== "none" && <span className="eq-qkbar-dot" style={{ left: `${pos}%` }} />}</div>
           <div className="eq-qkbar-labels"><span>Q &lt; K: net forward →</span><span>K</span><span>← net reverse: Q &gt; K</span></div>
         </div>
         <p className="eq-qktext" data-testid="qk-text">{quotientSentence({ Q: sn.Q, K: sn.Kc, direction: sn.direction }, simple)}</p>

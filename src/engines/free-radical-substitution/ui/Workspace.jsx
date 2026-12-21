@@ -58,8 +58,8 @@ export default function Workspace({ scene, view, apiRef, reduced, stage, X, opts
   const stageChip = (<div className="fr-chip" data-testid="fr-stage-label" aria-live="polite"><b>{info.title}</b> <span>{info.step}</span>{cx0?.ts && <span className="fr-dagger" title="Transition state: not an intermediate">‡ transition state</span>}{cx0 && !cx0.ts && <span className="fr-live">{KIND_LABEL[kind]}: {cx0.stage}</span>}</div>);
   return (
     <div className={"fr-ws has-left" + (learn ? " is-learn" : "") + (trayOpen || learn ? "" : " tray-closed") + (mech ? " has-drawer" : "")} data-testid="fr-workspace" data-mode={mode} data-stage={stage} data-blank={blankNow ? "1" : "0"} data-xi={entry ? entry.xi.toFixed(3) : ""} data-engaged={entry ? "1" : "0"} data-kind={kind ?? ""} data-step={learn ? sel : ""}>
-      {learn ? <LearnList title="The chain" subtitle="all the steps, in order" items={reactions.map((r) => ({ id: r.id, label: r.label, group: STAGES.find((s) => s.id === r.stage)?.label }))} sel={sel} onPick={play} busy={running} note={learnNote} testId="fr-learnpanel" />
-        : <Tray scene={scene} api={apiRef} stage={stage} opts={opts} open={trayOpen} onToggle={() => { autoTray.current = false; onTray(); }} onClear={clear} />}
+      {!present && (learn ? <LearnList title="The chain" subtitle="all the steps, in order" items={reactions.map((r) => ({ id: r.id, label: r.label, group: STAGES.find((s) => s.id === r.stage)?.label }))} sel={sel} onPick={play} busy={running} note={learnNote} testId="fr-learnpanel" />
+        : <Tray scene={scene} api={apiRef} stage={stage} opts={opts} open={trayOpen} onToggle={() => { autoTray.current = false; onTray(); }} onClear={clear} />)}
       <div className="fr-stagewrap">
         {!learn && (<div className="fr-stagebar" role="group" aria-label="Stages">
           <ol className="fr-stepchips">{STAGES.map((s, i) => (<li key={s.id}><button type="button" className={"fr-stepchip" + (s.id === stage ? " is-on" : "")} aria-current={s.id === stage ? "step" : undefined} data-testid={`fr-stage-${s.id}`} onClick={() => { setMsg(null); onStage(s.id); }}><span>{i + 1}</span> {s.label}</button></li>))}</ol>

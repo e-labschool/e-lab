@@ -190,4 +190,21 @@ await test("Presentation mode keeps the scene and Escape leaves it", async () =>
 await test("accessibility: readable names on controls, a live region for the stage, every button is type=button, controls are 44 px in the stylesheet, Learn buttons are 44 px", async () => {
   await click(T("tab-frs")); await openFine(); assert.ok($(T("fr-live"))); assert.ok($(T("fr-xi")).getAttribute("aria-label")); for (const id of ["fr-undo", "fr-bring", "fr-complete", "tray-clear", "tray-toggle", "fr-xi-back", "fr-xi-fwd", "mechanism", "fine-toggle", "cam-reset"]) assert.ok($(T(id)).getAttribute("aria-label") || $(T(id)).textContent.trim(), id); for (const b of $$("button")) assert.ok(b.type === "button", "no accidental submit buttons");
   const css = fs.readFileSync(new URL("../src/engines/free-radical-substitution/FreeRadicalSubstitution.css", import.meta.url), "utf8"); assert.match(css, /\.fr-btn[^{]*\{[^}]*min-height: 44px/s, "44px controls"); assert.match(css, /font-content/); assert.match(css, /\.fr-tile[^{]*\{[^}]*min-height/s); assert.match(css, /\.fr-floatbtn[^{]*\{[^}]*width: (4[4-9]|[5-9]\d)px; height: (4[4-9]|[5-9]\d)px/s, "dustbin and turn handle >= 44px"); assert.match(css, /\.fr-rxbtn[^{]*\{[^}]*min-height: (4[4-9]|[5-9]\d)px/s, "Learn buttons >= 44px"); assert.match(css, /\.fr-iconbtn[^{]*\{[^}]*(min-)?(height|width): (4[4-9]|[5-9]\d)px/s, "arrows >= 44px"); });
+
+await test("Batch 11: homolytic vs heterolytic traces show one versus two electrons per arrow, product prediction hides products, and diagrams use unique arrow markers", async () => {
+  await click(T("tab-fission")); await click(T("fr-mode-learn")); await learnPlay("homolytic",fis);
+  await click(T("mechanism")); await click(T("mech-focus")); assert.equal($(T("mech-drawer")).dataset.mechFocus,"1");
+  await click(T("mech-predict")); assert.ok($(T("mech-prediction"))); assert.ok(!$(T("mech-equation"))); assert.ok(!$(T("mech-figure")).querySelector("[data-row='1']"));
+  const r=$(T("mech-trace-slider"));
+  Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value").set.call(r,"0.5"); r.dispatchEvent(new window.Event("input",{bubbles:true})); await tick(60);
+  assert.equal($$("[data-electrons='1']").length,2); assert.ok($$("[data-electrons='1']").every(t=>t.querySelectorAll("circle").length===1));
+  const snap=species(fis); await click(T("mech-predict")); assert.ok($(T("mech-equation"))); assert.equal(species(fis),snap);
+  assert.match(txt(T("mech-bond-changes")),/Cl–Cl breaks/);
+  await click(T("mech-all")); const markers=$$("svg[data-testid='mech-figure'] marker").map(x=>x.id); assert.equal(markers.length,new Set(markers).size);
+  await click(T("mech-all")); await click(T("mech-next")); const r2=$(T("mech-trace-slider"));
+  Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value").set.call(r2,"0.5"); r2.dispatchEvent(new window.Event("input",{bubbles:true})); await tick(60);
+  assert.equal($$("[data-electrons='2']").length,1); assert.equal($$("[data-electrons='1']").length,0); assert.equal(species(fis),snap);
+  await click(T("mech-close")); await click(T("present")); assert.ok(!$(T("fr-learnpanel"))); await click(T("mechanism")); assert.ok($(T("mech-drawer"))); await click(T("mech-close")); await click(T("present"));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

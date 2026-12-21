@@ -17,7 +17,7 @@ const SUB = "₀₁₂₃₄₅₆₇₈₉";
 export const formulaUnicode = (plain) => plain.replace(/\d/g, (d) => SUB[Number(d)]);
 const idle = (fn) => (typeof requestIdleCallback === "function" ? requestIdleCallback(fn, { timeout: 200 }) : setTimeout(fn, 0));
 
-export default function useMoleculeExplorer({ active }) {
+export default function useMoleculeExplorer({ active, themeVersion=0 }) {
   const reduced = useReducedMotion(); // reduced motion: every step is shown already complete (no gliding atoms / morph)
   const [molId, setMolId] = useState("C2H4");
   const [step, setStep] = useState(0); const [playing, setPlaying] = useState(false); const [showEnergy, setShowEnergy] = useState(false);
@@ -62,6 +62,8 @@ export default function useMoleculeExplorer({ active }) {
   const fit = useMemo(() => ({ key: `mol:${molId}`, center: compiled.center, radius: compiled.radius, dir: VIEW_DIR[molId] ?? MOLECULE_DIR }), [molId, compiled]);
   const ea = energyAtom(compiled, Math.min(step, last));
 
+  const mixed = ea.atom.hybrid;
+  const remainingP = ea.atom.orbitals.filter(o=>o.type==="p" && !mixed?.consumed.includes(o.id));
   const controls = (
     <div className="hy-left" data-testid="hybridisation-left" data-tab="molecules">
       <section className="hy-ctl" aria-label="Molecule">
@@ -76,6 +78,11 @@ export default function useMoleculeExplorer({ active }) {
           <button type="button" className="hy-btn" onClick={reset} data-testid="btn-mol-reset" title="Back to step 1"><RotateCcw size={14} aria-hidden="true" /> Reset</button>
           <button type="button" className="hy-btn" onClick={prev} disabled={step <= 0} data-testid="btn-prev" title="Previous step"><SkipBack size={14} aria-hidden="true" /> Previous</button>
           <button type="button" className="hy-btn" onClick={next} disabled={step >= last} data-testid="btn-next" title="Next step">Next <SkipForward size={14} aria-hidden="true" /></button>
+        </div>
+        <div className="hy-mix-summary" data-testid="mix-summary">
+          <b>{ea.atom.id} · {mixed ? "Hybridised" : "Atomic orbitals"}</b>
+          <span>{mixed ? `${mixed.consumed.length} atomic orbitals → ${mixed.hybrids.length} hybrid orbitals` : `${ea.atom.orbitals.filter(o=>o.type==="s"||o.type==="p").length} valence s/p orbitals`}</span>
+          {mixed && <span>{remainingP.length} unhybridised p {remainingP.length===1?"orbital":"orbitals"}</span>}
         </div>
         <div className="hy-counts" data-testid="bond-counts" aria-live="polite">
           <span className="hy-chip hy-chip--sigma" data-testid="count-sigma">{st.sigma} {"σ"}</span>
@@ -93,7 +100,7 @@ export default function useMoleculeExplorer({ active }) {
     <div className="hy-center" data-tab="molecules">
       <div className="hy-viewer">
         <ViewerStage
-          view={view} fit={fit} interactive={false} tool="move" getAtom={() => null} ariaLabel={`3D orbital model of ${formulaUnicode(spec.plain)}`} testId="hy-stage" warm={warm}
+          view={view} fit={fit} interactive={false} tool="move" getAtom={() => null} ariaLabel={`3D orbital model of ${formulaUnicode(spec.plain)}`} testId="hy-stage" warm={warm} themeVersion={themeVersion}
           extraData={{ "data-molecule": molId, "data-step": Math.min(step, last), "data-steps": compiled.steps.length, "data-playing": playing ? "1" : "0", "data-sigma": st.sigma, "data-pi": st.pi }}
           tools={<button type="button" className="hy-vt" aria-pressed={showEnergy} onClick={() => setShowEnergy((v) => !v)} title="Show the energy-level diagram of the atom in this step" data-testid="vt-energy"><Layers size={16} aria-hidden="true" /><span>Energy</span></button>}
         >

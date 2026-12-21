@@ -1,13 +1,14 @@
 import { useMemo, useRef, useState } from "react";
 import { useElementSize } from "../../mole-lab/ui/hooks.js";
-import { ExternalLink, Play, RotateCcw } from "lucide-react";
+import { ExternalLink, Pause, Play, RotateCcw } from "lucide-react";
+import { MoleculeDiagram } from "./TeachingDiagram.jsx";
 import Stage from "../scene/Stage.jsx";
 import MoleculeScene from "../scene/MoleculeScene.jsx";
 import { Card, Pills, Row } from "./parts.jsx";
 import useProgress from "./useProgress.js";
 import { WORDS, simpleExplain } from "./wording.js";
 import { ALL_MOLECULES, getMolecule } from "../model/molecules.js";
-import { DURATION, layoutOf, stageText, vectorFrame, stageAt } from "../model/vectorAddition.js";
+import { DURATION, PHASES, STAGES, layoutOf, stageText, vectorFrame, stageAt } from "../model/vectorAddition.js";
 
 const MODES = [{ id: "model", label: "Molecular Model" }, { id: "bonds", label: "Bond Dipoles" }, { id: "overall", label: "Resultant Dipole" }];
 const PARTNER = { co2: "so2", so2: "co2", h2o: "co2", bf3: "nh3", nh3: "bf3", ch4: "ch3cl", ch3cl: "ch4", ccl4: "chcl3", chcl3: "ccl4", becl2: "h2o", sf6: "pcl3", pcl3: "sf6", xef4: "ch2cl2", "cis-dce": "trans-dce", "trans-dce": "cis-dce", h2: "hcl", hcl: "h2", o3: "co2" };
@@ -18,8 +19,9 @@ const IMF_URL = "/simulation/intermolecular-forces-visualiser";
 const fmtAngle = (m) => (m.angles.length ? `${Math.min(...m.angles.map((a) => a.deg)).toFixed(1).replace(/\.0$/, "")}°` : "180°");
 
 /** Place two molecules side by side (each with its own vector-sum diagram below it) and return the offsets and the combined box. */
-function compareLayout(a, b, placement) {
-  const A = layoutOf(a, placement).bounds; const B = layoutOf(b, placement).bounds; const gap = 0.5;
+function visibleBounds(m, placement, mode) { const l=layoutOf(m,placement); return mode==="overall"?l.bounds:l.mol; }
+function compareLayout(a, b, placement, mode) {
+  const A = visibleBounds(a, placement, mode); const B = visibleBounds(b, placement, mode); const gap = 0.5;
   const offA = [-A.maxX - gap / 2, 0]; const offB = [-B.minX + gap / 2, 0];
   const box = { minX: A.minX + offA[0], maxX: B.maxX + offB[0], minY: Math.min(A.minY, B.minY), maxY: Math.max(A.maxY, B.maxY) };
   return { offA, offB, box };
@@ -40,9 +42,9 @@ export default function MoleculeTab({ reduced, layout = "wide", simple = false }
   const caption = cmp ? compareText : done && mode === "overall" ? (simple ? simpleExplain(mol) : mol.explain) : stageText(mol, stage);
   const bondPol = polarBonds.length ? `${W.bondPolar.replace(" covalent", "")}${simple ? "" : ""} (${[...new Set(polarBonds.map((d) => `${mol.atoms[d.plus].el}–${mol.atoms[d.minus].el}`))].join(", ")})` : mol.special === "o3" ? "No ΔEN dipoles (all O–O)" : mol.bonds.length ? "Non-polar (no polar bonds)" : "–";
   const lay = useMemo(() => {
-    if (!cmp) { const b = layoutOf(mol, placement).bounds; return { offA: [0, 0], offB: [0, 0], box: b }; }
-    return compareLayout(mol, partner, placement);
-  }, [mol, partner, cmp, placement]);
+    if (!cmp) { const b = visibleBounds(mol, placement, mode); return { offA: [0, 0], offB: [0, 0], box: b }; }
+    return compareLayout(mol, partner, placement, mode);
+  }, [mol, partner, cmp, placement, mode]);
   const bw0 = lay.box.maxX - lay.box.minX; const bh0 = lay.box.maxY - lay.box.minY; const low = 0.2 * bh0; // room under the picture for the model note
   const high = mode === "overall" && !cmp ? 0.14 * bh0 : 0; // room above for the 'Net dipole moment = 0' banner
   const bw = bw0; const bh = bh0 + low + high; const centre = [(lay.box.minX + lay.box.maxX) / 2, (lay.box.minY - low + lay.box.maxY + high) / 2];
@@ -53,21 +55,22 @@ export default function MoleculeTab({ reduced, layout = "wide", simple = false }
     <div className="pp-tabpanel" data-testid="tab-molecule" role="tabpanel" aria-labelledby="pp-tab-molecule">
       <Card className="pp-card--stage" title={<><span className="pp-n">3</span>Molecular Polarity</>} aside={<Pills ariaLabel="Display" testId="mol-mode" size="sm" value={mode} onChange={setMode} options={MODES} />}>
         <div className="pp-stagewrap" ref={wrapRef}>
-          <Stage testId="pp-stage-molecule" ariaLabel={sr} width={bw} height={bh} center={centre} tilt={0.35} orbit reduced={reduced} fallback={sr}>
+          <Stage testId="pp-stage-molecule" ariaLabel={sr} width={bw} height={bh} center={centre} tilt={0.35} orbit reduced={reduced} fallback={sr} diagram={<MoleculeDiagram {...{mol,partner,cmp,mode,placement,lay}} p={ref.current.u}/>}>
             <MoleculeScene mol={mol} mode={mode} anim={ref} reduced={reduced} done={done} placement={placement} offset={lay.offA} />
             {cmp && <MoleculeScene mol={partner} mode={mode} anim={ref} reduced={reduced} done={done} placement={placement} offset={lay.offB} tid="b-" />}
           </Stage>
-          <p className="pp-modelnote" data-testid="model-note">Drag to rotate. Arrow lengths show relative ΔEN within a molecule (qualitative), not measured dipole moments.</p>
+          <p className="pp-modelnote" data-testid="model-note">Rotate in 3D; the 2D view is a projection. Arrow lengths show relative ΔEN within a molecule (qualitative), not measured dipole moments.</p>
           {mode === "overall" && done && !cmp && net.zero && <p className="pp-bigzero" data-testid="net-zero-banner">Net dipole moment, μ = 0</p>}
           {mode === "overall" && done && !cmp && net.polar && <p className="pp-bigzero pp-bigzero--net" data-testid="net-polar-banner">Net dipole moment, μ ≠ 0 ({towards(mol)})</p>}
         </div>
         <div className="pp-bar">
-          <button type="button" className="pp-btn pp-btn--primary" onClick={anim.play} disabled={mode !== "overall"} data-testid="play" aria-label="Play vector addition"><Play size={15} aria-hidden="true" /> {done && mode === "overall" ? "Replay" : "Play"}</button>
+          <button type="button" className="pp-btn pp-btn--primary" onClick={anim.play} disabled={mode !== "overall"} data-testid="play" aria-label={anim.playing?"Pause vector addition":"Play vector addition"}>{anim.playing ? <Pause size={15} aria-hidden="true"/> : <Play size={15} aria-hidden="true"/>} {anim.playing?"Pause":anim.p===1?"Replay":"Play"}</button>
           <button type="button" className="pp-btn" onClick={anim.reset} disabled={mode !== "overall"} data-testid="mol-reset"><RotateCcw size={15} aria-hidden="true" /> Reset</button>
           <label className="pp-check"><input type="checkbox" checked={cmp} onChange={(e) => setCmp(e.target.checked)} data-testid="mol-compare" /> Compare</label>
           {cmp && <label className="pp-field pp-field--inline"><span className="pp-sr">Compare with</span><select value={partner.id} onChange={(e) => setId2(e.target.value)} data-testid="mol-compare-select" aria-label="Compare with">{all.filter((m) => m.id !== id).map((m) => <option key={m.id} value={m.id}>{m.formula} ({m.name})</option>)}</select></label>}
           <span className="pp-hint" data-testid="stage-label">{mode === "overall" ? STEP_LABEL[frame.stage] : ""}</span>
         </div>
+        {mode==="overall"&&<div className="pp-step-nav" aria-label="Vector addition stages">{STAGES.map((k,i)=><button className="pp-btn" type="button" key={k} aria-pressed={frame.stage===k} data-testid={`vector-step-${i}`} onClick={()=>anim.seek(PHASES[k][1]-.001)}><span>{i+1}</span>{["Geometry","Bond dipoles","Move copies","Complete sum","Resultant","Classify"][i]}</button>)}</div>}
         <p className="pp-caption" aria-live="polite" data-testid="caption">{caption}</p>
       </Card>
       <div className="pp-side">

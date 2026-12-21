@@ -55,8 +55,8 @@ export function state({ acidId, baseId, cAcid, cBase, acidVolume, baseVolume }) 
 /** Direction-aware wording: "approaching" only BEFORE equivalence. relative = |excess| / reference equivalents. */
 export function statusText(s, acidVolume, refEquivalents) {
   const rel = Math.abs(s.diff) / refEquivalents;
-  if (s.status === "equivalence") return { key: "equivalence", title: "Equivalence point", detail: "Neither H⁺ nor OH⁻ is in excess" };
-  if (s.status === "base") return rel < 0.15 ? { key: "approaching", title: "Approaching equivalence", detail: "OH⁻ still in excess (basic)" } : { key: "base", title: "OH⁻ in excess", detail: "Basic" };
-  return rel < 0.15 ? { key: "past", title: "Just past equivalence", detail: "H⁺ now in excess (acidic)" } : { key: "acid", title: "H⁺ in excess", detail: "Acidic" };
+  if (s.status === "equivalence") return { key: "equivalence", title: "Equivalence point", detail: "Neither H⁺ nor OH⁻ is in stoichiometric excess" };
+  if (s.status === "base") return rel < 0.15 ? { key: "approaching", title: "Approaching equivalence", detail: "OH⁻ equivalents still in excess" } : { key: "base", title: "OH⁻ in excess", detail: "Stoichiometric base excess" };
+  return rel < 0.15 ? { key: "past", title: "Just past equivalence", detail: "H⁺ equivalents now in excess" } : { key: "acid", title: "H⁺ in excess", detail: "Stoichiometric acid excess" };
 }
 export const axisFor = (veq) => niceAxisMax(veq);

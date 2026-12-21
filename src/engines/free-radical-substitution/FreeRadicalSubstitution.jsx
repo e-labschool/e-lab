@@ -90,6 +90,7 @@ function Shell({ config }) {
           </div>
           <Btn icon={HelpCircle} onClick={() => setPop(pop === "help" ? null : "help")} on={pop === "help"} testId="help" label="Help">Help</Btn>
           <Btn icon={present ? XIcon : Presentation} onClick={() => setPresent(!present)} on={present} testId="present" label={present ? "Exit presentation mode" : "Presentation mode"}>{present ? "Exit" : "Present"}</Btn>
+          {present && <Btn icon={BookOpen} on={mech} disabled={!( true )} onClick={() => setMech(m => !m)} testId="mechanism" label="Toggle the mechanism diagram">Mechanism</Btn>}
           <SimulationActions targetRef={frameRef} simulationId={simulationId} iconOnly />
         </div>
         {(pop === "help" || pop === "info") && (<Popover title={pop === "help" ? "How to use this simulation" : "About this model"} onClose={() => setPop(null)} testId={`${pop}-popover`}>

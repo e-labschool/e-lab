@@ -80,6 +80,7 @@ export function ExperimentGraph({ m, showExpected, xTitle, description }) {
         </g>
       )}
       {showExpected && <path d={m.curvePath} fill="none" stroke={C.curve} strokeOpacity="0.6" strokeWidth="3" strokeLinejoin="round" data-testid="expected-curve" />}
+      {m.current && <line x1={m.current.x} x2={m.current.x} y1={plot.y} y2={plot.y + plot.h} stroke={C.student} strokeOpacity=".65" strokeDasharray="3 5" data-testid="current-volume-guide" />}
       {m.studentPts.length > 1 && <path d={m.studentPath} fill="none" stroke={C.student} strokeWidth="1.5" strokeOpacity="0.8" />}
       {m.studentPts.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={i === m.studentPts.length - 1 ? 5.5 : 3} fill={C.student} stroke="#0e1520" strokeWidth="1" />)}
       {m.markers && m.markers.filter((k) => !(k.kind === "eq" && k.index === 1)).map((k) => (

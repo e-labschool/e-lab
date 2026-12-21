@@ -17,7 +17,7 @@ export const ELECTROLYTES = [
   { id: "molten-nacl", group: "Molten (no water)", name: "Molten NaCl", state: "molten", cation: { sym: "Na", z: 1, E: -2.71, M: 22.99, col: "#94a3b8", look: "silvery liquid sodium" }, anion: { sym: "Cl", z: 1 }, note: "Heated above 801 °C so the ions can move. Only Na⁺ and Cl⁻ are present, so there is no choice." },
   { id: "molten-pbbr2", group: "Molten (no water)", name: "Molten PbBr₂", state: "molten", cation: { sym: "Pb", z: 2, E: -0.13, M: 207.2, col: "#64748b", look: "grey liquid lead" }, anion: { sym: "Br", z: 1 }, note: "A classic school demonstration: lead and bromine vapour." },
   { id: "molten-al2o3", group: "Molten (no water)", name: "Molten Al₂O₃ in cryolite", state: "molten", cation: { sym: "Al", z: 3, E: -1.66, M: 26.98, col: "#cbd5e1", look: "molten aluminium collects at the bottom" }, anion: { sym: "O", z: 2, oxide: true }, carbon: true, note: "The Hall–Héroult process. Cryolite lowers the melting point; the carbon anodes burn away in the oxygen and must be replaced." },
-  { id: "aq-nacl", group: "Aqueous solutions", name: "NaCl(aq)", state: "aq", cation: { sym: "Na", z: 1, E: -2.71, M: 22.99 }, anion: { sym: "Cl", z: 1 }, concSlider: true, note: "Water takes part. Slide the concentration to see the anode product change." },
+  { id: "aq-nacl", group: "Aqueous solutions", name: "NaCl(aq)", state: "aq", cation: { sym: "Na", z: 1, E: -2.71, M: 22.99 }, anion: { sym: "Cl", z: 1 }, concSlider: true, note: "Water takes part. Slide the concentration to see the illustrated anode product change. The 1 M crossover is a teaching simplification; actual selectivity depends on electrodes, pH and overpotential." },
   { id: "aq-ki", group: "Aqueous solutions", name: "KI(aq)", state: "aq", cation: { sym: "K", z: 1, E: -2.93, M: 39.1 }, anion: { sym: "I", z: 1 }, note: "Iodide is oxidised more easily than water at any concentration." },
   { id: "aq-cuso4", group: "Aqueous solutions", name: "CuSO₄(aq)", state: "aq", cation: { sym: "Cu", z: 2, E: 0.34, M: 63.55, col: "#c4713d", look: "pink-brown copper coats the cathode" }, anion: { sym: "SO₄", z: 2, spectator: true }, activeOK: true, note: "Choose graphite (inert) or copper (active) electrodes: the anode product changes completely." },
   { id: "aq-agno3", group: "Aqueous solutions", name: "AgNO₃(aq)", state: "aq", cation: { sym: "Ag", z: 1, E: 0.8, M: 107.87, col: "#e2e8f0", look: "silvery-white crystals of silver" }, anion: { sym: "NO₃", z: 1, spectator: true }, activeOK: true, note: "Silver ions are very easy to reduce." },
@@ -52,10 +52,10 @@ export function outcome(id, { conc = 4, active = false } = {}) {
     why = why; // cathode reason unchanged
     an.why = `An active ${c.sym} anode is itself oxidised (${fmtV(c.E)} V) far more easily than water (${fmtV(E_O2)} V) or the anion, so the electrode dissolves and ${ionLabel(c.sym, c.z)} is replaced as fast as it is used.`;
   } else if (a.oxide) {
-    an = { kind: "gas", product: "O₂", eq: "2O²⁻(l) → O₂(g) + 4e⁻", ePerMol: 4, E: null, look: "oxygen reacts with the hot carbon anode: C + O₂ → CO₂", col: "#fee2e2", why: "Oxide ions are the only anions, so O₂ forms; at 950 °C it burns the carbon anodes away." };
+    an = { kind: "gas", product: "CO₂", eq: "C(s) + 2O²⁻(l) → CO₂(g) + 4e⁻", ePerMol: 4, E: null, look: "carbon dioxide evolves; the hot carbon anode is consumed", col: "#fee2e2", why: "Oxide ions discharge at the hot carbon anode. The idealised net anode reaction consumes carbon and produces CO₂ (some CO may form in practice)." };
   } else if (HALIDES[a.sym] && (e.state === "molten" || a.sym !== "Cl" || conc >= 1)) {
     const h = HALIDES[a.sym];
-    an = { kind: "gas", product: h.gas, eq: `2${a.sym}⁻(${e.state === "aq" ? "aq" : "l"}) → ${h.gas}(${a.sym === "I" && e.state === "aq" ? "aq" : "g"}) + 2e⁻`, ePerMol: 2, E: h.E, look: h.look, col: h.col,
+    an = { kind: a.sym === "I" && e.state === "aq" ? "solute" : "gas", M: a.sym === "I" ? 253.8 : undefined, product: h.gas, eq: `2${a.sym}⁻(${e.state === "aq" ? "aq" : "l"}) → ${h.gas}(${a.sym === "I" && e.state === "aq" ? "aq" : "g"}) + 2e⁻`, ePerMol: 2, E: h.E, look: h.look, col: h.col,
       why: e.state === "molten" ? `Only ${a.sym}⁻ can be oxidised here, so ${h.gas} forms.`
         : a.sym === "Cl" ? `At high concentration of Cl⁻, chloride is oxidised in preference to water (O₂ needs a large extra voltage at graphite), so Cl₂ forms.`
           : `${a.sym}⁻ (${fmtV(h.E)} V) is oxidised more easily than water (${fmtV(E_O2)} V), so ${h.gas} forms.` };
@@ -101,10 +101,13 @@ const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 
 /** Faraday's laws: everything liberated by current I (A) flowing for t (s). */
 export function amounts(res, I, tSec) {
-  const Q = I * tSec; const ne = Q / F;
+  return amountsFromCharge(res, I * tSec);
+}
+export function amountsFromCharge(res, Q) {
+  const ne = Q / F;
   const one = (side) => {
     const mol = ne / side.ePerMol; const o = { mol, ePerMol: side.ePerMol, product: side.product, kind: side.kind };
-    if (side.kind === "metal" || side.kind === "dissolve") o.mass = mol * side.M;
+    if (side.kind === "metal" || side.kind === "dissolve" || side.kind === "solute") o.mass = mol * side.M;
     if (side.kind === "gas") o.volume = mol * MOLAR_VOLUME_STP;
     return o;
   };
@@ -113,11 +116,12 @@ export function amounts(res, I, tSec) {
 export const fmtAmount = (o) => (o.mass != null ? `${o.mass >= 1 ? o.mass.toFixed(2) : o.mass.toFixed(3)} g` : o.volume != null ? `${o.volume >= 1 ? o.volume.toFixed(2) : o.volume.toFixed(3)} dm³` : "");
 
 export function createState() {
-  return { id: "aq-nacl", app: null, conc: 4, active: false, I: 2, t: 0, on: false, showAmounts: false, note: "", speed: 60 };
+  return { id: "aq-nacl", app: null, conc: 4, active: false, I: 2, t: 0, charge: 0, on: false, showAmounts: false, note: "", speed: 60 };
 }
 export function currentOutcome(s) {
   const app = applicationById(s.app);
   const id = app ? app.base : s.id;
   return outcome(id, { conc: s.conc, active: app ? true : s.active });
 }
-export function tick(s, dt) { return s.on ? { ...s, t: s.t + dt * s.speed } : s; }
+export function runAmounts(res, s) { return amountsFromCharge(res, s.charge ?? 0); }
+export function tick(s, dt) { const elapsed = dt * s.speed; return s.on ? { ...s, t: s.t + elapsed, charge: (s.charge ?? 0) + s.I * elapsed } : s; }

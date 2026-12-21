@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { Box, Maximize2, Minus, Plus } from "lucide-react";
+import { Maximize2, Minus, Plus } from "lucide-react";
+import OrbitalDiagram from "./OrbitalDiagram.jsx";
+import { PLANES } from "../../shared-3d/projection.js";
 import SceneContent, { fitDistance, CAMERA_DIR } from "../scene/Scene3D.jsx";
 import { readTheme } from "../scene/theme.js";
 import { retainGeometry, releaseGeometry, warmGeometries } from "../scene/geometry.js";
@@ -34,6 +36,9 @@ export default function ViewerStage({
   const [theme, setTheme] = useState(null); const [size, setSize] = useState({ w: 640, h: 420 });
   const [fitToken, setFitToken] = useState(0);
   const { webgl, aa, lost, canvasKey } = useStageGuard(containerRef);
+  const [diagram,setDiagram] = useState(false);
+  const [plane,setPlane] = useState("oblique");
+  const show3D = webgl && !diagram;
   const camRef = useRef(null);
   const onKeyDown = useStageKeys(camRef, () => setFitToken((t) => t + 1));
   viewRef.current = view;
@@ -117,28 +122,36 @@ export default function ViewerStage({
   const dpr = useMemo(() => [1, 1.75], []); const glProps = useMemo(() => ({ antialias: aa, alpha: true, powerPreference: "low-power" }), [aa]);
   return (
     <div
-      ref={containerRef} className="hy-stage" tabIndex={0} role="application" aria-label={ariaLabel} aria-describedby={webgl ? `${testId}-keys` : undefined} data-s3d-stage data-webgl={webgl ? "1" : "0"} data-testid={testId} data-tool={tool} onKeyDown={onKeyDown}
+      ref={containerRef} className="hy-stage" tabIndex={0} role="application" aria-label={ariaLabel} aria-describedby={show3D ? `${testId}-keys` : undefined} data-s3d-stage data-webgl={webgl ? "1" : "0"} data-testid={testId} data-tool={tool} onKeyDown={onKeyDown}
       onPointerDownCapture={onPointerDownCapture} onPointerMove={onPointerMove} onPointerUp={(e) => endGesture(e, false)} onPointerCancel={(e) => endGesture(e, true)}
       {...extraData}
     >
-      {webgl ? (
+      {show3D ? (
         <Canvas key={canvasKey} flat dpr={dpr} camera={camera} frameloop="demand" gl={glProps} style={{ touchAction: "none" }} resize={{ scroll: false }}>
           <CameraKeyApi apiRef={camRef} />
           {theme && <SceneContent view={view} theme={theme} apiRef={apiRef} fit={fitProp} onMorphDone={onMorphDone} />}
         </Canvas>
       ) : (
-        <div className="hy-nogl" data-testid="webgl-fallback" role="status"><Box size={22} aria-hidden="true" /><p><b>3D view unavailable on this device.</b></p><p>{fallback ?? "WebGL is not available, so the 3D orbitals cannot be drawn. The orbital diagram, controls and explanations still work."}</p></div>
+        <div className="hy-projection" data-testid={!webgl?"webgl-fallback":"orbital-projection"}>
+          <OrbitalDiagram view={view} plane={plane} interactive={interactive} onOrbitalClick={onOrbitalClick} onAtomClick={onAtomClick}/>
+          <p className="hy-projection-note">{!webgl?"3D unavailable · ":""}Angular cross-sections through projected atom centres. Phase is not charge.</p>
+        </div>
       )}
-      {webgl && (
+      {show3D && (
         <div className="hy-viewtools" role="group" aria-label="3D view controls">
+          <button type="button" className="hy-vt" onClick={()=>setDiagram(true)} aria-label="2D slices">2D slices</button>
           {tools}
           <button type="button" className="hy-vt" onClick={() => apiRef.current?.zoom(0.8)} title="Zoom in (or use the scroll wheel / pinch)" data-testid="vt-zoom-in"><Plus size={16} aria-hidden="true" /><span>Zoom in</span></button>
           <button type="button" className="hy-vt" onClick={() => apiRef.current?.zoom(1.25)} title="Zoom out" data-testid="vt-zoom-out"><Minus size={16} aria-hidden="true" /><span>Zoom out</span></button>
           <button type="button" className="hy-vt" onClick={() => setFitToken((t) => t + 1)} title="Fit everything in view" data-testid="vt-fit"><Maximize2 size={16} aria-hidden="true" /><span>Fit</span></button>
         </div>
       )}
-      {webgl && <StageKeyHint id={`${testId}-keys`} />}
+      {show3D && <StageKeyHint id={`${testId}-keys`} />}
       {lost && <ContextLostNotice />}
+      {!show3D && <div className="hy-projection-tools" role="group" aria-label="Orbital rendering">
+        {webgl && <button className="hy-vt" type="button" onClick={()=>setDiagram(v=>!v)} aria-pressed={diagram}>{show3D?"2D slices":"3D view"}</button>}
+        {!show3D && <select aria-label="Orbital section plane" value={plane} onChange={e=>setPlane(e.target.value)}>{Object.entries(PLANES).map(([key,p])=><option key={key} value={key}>{p.label}</option>)}</select>}
+      </div>}
       {children}
     </div>
   );

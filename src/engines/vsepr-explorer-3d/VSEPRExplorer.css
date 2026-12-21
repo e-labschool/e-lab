@@ -306,3 +306,24 @@
 .vx-angle-opt input { margin: 0; accent-color: #2a73ff; }
 .vx-scorebar { display: flex; justify-content: space-between; gap: 6px; margin: 0 0 4px; padding: 3px 7px; border-radius: 8px; background: var(--vx-panel-2); font-size: var(--sd-fs-sm); font-weight: 700; }
 .vx-summary li { display: flex; justify-content: space-between; gap: 6px; padding: 1px 0; font-size: var(--sd-fs); }
+
+.vx-projected { position:absolute; inset:0; color:var(--vx-ink); }
+.vx-projected-svg { width:100%; height:100%; display:block; padding:28px 14px 22px; box-sizing:border-box; }
+.vx-mini .vx-projected-svg { padding:0; }
+.vx-projection-note { position:absolute; bottom:4px; left:8px; right:8px; text-align:center; font-size:var(--sd-fs-xs,12px); color:var(--vx-muted); margin:0; pointer-events:none; }
+.vx-projection-tools { position:absolute; left:8px; top:8px; z-index:5; display:flex; align-items:center; gap:6px; }
+.vx-projection-tools select { background:var(--vx-panel); color:var(--vx-ink); border:1px solid var(--vx-line); padding:5px 7px; border-radius:7px; font:inherit; font-size:var(--sd-fs-sm); }
+.vx-domain-summary { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 12px; font-size:var(--sd-fs-sm); color:var(--vx-muted); padding:3px 7px; }
+.vx-domain-summary b { color:var(--vx-ink); }
+.vx-projection-tools { left:auto; right:8px; }
+/* Explicit light-scheme contrast for the formerly dark-only control overrides. */
+.vx-theme[data-vx-theme="light"] [data-testid="vsepr-workspace"] {
+  --sim-btn-fill:#eef4ff; --sim-btn-fill-hover:#dfeaff; --sim-btn-fill-active:#cbdcfa;
+  --sim-btn-ink:#1e2a44; --sim-btn-border:#7188b5; --sim-btn-border-hover:#2b66d9; --sim-btn-focus:#275ab7;
+}
+.vx-theme[data-vx-theme="light"] :is(.vx-btn:disabled,.vx-vt:disabled) { color:#67758c; }
+.vx-theme[data-vx-theme="light"] :is(.vx-seg-btn[aria-checked="true"],.vx-seg-btn[aria-selected="true"],.vx-btn--primary,.vx-sb-btn[aria-checked="true"]) { color:white; }
+.vx-theme[data-vx-theme="light"] [data-testid="vsepr-workspace"] .sd-tab[aria-selected="true"] { color:white !important; }
+.vx-theme[data-vx-theme="light"] :is(.vx-btn,.vx-bond,.vx-lp,.vx-vt,.vx-seg-btn):focus-visible { outline-color:#275ab7; }
+.vx-stage:has(.vx-projected) .vx-viewer-hint { display:none; }
+.vx-stage:has(.vx-projected) .vx-legend { bottom:25px; }

@@ -402,6 +402,47 @@ test("Chocolate Wrapping predict-first (AK-58): reveal needs a prediction; the a
   unhookIntervals();
 });
 
+test("Batch 7: the magnified event can be inspected at three fixed checkpoints with historical settings", async () => {
+  await mount(React.createElement(Collision, { standalone: true, seed: 42 }));
+  await click($('[data-testid="play-pause"]')); await setRange("T", 700); await setRange("ea", 5); await setRange("site", 240);
+  const engine = $('[data-testid="vessel-canvas"]').__engine; engine.run(30); await wait(250);
+  await click($('[data-testid="inspect-collision"]'));
+  assert.equal($('[data-testid="chamber"]').dataset.inspection, "true");
+  const get = () => $('[data-testid="viewer-svg"]');
+  assert.equal(get().dataset.site, "240");
+  const t0 = engine.t;
+  const recorded = text('[data-testid="viewer-recorded"]');
+  assert.match(recorded, /Recorded at \d+ K.*240°/);
+  for (const phase of ["approach", "contact", "outcome"]) {
+    await click($(`[data-testid="viewer-phase-${phase}"]`)); assert.equal(get().dataset.phase, phase);
+  }
+  await setRange("site", 60); await setRange("T", 300); await wait(200);
+  assert.equal(get().dataset.site, "240");
+  assert.equal(text('[data-testid="viewer-recorded"]'), recorded);
+  assert.equal(engine.t, t0, "inspection freezes the chamber");
+  await click($('[data-testid="inspect-collision"]')); assert.equal($('[data-testid="chamber"]').dataset.inspection, "false");
+});
+test("Batch 7: one-second steps, recorded slopes and previous-run axes use actual data", async () => {
+  hookIntervals();
+  try {
+    await mount(React.createElement(ModeProvider, null, React.createElement(Choc, { standalone: true })));
+    await typeInto($('[data-testid="cw-chocolates"]'), "100"); await typeInto($('[data-testid="cw-wrappers"]'), "100");
+    for (let i = 0; i < 3; i++) await click($('[data-testid="cw-step"]'));
+    assert.equal(text('[data-testid="cw-time"]'), "3 s"); assert.equal(intervals.length, 0);
+    const el = $('[data-testid="cw-interval"]');
+    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value").set.call(el, "1"); el.dispatchEvent(new Event("input", { bubbles: true })); await wait();
+    assert.equal($('[data-testid="cw-graph"]').dataset.inspectedTime, "1");
+    assert.match(text('[data-testid="cw-interval-result"]'), /0–1 s.*35 packs/);
+    await click($('[data-testid="cw-follow"]')); assert.equal($('[data-testid="cw-graph"]').dataset.inspectedTime, "3");
+    await click($('[data-testid="cw-reset"]'));
+    await typeInto($('[data-testid="cw-chocolates"]'), "2"); await typeInto($('[data-testid="cw-wrappers"]'), "2");
+    const sel = $('[data-testid="cw-series"]'); sel.value = "rate"; sel.dispatchEvent(new Event("change", { bubbles: true })); await wait();
+    assert.ok(Number($('[data-testid="cw-graph"]').dataset.yMax) >= 35, "previous rate is not clipped");
+    assert.ok(Number($('[data-testid="cw-graph"]').dataset.xMax) >= 3, "previous time is not clipped");
+    await click($('[data-testid="cw-clear-compare"]')); assert.ok(Number($('[data-testid="cw-graph"]').dataset.yMax) < 35);
+  } finally { unhookIntervals(); }
+});
+
 for (const { name, fn } of pending) {
   try { await fn(); console.log(`  ok   ${name}`); passed++; } catch (e) { console.log(`  FAIL ${name}\n       ${(e.stack || e.message).split("\n").slice(0, 5).join("\n       ")}`); failed++; }
 }

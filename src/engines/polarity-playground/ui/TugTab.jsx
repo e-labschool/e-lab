@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TugDiagram } from "./TeachingDiagram.jsx";
 import Stage from "../scene/Stage.jsx";
 import TugScene, { CHARACTER } from "../scene/TugScene.jsx";
 import { Card, EnScale, Pills, Row } from "./parts.jsx";
@@ -31,7 +32,7 @@ export default function TugTab({ reduced, simple = false }) {
     <div className="pp-tabpanel" data-testid="tab-tug" role="tabpanel" aria-labelledby="pp-tab-tug">
       <Card className="pp-card--stage" title={<><span className="pp-n">1</span>Game: Electron Tug-of-War</>} aside={<Pills ariaLabel="Game mode" testId="tug-mode" size="sm" value={mode} onChange={(m) => { setMode(m); setPick(null); }} options={[{ id: "free", label: "Free Play" }, { id: "real", label: "Real Atoms" }]} />}>
         <div className="pp-stagewrap">
-          <Stage testId="pp-stage-tug" ariaLabel={sr} width={12.4} height={6.4} tilt={0.04} reduced={reduced} fallback={sr}>
+          <Stage testId="pp-stage-tug" ariaLabel={sr} width={12.4} height={6.4} tilt={0.04} reduced={reduced} fallback={sr} diagram={<TugDiagram {...{labelA,labelB,enA,enB, revealed,res}} colorA={colorOf(isReal ? real.a : "A")} colorB={colorOf(isReal ? real.b : "B")}/>}>
             <TugScene enA={enA} enB={enB} labelA={labelA} labelB={labelB} colorA={colorOf(isReal ? real.a : "A")} colorB={colorOf(isReal ? real.b : "B")} reveal={revealed ? 1 : 0} showValues={revealed} reduced={reduced} />
           </Stage>
           <p className="pp-modelnote" data-testid="model-note">Simplified electron-density model: not to scale. The two dots are a conceptual picture of the shared pair.</p>

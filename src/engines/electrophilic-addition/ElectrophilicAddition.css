@@ -262,3 +262,29 @@
 .ea-root .le-nextbar { background: var(--ea-card); }
 @media (max-width: 900px) { .ea-root .ea-main.has-left { grid-template-columns: 190px minmax(0, 1fr); } .ea-root .ea-main.has-left.tray-closed { grid-template-columns: 56px minmax(0, 1fr); } }
 @media (max-width: 700px) { .ea-root .ea-main.has-left, .ea-root .ea-main.has-left.tray-closed { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: auto; } .ea-root .ea-main > .le-learnlist, .ea-root .ea-main > .le-tray { max-height: 30vh; } .ea-root .ea-ws > .ea-stagewrap { min-height: 320px; } }
+
+/* Batch 11: direct stage checkpoints, keeping the large molecular scene central. */
+.ea-root[data-presenting="1"] .ea-main.has-left,.ea-root[data-presenting="1"] .ea-main.has-left.tray-closed {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);}
+.ea-root .ea-center.le-center { overflow-y:auto; overflow-x:hidden; scrollbar-gutter:stable; }
+.ea-root .ea-center > .ea-ws { flex:1 0 auto; }
+.ea-root .ea-ws > .ea-stagewrap { flex:1 0 clamp(320px,48dvh,620px); min-height:clamp(320px,48dvh,620px); }
+.ea-root[data-presenting="1"] .ea-ws > .ea-stagewrap { flex-basis:clamp(350px,57dvh,780px); min-height:clamp(350px,57dvh,780px); }
+.ea-root .ea-drawer { width:min(65%,900px); }
+.ea-root .ea-drawer-body.is-single .ea-mech-svg { height:clamp(270px,40dvh,600px); max-height:none; }
+.ea-checkpoints { background:var(--ea-card); border:1px solid var(--ea-line); border-radius:10px; padding:6px 10px; flex:0 0 auto; }
+.ea-check-row {display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;}
+.ea-check-select,.ea-check-slider {display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:650;color:var(--ea-ink);}
+.ea-check-select select {background:var(--ea-card);color:var(--ea-ink);border:1px solid var(--ea-line);border-radius:7px;min-height:34px;max-width:190px;}
+.ea-check-buttons {display:flex;gap:4px;flex-wrap:wrap;}
+.ea-check-buttons button {min-height:34px;font-size:12px;}
+.ea-check-buttons button[aria-pressed="true"] {outline:2px solid var(--ea-accent2);outline-offset:-2px;}
+.ea-check-slider {flex:1 1 160px;}
+.ea-check-slider input {min-width:70px;flex:1;accent-color:#0e7490;}
+.ea-check-note {font-size:12px;color:var(--ea-soft);margin:4px 0 0;}
+@media(max-width:900px){.ea-root .ea-drawer{width:100%;}}
+.ea-root .ea-ws > .ea-visualgrid {position:relative;display:grid;grid-template-columns:minmax(0,1fr);flex:1 0 clamp(320px,48dvh,620px);min-height:clamp(320px,48dvh,620px);gap:7px;}
+.ea-root[data-presenting="1"] .ea-ws > .ea-visualgrid {flex-basis:clamp(350px,57dvh,780px);min-height:clamp(350px,57dvh,780px);}
+.ea-root[data-layout="wide"] .ea-visualgrid:has(> .mt-drawer[data-mech-focus="0"]) {grid-template-columns:minmax(0,1fr) minmax(320px,46%);}
+.ea-root[data-layout="wide"] .ea-visualgrid > .mt-drawer[data-mech-focus="0"] {position:relative;inset:auto;width:100%;min-width:0;box-shadow:none;border:1px solid var(--ea-line);border-radius:12px;}
+.ea-root:not([data-layout="wide"]) .ea-visualgrid > .mt-drawer {width:100%;}
+.ea-check-buttons button,.ea-check-select select { min-height:44px; }

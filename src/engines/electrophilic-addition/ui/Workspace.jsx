@@ -18,12 +18,14 @@ export default function Workspace({ scene, view, apiRef, reduced, fit, tools = f
   const cx = scene.cxs[0];
   return (
     <div className="ea-ws" data-testid="ea-workspace" data-engaged={cx ? "1" : "0"} data-xi={cx ? cx.xi.toFixed(3) : ""} data-present={present ? "1" : "0"}>
-      <div className="ea-stagewrap le-fill" ref={box} data-le-drop="1">
+      <div className="ea-visualgrid le-fill">
+      <div className="ea-stagewrap" ref={box} data-le-drop="1">
         <EaStage scene={scene} view={vref} apiRef={apiRef} reduced={reduced} keyExtra={keyExtra} fit={fit} testId="ea-stage" />
         <Overlay scene={scene} apiRef={apiRef} view={vref} />
         {tools && <Tools scene={scene} apiRef={apiRef} boxRef={box} />}
         <ResetView onClick={() => apiRef.current?.resetView()} />
         {children}
+      </div>
         {drawer}
       </div>
       {nextbar}

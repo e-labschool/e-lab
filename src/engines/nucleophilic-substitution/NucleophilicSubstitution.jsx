@@ -119,6 +119,7 @@ function Shell({ config }) {
         <div className="ns-actions">
           <Btn icon={HelpCircle} onClick={() => setPop(pop === "help" ? null : "help")} on={pop === "help"} testId="help" label="Help">Help</Btn>
           <Btn icon={present ? X : Presentation} onClick={() => setPresent(!present)} on={present} testId="present" label={present ? "Exit presentation mode" : "Presentation mode"}>{present ? "Exit" : "Present"}</Btn>
+          {present && <Btn icon={BookOpenCheck} on={drawer} disabled={!( ctl && !hideNu )} onClick={() => setDrawer(!drawer)} testId="mechanism" label="Toggle the mechanism diagram">Mechanism</Btn>}
           <SimulationActions targetRef={frameRef} simulationId={simulationId} iconOnly />
         </div>
         {(pop === "help" || pop === "info") && <Popover title={pop === "help" ? "How to use this simulation" : "About this model"} onClose={() => setPop(null)} testId={`${pop}-popover`}><ul>{help.map((t) => <li key={t}>{t}</li>)}</ul></Popover>}
@@ -176,7 +177,7 @@ function Shell({ config }) {
           </div>
         </div>)}
       <main className={"ns-main has-left" + (learn || trayOpen ? "" : " tray-closed")} data-testid="ns-main">
-        {left}
+        {!present && left}
         <div className="ns-center le-center">
           {item?.kind === "compare" && <CompareTab key={item.id} getCtl={getCtl} reduced={reduced} view={view} present={present} ids={{ sn1: exSn1, sn2: exSn2 }} startKind={item.cmp} startBa={item.ba ?? null} setIds={(v) => { if (v.sn1 !== exSn1) setExSn1(v.sn1); if (v.sn2 !== exSn2) setExSn2(v.sn2); }} />}
           {ctl && <Workspace key={exId} ctl={ctl} view={view} stageApi={apiRef} reduced={reduced} mode="interact" present={present} hideNu={hideNu} hintOverride={!learn ? exploreMsg : null} hideInfo={learn} learn={learn} onViewChange={setView} onAtom={(id) => { ctl.set({ lastPick: id }); if (!learn) setSelMol(ctl.sys.nuAtoms.includes(id) ? "nu" : ctl.sys.baseAtoms.includes(id) ? null : "sub"); }} selMol={!learn ? selMol : null} onDeleteMol={deleteMol} drawer={drawer && !hideNu ? <MechanismDrawer ctl={ctl} onClose={() => setDrawer(false)} /> : null} />}

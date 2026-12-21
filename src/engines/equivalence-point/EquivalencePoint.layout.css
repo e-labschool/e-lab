@@ -23,3 +23,29 @@
 @container (max-width: 760px) { .eq2-grid { grid-template-columns: minmax(0, 1fr); } .eq2-artbox { height: var(--art-h); } .eq2-panel { overflow: visible; } }
 
 .eq2.is-viewport .eq2-art { left: 50%; top: 50%; transform-origin: center; translate: -50% -50%; }
+
+/* Batch 9: the balance fills the available width; evidence is aligned beneath it. */
+.eq2.ab-root { max-width: 1400px; align-content: start; }
+.eq2.ab-root:not(.is-viewport).ab-fixed { min-height: 0; }
+.eq2.is-viewport { max-width: none; height: auto; min-height: 100%; }
+.eq2-grid { grid-template-columns: minmax(0, 1.65fr) minmax(335px, 1fr); align-items: start; gap: 16px; }
+.eq2-mainvisual { display: grid; gap: 10px; min-width: 0; }
+.eq2-artbox { width: 100%; aspect-ratio: 720/440; height: auto; min-height: 0; border: 1px solid var(--ab-line-soft); border-radius: 12px; }
+.eq2-art { left: 50%; top: 50%; transform-origin: center; translate: -50% -50%; }
+.eq2-panel { overflow: visible; gap: 10px; }
+.eq2-status strong { font-size: 17px; }
+.eq2-trace { max-height: none; display: block; }
+.eq2-evidence { display: grid; gap: 8px; }
+.eq2-evidence h3 { font-size: 15px; }
+.eq2-bar-row { display: grid; grid-template-columns: 100px minmax(0, 1fr) 100px; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.eq2-bar-row strong { text-align: right; }
+.eq2-bar-track { background: #26364b; height: 14px; border-radius: 5px; overflow: hidden; }
+.eq2-bar-track > div { height: 100%; border-radius: 5px; transition: width .25s ease; }
+.eq2-checkpoints { display: grid; gap: 5px; }
+.eq2-checkpoints > span { color: var(--ab-muted); font-weight: 650; }
+.eq2-checkpoints .ab-btn { flex: 1 1 42%; }
+@container (max-width: 820px) { .eq2-grid { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 420px) { .eq2-bar-row { grid-template-columns: 76px minmax(0, 1fr) 88px; font-size: 12px; gap: 6px; } }
+/* The fixed design canvas has its own measured scale; outer viewport media rules must not stretch its geometry. */
+.eq2-art .balance-wrapper { width: min(680px, 92%); }
+.eq2-art .hcl-unit { right: 15%; }

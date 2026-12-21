@@ -1,6 +1,6 @@
 import { F } from "../electrochem-shared/data.js";
 
-// FUEL CELLS -- pure model (R1.3.5, R3.2.6; Cambridge 9701 24.2).  The fuel and oxygen are SUPPLIED CONTINUOUSLY, so unlike a battery it never runs flat.
+// FUEL CELLS -- pure model (R1.3.5, R3.2.6; Cambridge 9701 24.2).  The fuel and oxygen are SUPPLIED CONTINUOUSLY, so unlike a battery it can run while supplies are replenished.
 // Thermodynamic data (kJ mol-1, 298 K, from standard tables):  dGf: H2O(l) -237.1, CO2(g) -394.4, CH3OH(l) -166.6;  dHf: H2O(l) -285.8, CO2(g) -393.5, CH3OH(l) -238.7.
 const GF = { H2O: -237.1, CO2: -394.4, CH3OH: -166.6 }; const HF = { H2O: -285.8, CO2: -393.5, CH3OH: -238.7 };
 
@@ -39,12 +39,14 @@ function scaleHalf(pair, k) { const f = (side) => side.split(" + ").map((x) => {
 
 /** Output depends on the LIMITING supply: with no fuel or no oxygen there is no reaction at all. */
 export function output(s) {
-  const fuel = s.fuelOn ? s.fuelFlow : 0; const ox = s.o2On ? s.o2Flow : 0;
+  const fuel = s.fuelOn && s.tank > 0 ? s.fuelFlow : 0; const ox = s.o2On ? s.o2Flow : 0;
   const level = Math.min(fuel, ox) / 100; const load = s.loadOn ? 1 : 0;
-  return { level, current: level * load, limiting: fuel === 0 && ox === 0 ? "both" : fuel < ox ? "fuel" : ox < fuel ? "oxygen" : "none", lit: level * load > 0.02 };
+  const reason = !fuel && !ox ? "No fuel or oxygen" : !fuel ? (s.tank <= 0 ? "Fuel tank empty" : "No fuel supplied") : !ox ? "No oxygen supplied" : !load ? "Load disconnected" : "";
+  return { level, current: level * load, reason, limiting: fuel === 0 && ox === 0 ? "both" : fuel < ox ? "fuel" : ox < fuel ? "oxygen" : "none", lit: level * load > 0 };
 }
 export function createState() { return { id: "h2-acid", fuelOn: true, o2On: true, fuelFlow: 70, o2Flow: 70, loadOn: true, water: 0, tank: 1, t: 0, showCompare: false }; }
 export function tick(s, dt) {
   const o = output(s); if (o.current <= 0) return s;
-  return { ...s, t: s.t + dt, water: s.water + dt * o.current, tank: Math.max(0, s.tank - dt * o.current * 0.012) };
+  const used = Math.min(dt * o.current, s.tank / 0.012);
+  return { ...s, t: s.t + used / o.current, water: s.water + used, tank: Math.max(0, s.tank - used * 0.012) < 1e-10 ? 0 : s.tank - used * 0.012 };
 }

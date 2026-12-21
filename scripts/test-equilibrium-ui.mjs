@@ -147,6 +147,20 @@ test("block options component: shows the three modes and reports a normalised ch
 test("no hard-coded premium wording, and no emoji, in the visible text of any mode", async () => {
   for (const m of ["everyday", "chemical", "compare"]) { globalThis.__EQ.dispatch({ type: "mode/set", mode: m }); await wait(); const t = text('[data-testid="equilibrium-lab"]'); assert.doesNotMatch(t, /premium|upgrade/i); assert.doesNotMatch(t, /\p{Extended_Pictographic}/u, m); }
 });
+test("Batch 7: live directional balance is derived from both models, and equal rates remain nonzero", async () => {
+  await mount({ config: { initialMode: "compare" } });
+  globalThis.__EQ.dispatch({ type: "run/advance", dT: 60 }); await wait();
+  for (const kind of ["ev", "ch"]) {
+    const b = $(`[data-testid="balance-${kind}"]`);
+    const f = Number(b.dataset.forward), r = Number(b.dataset.reverse);
+    assert.ok(f > 0 && r > 0); assert.ok(Math.abs(f-r)/Math.max(f,r) < 0.01);
+    assert.equal(b.dataset.status, "attained"); assert.match(b.textContent, /both processes continue/);
+    const bars = [...b.querySelectorAll(".eq-balance-fill")].map(x => parseFloat(x.style.width));
+    assert.equal(Math.max(...bars), 100); assert.ok(Math.min(...bars) > 99);
+  }
+  await click('[data-testid="mode-chemical"]'); await click('[data-testid="toggle-graph"]');
+  assert.equal($('.eq-grid[data-graph]').dataset.graph, "hidden"); assert.ok($('[data-testid="balance-ch"]')); assert.ok($('[data-testid="vessel-card"]'));
+});
 test("no unhandled React errors: unmount leaves no timers or test hook behind", async () => { root.unmount(); await wait(); assert.equal(globalThis.__EQ, undefined); root = createRoot(host); });
 
 for (const { name, fn } of tests) { try { await fn(); console.log(`  ok   ${name}`); passed += 1; } catch (e) { console.log(`  FAIL ${name}\n       ${(e.stack || e.message).split("\n").slice(0, 5).join("\n       ")}`); failed += 1; } }

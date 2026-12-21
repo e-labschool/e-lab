@@ -32,7 +32,7 @@ export const PIECE_GAP = [0, 28, 26, 24, 20];
 export const SUCC_CAP = 4096; // successful-collision times kept (a run can never exceed the particle supply; extra are not stored)
 export const HIST_EVERY = 0.5; // s between history samples
 export const HIST_CAP = 1200;
-export const EV_F = 17; // floats per event record
+export const EV_F = 18; // floats per event record
 export const EV_CAP = 16;
 export const OUT = { SUCCESS: 0, LOW_ENERGY: 1, ORIENTATION: 2, BOTH: 3 };
 export const SP = { A: 0, B: 1, C: 2, D: 3 };
@@ -360,7 +360,7 @@ export class CollisionEngine {
     const b = this.evBuf; const o = slot * EV_F;
     b[o] = seq; b[o + 1] = this.t; b[o + 2] = out; b[o + 3] = kind; b[o + 4] = E; b[o + 5] = ea; b[o + 6] = this.p.T;
     b[o + 7] = ux; b[o + 8] = uy; b[o + 9] = dx; b[o + 10] = dy; b[o + 11] = phiA; b[o + 12] = phiB;
-    b[o + 13] = oriA ? 1 : 0; b[o + 14] = oriB ? 1 : 0; b[o + 15] = lx; b[o + 16] = ly;
+    b[o + 13] = oriA ? 1 : 0; b[o + 14] = oriB ? 1 : 0; b[o + 15] = lx; b[o + 16] = ly; b[o + 17] = this.p.site;
     const l = this.lastEv; const lo = out * EV_F;
     for (let q = 0; q < EV_F; q++) l[lo + q] = b[o + q];
   }
@@ -428,6 +428,6 @@ function eventFromBuf(b, o) {
   return {
     seq: b[o], t: b[o + 1], outcome: b[o + 2], kind: b[o + 3], E: b[o + 4], ea: b[o + 5], T: b[o + 6],
     ux: b[o + 7], uy: b[o + 8], dx: b[o + 9], dy: b[o + 10], phiA: b[o + 11], phiB: b[o + 12],
-    oriA: b[o + 13] === 1, oriB: b[o + 14] === 1, x: b[o + 15], y: b[o + 16],
+    oriA: b[o + 13] === 1, oriB: b[o + 14] === 1, x: b[o + 15], y: b[o + 16], siteDeg: b[o + 17],
   };
 }

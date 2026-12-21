@@ -102,11 +102,13 @@ export function buildCompareGraph(set, { W, H }) {
 }
 
 /** Text alternative for the chart (screen readers). */
-export function describeExperiment(t, current) {
-  const parts = [`Titration curve of ${t.burette.label} added to ${t.flask.label}, pH against volume added.`, `Initial pH ${formatPH(t.initial.pH)}.`, `Equivalence point at ${volText(t.veq)}, pH ${formatPH(t.eq.pH)}.`];
-  if (t.markers) parts.push(`${t.poly.label} has ${t.poly.protons} protons, so the curve has ${t.poly.protons} equivalence points at ${t.markers.filter((m) => m.kind === "eq").map((m) => volText(m.v)).join(", ")}. Each half-equivalence pH is close to a pKa: ${t.poly.pKas.map((k) => k.toFixed(2)).join(", ")}.`);
+export function describeExperiment(t, current, showFeatures = true) {
+  const parts = [`Titration curve of ${t.burette.label} added to ${t.flask.label}, pH against volume added.`, `Initial pH ${formatPH(t.initial.pH)}.`];
+  if (showFeatures) { parts.push(`Equivalence point at ${volText(t.veq)}, pH ${formatPH(t.eq.pH)}.`);
+  if (t.markers) parts.push(`${t.poly.label} has ${t.poly.protons} protons, so the curve has ${t.poly.protons} equivalence points at ${t.markers.filter((m) => m.kind === "eq").map((m) => volText(m.v)).join(", ")}. Reachable half-equivalence pH values are close to pKa values: ${t.poly.pKas.map((k) => k.toFixed(2)).join(", ")}.`);
   else if (t.buffer) parts.push(`Buffer region from ${volText(t.buffer.vLow)} to ${volText(t.buffer.vHigh)}; half-equivalence at ${volText(t.halfEq.v)} where pH equals pKa, ${t.buffer.pKa.toFixed(2)}.`);
   else parts.push("There is no buffer region for this pair.");
+  }
   if (current) parts.push(`Now ${volText(current.v)} added, pH ${formatPH(current.pH)}.`);
   return parts.join(" ");
 }

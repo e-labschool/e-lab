@@ -416,3 +416,22 @@
 .ps-root .ps-fine { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; } .ps-root .ps-fine input { width: 150px; }
 .ps-root .ps-icononly { min-width: 48px; padding-left: 10px; padding-right: 10px; }
 .ps-root .ps-center.le-center .ps-ws { grid-template-rows: minmax(0, 1fr) auto; }
+
+/* Classroom timeline: direct inspection of the molecular frame, even in Present. */
+.ps-root .ps-reaction-timeline { flex: 0 0 auto; padding: 7px 10px; background: var(--ps-card); border: 1px solid var(--ps-line); border-radius: 12px; display: grid; gap: 6px; }
+.ps-root .ps-reaction-steps { display: flex; flex-wrap: wrap; gap: 5px; align-items: stretch; }
+.ps-root .ps-reaction-steps button { display: inline-flex; flex: 1 1 105px; gap: 6px; align-items: center; justify-content: center; border: 1px solid var(--ps-line); border-radius: 9px; padding: 5px 8px; color: var(--ps-ink); background: var(--ps-paper); font: inherit; font-size: 12.5px; line-height: 1.35; font-weight: 650; cursor: pointer; min-height: 36px; }
+.ps-root .ps-reaction-steps button.is-current { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+.ps-root .ps-reaction-steps button span { font-weight: 800; border-radius: 50%; background: rgba(127,127,180,.18); padding: 2px 6px; }
+.ps-root .ps-reaction-steps .ps-reaction-play { flex: 0 0 auto; }
+.ps-root .ps-reaction-evidence { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--ps-ink); }
+.ps-root .ps-reaction-evidence b { color: var(--ps-soft); font-size: 11px; margin-right: 4px; }
+.ps-root .ps-reaction-steps button:focus-visible { outline: 3px solid var(--ps-accent2); outline-offset: 2px; }
+.ps-root .ps-center.le-center { overflow-y: auto; }
+.ps-root .ps-center.le-center > .ps-ws.le-fill { min-height: 310px; flex: 1 0 310px; }
+.ps-root[data-layout="narrow"] .ps-main.has-left { grid-template-columns: minmax(0,1fr); grid-auto-rows: auto; overflow-y: auto; }
+.ps-root[data-layout="narrow"] .ps-main.has-left .ps-center { overflow: visible; }
+.ps-root[data-layout="narrow"] .ps-center.le-center > .ps-ws.le-fill { flex-basis: 350px; }
+.ps-root[data-layout="narrow"] .ps-stagewrap { min-height: 300px; }
+.ps-root .ps-repview .ps-repcard:only-child { flex: 1 1 100%; max-width: min(100%, 1000px); width: 100%; margin: 0; }
+.ps-root .ps-repview .ps-repcard:only-child .ps-2d { max-height: none; min-height: 160px; flex: 1 1 auto; }

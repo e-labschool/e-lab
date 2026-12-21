@@ -17,6 +17,7 @@ import { framesFromEvents, frameOfComplex } from "./lib/mechanism2d.js";
 import { HELP, MARKOVNIKOV } from "./data/text.js";
 import { Btn, Popover, Seg, Toggle } from "./ui/parts.jsx";
 import Workspace from "./ui/Workspace.jsx";
+import LessonCheckpoints from "./ui/LessonCheckpoints.jsx";
 import EnergyProfile from "./ui/EnergyProfile.jsx";
 import FineControl from "./ui/FineControl.jsx";
 import { CompareRoutes, DiscoverRule, Stability, BromineNote, StereoCard } from "./ui/Panels.jsx";
@@ -110,6 +111,7 @@ function Shell({ config }) {
         <div className="ea-actions">
           <Btn icon={HelpCircle} onClick={() => setPop(pop === "help" ? null : "help")} on={pop === "help"} testId="help" label="Help">Help</Btn>
           <Btn icon={present ? X : Presentation} onClick={() => setPresent(!present)} on={present} testId="present" label={present ? "Exit presentation mode" : "Presentation mode"}>{present ? "Exit" : "Present"}</Btn>
+          {present && <Btn icon={BookOpenCheck} on={drawer} disabled={!( canMech )} onClick={() => setDrawer(!drawer)} testId="mechanism" label="Toggle the mechanism diagram">Mechanism</Btn>}
           <SimulationActions targetRef={frameRef} simulationId={simulationId} iconOnly />
         </div>
         {(pop === "help" || pop === "info") && <Popover title={pop === "help" ? "How to use this simulation" : "About this model"} onClose={() => setPop(null)} testId={`${pop}-popover`}><ul>{help.map((t) => <li key={t}>{t}</li>)}</ul></Popover>}
@@ -151,7 +153,7 @@ function Shell({ config }) {
       <main className={"ea-main has-left" + (learn || trayOpen ? "" : " tray-closed")} data-testid="ea-main">
         {!present && left}
         <div className="ea-center le-center">
-          <Workspace key={learn ? "learn" : "explore"} scene={scene} view={view} apiRef={apiRef} reduced={reduced} fit={learn && lesson && !lesson.steps.length ? FIT_TIGHT : FIT_WIDE} tools={!learn} message={learn ? null : msgText} nextbar={nextbar} drawer={drawerNode} below={below} present={present} />
+          <Workspace key={learn ? "learn" : "explore"} scene={scene} view={view} apiRef={apiRef} reduced={reduced} fit={learn && lesson && !lesson.steps.length ? FIT_TIGHT : FIT_WIDE} tools={!learn} message={learn ? null : msgText} nextbar={<>{learn && lesson?.steps.length > 0 && <LessonCheckpoints key={lesson.id} scene={scene} lesson={lesson}/>} {nextbar}</>} drawer={drawerNode} below={below} present={present} />
         </div>
       </main>
     </div>);

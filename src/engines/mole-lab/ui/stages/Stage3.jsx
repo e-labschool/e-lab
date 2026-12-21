@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import StageFrame from "../StageFrame.jsx";
-import { Choice, Pick, Caption, Fallback2D } from "../parts.jsx";
+import { Choice, Pick, Caption, Fallback2D, FlatDriver } from "../parts.jsx";
 import LabCanvas from "../../scene/LabCanvas.jsx";
 import Packet from "../../scene/Packet.jsx";
 import { Beaker, BEAKER, levelY } from "../../scene/Equipment.jsx";
@@ -137,7 +137,9 @@ export default function Stage3({ shell }) {
   const line = compare ? `Same final volume (${vol} cm³): twice the amount gives twice the concentration (A ${fmtFixed(info.c, 2)} vs B ${fmtFixed(infoB.c, 2)} mol dm⁻³).`
     : dissolved ? `${fmtFixed(massG, 0)} g ${formulaOf(solute)} = ${fmtMol(info.n)} mol in ${vol} cm³: c = ${fmtFixed(info.c, 2)} mol dm⁻³.` : `${fmtFixed(massG, 0)} g ${formulaOf(solute)} = ${fmtMol(info.n)} mol. Pour the packet into the water (drag it over the beaker or press Pour).`;
   const bounds = compare ? { w: 14.2, h: 5.0, cx: 0, cy: 1.6, depth: 1 } : { w: 10.4, h: 5.2, cx: 0.3, cy: 1.8, depth: 1 };
-  const fb = [{ substanceId: solute, fraction: info.packets.packets[0] ?? 0, formula: labelOf(solute), text: `${amountText(info.n)}, ${massG} g` }];
+  const fb = dissolved?[]:info.packets.packets.map(f=>({substanceId:solute,fraction:f,formula:labelOf(solute),text:amountText(f)}));
+  const vessel=(i,lab)=>({substanceId:solute,n:dissolved&&i.ok?i.n:0,volume:vol,label:lab,readout:dissolved&&i.ok?`${fmtMol(i.n)} mol · ${vol} mL · ${fmtFixed(i.c,2)} mol dm⁻³`:`${vol} mL final volume`});
+  const finishFlat=useCallback(()=>setPhase("done"),[]);
   const msg = err ? `${err}` : "";
   return (
     <StageFrame stage={3} title="Concentration"
@@ -154,7 +156,7 @@ export default function Stage3({ shell }) {
       side={<Side compare={compare} solute={solute} massG={massG} vol={vol} pouredVol={pouredVol} dissolved={dissolved} />}
       aside={null}>
       <LabCanvas reflect={shell.detail !== "low"} dark={shell.dark} reduced={shell.reduced} bounds={bounds} onSlow={shell.onSlow} testId="ml-bench" ariaLabel={`${line}. Beaker with dissolved ions.`}
-        fallback="WebGL is not available, so a 2D picture of the packet is shown." noGL={<Fallback2D items={fb} title={line} note={`Concentration ${fmtFixed(info.c, 2)} mol dm⁻³ at ${vol} mL.`} />}>
+        fallback="WebGL is not available, so a 2D picture of the packet is shown." noGL={<Fallback2D items={fb} title={line} vessels={compare?[vessel(info,"Beaker A"),vessel(infoB,"Beaker B")]:[vessel(info,dissolved?"Solution":"Water · final-volume target")]} driver={<FlatDriver active={phase==="pouring"&&!compare} onFinish={finishFlat} delay={shell.reduced?0:650}/>} note="Representative ions; final solution volume is used in c = n / V." />}>
         {compare ? <CompareScene solute={solute} a={info} b={infoB} shell={shell} />
           : <SingleScene key={`${solute}-${massG}`} solute={solute} info={info} phase={phase} setPhase={setPhaseFromScene} shell={shell} startKey={startKey} drain={drain} setDrain={setDrain} />}
       </LabCanvas>

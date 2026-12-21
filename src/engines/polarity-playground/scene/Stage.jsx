@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import GuardedFrame from "../../shared-3d/GuardedFrame.jsx";
@@ -34,10 +34,11 @@ function FitCamera({ width, height, tilt, orbit, home, center }) {
   return null;
 }
 
-export default function Stage({ testId, ariaLabel, width = 12, height = 6, tilt = 0.06, orbit = false, center, reduced = false, fallback, children, onReset, resetKey = 0, className = "pp-stage" }) {
+export default function Stage({ testId, ariaLabel, width = 12, height = 6, tilt = 0.06, orbit = false, center, reduced = false, fallback, diagram, children, onReset, resetKey = 0, className = "pp-stage" }) {
+  const [flat, setFlat] = useState(false);
   const controls = useRef(null); const home = useRef([0, 0, 10]);
   return (
-    <GuardedFrame className={className} testId={testId} ariaLabel={ariaLabel} fallback={fallback} onReset={onReset}
+    <GuardedFrame className={className} testId={testId} ariaLabel={ariaLabel} fallback={fallback} onReset={onReset} prefer2D={flat} noGL={diagram && <div className="pp-diagram" data-testid="webgl-fallback">{diagram}</div>}
       render={({ canvasKey, aa, camRef }) => (
         <Canvas key={`${canvasKey}-${resetKey}`} frameloop={reduced ? "demand" : "always"} dpr={[1, 2]} gl={{ antialias: aa, alpha: true, powerPreference: "default" }} camera={{ fov: 30, position: [0, 0, 12] }} style={{ position: "absolute", inset: 0 }}>
           <StudioLighting />
@@ -47,6 +48,6 @@ export default function Stage({ testId, ariaLabel, width = 12, height = 6, tilt 
           {children}
         </Canvas>
       )}
-    />
+    >{diagram && <button type="button" className="pp-btn pp-render-switch" data-testid="pp-render-switch" aria-pressed={flat} onClick={()=>setFlat(v=>!v)}>{flat ? "3D view" : "2D diagram"}</button>}</GuardedFrame>
   );
 }

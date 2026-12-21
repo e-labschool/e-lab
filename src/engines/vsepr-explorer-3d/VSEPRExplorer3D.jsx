@@ -1,5 +1,6 @@
 import { useCallback, useReducer, useState } from "react";
 import { FlaskConical, Hammer, Target } from "lucide-react";
+import { useIsDark } from "../mole-lab/ui/hooks.js";
 import InteractiveFrame from "../../components/interactive-shell/InteractiveFrame.jsx";
 import SimulationDashboard, { DashboardTabs, ExplainLine } from "../../components/simulation/SimulationDashboard.jsx";
 import ViewOptions from "./components/ViewOptions.jsx";
@@ -43,10 +44,11 @@ function optionItems(view, patch) {
   ];
 }
 
-/** Visual theme: "dark" (navy, matches the supplied reference image) or "light" (soft pastel). Colours are CSS variables in VSEPRExplorer.css. */
+/** Legacy navy theme constant; the live workspace follows the site theme. */
 export const VSEPR_THEME = "dark";
 
 function Workspace() {
+  const theme = useIsDark() ? "dark" : "light";
   const [tab, setTab] = useState("build");
   const [hist, dispatch] = useReducer(historyReducer, undefined, createHistory);
   const buildView = useViewState();
@@ -73,14 +75,14 @@ function Workspace() {
     : tab === "molecules" ? molecules : challenge;
 
   return (
-    <div className="vx-theme" data-vx-theme={VSEPR_THEME}>
+    <div className="vx-theme" data-vx-theme={theme}>
     <SimulationDashboard
       title="VSEPR Explorer (3D)" subtitle="S2.2 The Covalent Model" role="region" ariaLabel="VSEPR Explorer" testId="vsepr-workspace"
       onReset={parts.reset} graphShown graphWide={false} graphId="vx-right"
       tabs={(
         <DashboardTabs
           ariaLabel="VSEPR Explorer sections" idPrefix="vx-tab" value={tab} onChange={setTab} testId="vsepr-tabs"
-          tabs={TABS.map((t) => ({ ...t, testId: `tab-${t.id}`, ...TAB_STYLE[t.id] }))}
+          tabs={TABS.map((t) => ({ ...t, testId: `tab-${t.id}`, ...TAB_STYLE[t.id], ...(theme==="light"?{soft:"#eaf1ff",border:"#b9cbed",text:"#284c8c",solid:"#275ab7"}:{}) }))}
         />
       )}
       controls={<div className="vx-left" data-tab={tab} data-testid="vsepr-left">{parts.controls}</div>}

@@ -91,7 +91,7 @@ export function createState(tab = "primary") {
     a: tab === "she" ? "Zn" : "Zn", b: "Cu", nernst: false, concA: 1, concB: 1,
     soc: tab === "secondary" ? 0.8 : 1,                                       // state of charge / reactant remaining (0..1)
     extent: 0,                                                                // daniell: how far the reaction has gone (0..1)
-    elapsed: 0, cycles: 0, flat: false, full: false, note: "", reverse: false,
+    bridgeConnected: true, elapsed: 0, cycles: 0, flat: false, full: false, note: "", reverse: false,
   };
 }
 
@@ -102,7 +102,7 @@ export function tick(s, dt) {
   const next = { ...s, elapsed: s.elapsed + dt };
   if (t.layout === "she") return next;                                       // a high-resistance voltmeter: nothing is used up
   if (t.layout === "salt") {
-    if (s.load === "voltmeter" || s.reverse) return next;                                   // a voltmeter draws almost no current
+    if (s.load === "voltmeter" || s.reverse || s.bridgeConnected === false || s.extent >= 1) return next;                                   // a voltmeter draws almost no current
     const c = daniellCell(s.a, s.b); if (!c.valid) return next;
     next.extent = Math.min(1, s.extent + dt * 0.02); return next;
   }

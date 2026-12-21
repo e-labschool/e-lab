@@ -189,4 +189,18 @@ await test("SMARTBOARD: every control is a real button / input (keyboard and tou
   await gotoTab("sn2"); await pickEx("sn2-bromomethane-hydroxide"); const ctl = globalThis.__NUC_TEST.ctl(); ctl.reset(); assert.equal(ctl.cueTarget(), "nu"); ctl.moveFree([0.2, 0, 0]); assert.equal(ctl.cueTarget(), null, "dismissed after the first drag of the nucleophile");
   await gotoTab("sn1"); await tick(100); const s1 = globalThis.__NUC_TEST.ctl(); s1.reset(); assert.equal(s1.cueTarget(), "lg", "SN1: the leaving group is the first handle"); s1.setXi(1); assert.equal(s1.cueTarget(), "nu"); await gotoTab("sn2");
   for (const b of $$("button")) assert.ok(b.type === "button", "no accidental submit buttons"); const css = (await import("node:fs")).readFileSync(new URL("../src/engines/nucleophilic-substitution/NucleophilicSubstitution.css", import.meta.url), "utf8"); assert.match(css, /\.ns-stage[^{]*\{[^}]*touch-action: none/); assert.match(css, /\.ns-btn[^{]*\{[^}]*min-height: 44px/); assert.match(css, /ns-grab[^{]*\{[^}]*animation: ns-pulse/); assert.ok(!/:hover[^{]*\{[^}]*(display: ?block|visibility: ?visible|opacity: ?1)/.test(css), "no hover-only affordances"); });
+
+await test("Batch 11: Present hides the lesson list, exposes an expanded mechanism and traces paired arrows without changing SN2 progress", async () => {
+  await gotoTab("sn2"); await pickEx("sn2-bromomethane-hydroxide");
+  const ctl=globalThis.__NUC_TEST.ctl(); ctl.setXi(0); await tick(40);
+  await click(T("present")); assert.ok(!$(T("le-learnlist"))); await click(T("mechanism"));
+  assert.ok($(T("mech-drawer"))); await click(T("mech-focus")); assert.equal($(T("mech-drawer")).dataset.mechFocus,"1");
+  const before=ctl.xi; const r=$(T("mech-trace-slider"));
+  Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value").set.call(r,"0.5"); r.dispatchEvent(new window.Event("input",{bubbles:true})); await tick(60);
+  const traces=$$("[data-electrons]"); assert.equal(traces.length,2); assert.ok(traces.every(t=>t.dataset.electrons==="2"&&t.querySelectorAll("circle").length===2));
+  assert.equal(ctl.xi,before); await click(T("mech-focus")); assert.equal($(T("mech-drawer")).dataset.mechFocus,"0");
+  await click(T("mech-next")); assert.ok(!$(T("mech-trace-slider"))); assert.equal(ctl.xi,before);
+  await click(T("mech-close")); await click(T("present")); assert.equal(ctl.xi,before);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

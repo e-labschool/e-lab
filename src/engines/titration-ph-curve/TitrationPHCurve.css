@@ -70,3 +70,36 @@
 @container (max-width: 520px) {
   .tit-setup .ab-field:nth-child(-n+2) { flex: 1 1 100%; }
 }
+
+/* Batch 9: put manipulation before the apparatus and reserve space for the live curve. */
+.tit.ab-root { max-width: 1480px; grid-template-rows: none; grid-auto-rows: auto; align-content: start; gap: 10px; }
+.tit.ab-root:not(.is-viewport).ab-fixed { min-height: 0; }
+.tit.ab-root.is-viewport { max-width: none; height: auto; min-height: 100%; }
+.tit-main { grid-template-columns: minmax(200px, .8fr) minmax(0, 2.5fr); align-items: start; gap: 12px; }
+.tit-main.is-unknown { grid-template-columns: minmax(200px, .8fr) minmax(0, 2.5fr); }
+.tit-main.is-compare { grid-template-columns: minmax(0, 1fr); }
+.tit-lab { grid-template-rows: auto auto auto; align-content: start; }
+.tit-app { height: clamp(285px, 47dvh, 540px); max-height: none; width: 100%; }
+.tit-chart { grid-template-rows: none; grid-auto-rows: auto; gap: 9px; }
+.tit-h { font-size: 15px; }
+.tit-stage { height: clamp(300px, 48dvh, 660px); }
+.tit-point-reading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 13px; color: var(--ab-muted); font-size: 12px; }
+.tit-point-reading strong { color: #ffd166; font-size: 15px; font-variant-numeric: tabular-nums; }
+.tit-checkpoints { gap: 7px 12px; }
+.tit-checkpoints > strong { font-size: 13px; }
+.tit-explain { max-height: none; overflow: visible; }
+.tit-unk { overflow: visible; }
+.tit-slider { flex: 1 1 260px; }
+.tit-compare-table { table-layout: fixed; overflow-wrap: anywhere; }
+@container (max-width: 800px) {
+  .tit-main, .tit-main.is-unknown { grid-template-columns: minmax(0, 1fr); }
+  .tit-lab { grid-template-columns: minmax(120px, 180px) minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; }
+  .tit-app { grid-row: 1 / span 2; width: 100%; height: 245px; }
+  .tit-stage { height: clamp(300px, 46dvh, 450px); }
+}
+@container (max-width: 450px) {
+  .tit-lab { gap: 6px; }
+  .tit-app { height: 210px; }
+  .tit-compare-table th, .tit-compare-table td { padding: 4px; font-size: 10px; }
+  .tit-compare-table .ab-chip { font-size: 10px; }
+}
