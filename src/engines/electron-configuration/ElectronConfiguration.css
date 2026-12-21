@@ -1,0 +1,42 @@
+[data-testid="ec-root"]{container-type:inline-size}
+.ec-teacher { display:flex; flex-direction:column; min-width:0; gap:9px; }
+.ec-reveal-bar { position:relative; display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; padding:7px; background:var(--color-paper-raised); border:1px solid var(--color-line); border-radius:12px; }
+.ec-seq-button { display:grid; place-items:center; min-width:34px; height:34px; border-radius:8px; border:1px solid var(--color-line-strong,var(--color-line)); color:var(--color-ink); background:var(--color-paper-raised); }
+.ec-seq-button:hover:not(:disabled){border-color:var(--color-indigo);background:var(--color-indigo-soft)}
+.ec-seq-button:disabled{opacity:.45;cursor:not-allowed}
+.ec-seek{flex:1 1 110px;display:flex;align-items:center}
+.ec-view-settings{position:relative;flex:0 0 auto}
+.ec-view-settings[open]>div{position:absolute;z-index:10;right:0;top:100%;width:min(260px,80vw);background:var(--color-paper-raised);box-shadow:0 8px 22px rgba(15,23,42,.16)}
+.ec-config-text{padding:8px 12px;border:1px solid var(--color-line);border-radius:10px;background:var(--color-paper-raised);overflow-wrap:anywhere}
+.ec-config-text p{font-size:clamp(14px,1.35vw,20px);margin-top:3px}
+.ec-teacher-visuals { display:grid; grid-template-columns:minmax(0,1fr); gap:10px;min-width:0; }
+.ec-teacher-visuals[data-both="true"]{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}
+.ec-visual-panel { min-width:0; min-height:0; border:1px solid var(--color-line); border-radius:13px; background:var(--color-paper-raised); display:flex;flex-direction:column;gap:8px;padding:12px; }
+.ec-visual-panel h3{font-size:14px;font-weight:700;color:var(--color-ink)}
+.ec-orbitals-scroll{flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
+.ec-orbital-row{padding:3px 5px;border-radius:8px;border:1px solid transparent}
+.ec-orbital-row[data-current="true"]{border-color:var(--color-indigo);background:var(--color-indigo-soft)}
+.ec-orbital-box{width:clamp(28px,2.5vw,38px);height:clamp(30px,3vw,42px);background:var(--color-paper-raised)}
+.ec-orbital-box[data-highlight="true"]{background:var(--color-amber-soft)}
+.ec-shell-main {flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.ec-shell-diagram { display:flex; flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:0;width:100%; border-radius:11px; background:radial-gradient(ellipse,#1c3153,#0e192d 78%); padding:8px; }
+.ec-shell-svg {display:block;width:100%;max-height:410px;max-width:100%;min-height:0;flex:1; }
+.ec-shell-key {display:flex; flex-wrap:wrap;justify-content:center;gap:4px 7px;color:#c4d9f4;font-size:12px}
+.ec-shell-key span{padding:3px 7px;border:1px solid #536a8e;border-radius:8px}
+.ec-complete{border:1px solid var(--color-line);background:var(--color-paper-raised);border-radius:9px;padding:8px 12px;display:flex;flex-direction:column;gap:4px;color:var(--color-ink-soft);font-size:12px}
+.ec-teacher--viewport .ec-teacher-visuals{min-height:clamp(300px,51dvh,590px);max-height:none}
+.ec-teacher--viewport .ec-orbitals-scroll{max-height:50dvh}
+.ec-teacher--viewport .ec-shell-svg{max-height:min(54dvh,510px)}
+.ec-reveal-bar :focus-visible{outline:2px solid var(--color-indigo);outline-offset:2px}
+@container (max-width:760px){.ec-teacher-visuals[data-both="true"]{grid-template-columns:minmax(0,1fr)}.ec-view-settings[open]>div{right:0}.ec-teacher--viewport .ec-orbitals-scroll{max-height:unset}.ec-shell-svg{max-height:330px}}
+.ec-student-visuals{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
+.ec-student-visuals[data-both="true"]{grid-template-columns:minmax(0,1.75fr) minmax(220px,1fr)}
+.ec-student-visuals .ec-shell-svg{max-height:330px}
+@container (max-width:780px){.ec-student-visuals[data-both="true"]{grid-template-columns:minmax(0,1fr)}}
+
+/* Grow with the frame rather than leaving a blank strip on large displays.
+   If height is tight, the shared frame remains an accessible scroll surface. */
+[data-testid="ec-root"]:has(.ec-teacher--viewport){min-height:100%}
+.ec-teacher--viewport{flex:1 1 auto}
+.ec-teacher--viewport .ec-teacher-visuals{flex:1 1 auto}
+.ec-teacher--viewport .ec-shell-main .ec-shell-diagram{flex:1 1 auto;min-height:0}

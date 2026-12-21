@@ -11,7 +11,7 @@ const QUESTIONS = [
   { id: "gas-fill", question: "Why does a gas fill its container?", state: "gas", highlight: "Free, random translational motion" },
 ];
 
-export default function MacroMicroScene() {
+export default function MacroMicroScene({ paused = false }) {
   const [activeId, setActiveId] = useState(null);
   const active = QUESTIONS.find((q) => q.id === activeId);
 
@@ -40,7 +40,7 @@ export default function MacroMicroScene() {
           </div>
           <div>
             <p className="mb-2 text-xs font-medium uppercase tracking-wide text-[var(--color-ink-faint)]">Particle level</p>
-            <ParticleField mode={active.state} />
+            <ParticleField paused={paused} mode={active.state} />
             <p className="mt-2 text-sm font-medium" style={{ color: STATE_COLOR[active.state] }}>{active.highlight}</p>
           </div>
         </div>

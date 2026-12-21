@@ -1,3 +1,4 @@
+import { createGasTrace, drawGasObservation } from "../../components/simulation/gas-observation/motion.js";
 // Canvas 2D renderer for the Gas Laws Explorer chamber. Pure drawing: reads the
 // physics sim and never mutates it. Same visual language as the Ideal Gas
 // simulation (glass cylinder, steel piston, glossy blue particles), plus a
@@ -50,6 +51,7 @@ export function createRenderer() {
   let spriteKey = "";
   let sprites = [];
   const trails = new Map();
+  const observation = createGasTrace();
   let lastTime = 0;
 
   function getSprites(rPx, dpr) {
@@ -211,6 +213,7 @@ export function createRenderer() {
       }
       ctx.setLineDash([]);
     }
+    drawGasObservation(ctx, observation, sim, L, rPx, reducedMotion);
     ctx.restore();
 
     ctx.strokeStyle = "rgba(90,125,175,0.85)";

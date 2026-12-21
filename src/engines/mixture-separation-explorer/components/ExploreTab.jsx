@@ -1,7 +1,7 @@
 // Explore mode: any mixture x any method. A set-up step (assemble the apparatus in the right order), live run controls, a
 // particle-level view, a live thermometer / graph and an honest results panel. All chemistry comes from ../model.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Eye, FastForward, Pause, Play, RotateCcw, Wrench } from "lucide-react";
+import { FastForward, Pause, Play, RotateCcw, Wrench, StepForward } from "lucide-react";
 import { ChamberToolbar, DashPanel, PredictPopover, SliderRow, ToolButton } from "../../../components/simulation/SimulationDashboard.jsx";
 import { createFrameClock } from "../../../lib/frameTime.js";
 import { SUBSTANCES } from "../model/chem.js";
@@ -30,7 +30,7 @@ function Segmented({ options, value, onChange, label, testId }) {
       {options.map((o, i) => (
         <button key={o.id} type="button" role="radio" aria-checked={value === o.id} tabIndex={value === o.id ? 0 : -1} className="ms-seg-btn" data-testid={`${testId}-${o.id}`}
           onClick={() => onChange(o.id)}
-          onKeyDown={(e) => { const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0; if (d) { e.preventDefault(); onChange(options[(i + d + options.length) % options.length].id); } }}>
+          onKeyDown={(e) => { const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0; if (d) { e.preventDefault(); const next = (i + d + options.length) % options.length; onChange(options[next].id); e.currentTarget.parentElement.querySelectorAll('[role="radio"]')[next]?.focus(); } }}>
           {o.label}
         </button>
       ))}
@@ -38,7 +38,7 @@ function Segmented({ options, value, onChange, label, testId }) {
   );
 }
 
-export default function useExploreTab({ reduced, request }) {
+export default function useExploreTab({ reduced, request, active = true }) {
   const [mixtureId, setMixtureId] = useState(DEFAULT_MIXTURE);
   const [methodId, setMethodId] = useState(DEFAULT_METHOD);
   const [solvent, setSolvent] = useState("water");
@@ -49,7 +49,7 @@ export default function useExploreTab({ reduced, request }) {
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
   const [ctl, setCtlState] = useState(() => controlDefaults(DEFAULT_METHOD));
-  const [showParticles, setShowParticles] = useState(false);
+  const [visual, setVisual] = useState("apparatus");
   const [result, setResult] = useState(null);
   const [epoch, setEpoch] = useState(0);
   const [, setFrame] = useState(0);
@@ -58,9 +58,7 @@ export default function useExploreTab({ reduced, request }) {
   const runRef = useRef(null);
   const ctlRef = useRef(ctl);
   const speedRef = useRef(speed);
-  const playingRef = useRef(playing);
   useEffect(() => { speedRef.current = speed; }, [speed]);
-  useEffect(() => { playingRef.current = playing; }, [playing]);
 
   const mixture = getMixture(mixtureId);
   const method = getMethod(methodId);
@@ -109,16 +107,26 @@ export default function useExploreTab({ reduced, request }) {
   }, [request]);
   useEffect(() => { if (autoStart) { setAutoStart(false); begin(); } }, [autoStart, begin]);
 
+  // Keep one illustrative particle model running with the apparatus clock
+  // even while the apparatus-only view is selected. The view cannot determine
+  // the measured result or mass balance.
+  const pv = useMemo(() => makeParticleView(methodId, sample, solvent, 7), [methodId, sample, solvent, epoch]);
+  const advancePicture = useCallback((r, dt) => {
+    pv.ctl = particleCtl(methodId, r);
+    let remain = dt;
+    while (remain > 1e-8) { const h = Math.min(.05, remain); pv.step(h, pv.ctl); remain -= h; }
+  }, [pv, methodId]);
+
   // ---- The animation loop: the run model is the only writer of what the scene shows
   useEffect(() => {
-    if (stage !== "run" || !playing) return undefined;
+    if (!active || stage !== "run" || !playing) return undefined;
     const clock = createFrameClock(); let raf = 0; let n = 0;
     const tick = (now) => {
       const r = runRef.current;
       const dt = clock.tick(now);
       if (r && dt > 0 && !r.done) {
         let rem = dt * speedRef.current;
-        while (rem > 1e-9 && !r.done) { const h = Math.min(0.1, rem); r.step(h, ctlRef.current); rem -= h; }
+        while (rem > 1e-9 && !r.done) { const h = Math.min(0.1, rem); r.step(h, ctlRef.current); advancePicture(r, h); rem -= h; }
         if (r.done) { finish(); return; }
         n += 1; if (n % 2 === 0) bump();
       }
@@ -126,14 +134,26 @@ export default function useExploreTab({ reduced, request }) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [stage, playing, finish, bump]);
+  }, [active, stage, playing, finish, bump, advancePicture]);
 
   const skipToEnd = () => {
     let r = runRef.current;
     if (!r) { begin(); return; }
     const c = { ...ctlRef.current }; let g = 0;
     while (!r.done && g++ < 8000) { autoControls(methodId, r, c, sample); r.step(0.25, c); }
-    finish();
+    ctlRef.current = c; setCtlState(c);
+    if (r.done) { setVisual("apparatus"); finish(); } else { setPlaying(false); bump(); }
+  };
+
+  // A short, explicit step while paused advances the same apparatus run,
+  // using the student's current settings (not automatic completion controls).
+  const stepRun = () => {
+    const r = runRef.current;
+    if (stage !== "run" || playing || !r || r.done) return;
+    for (let i = 0; i < 5 && !r.done; i++) { r.step(0.1, ctlRef.current); advancePicture(r, 0.1); }
+    // The particle picture explains the mechanism, not measured composition.
+    if (!r.done) bump();
+    else finish();
   };
 
   const act = (fn) => { const r = runRef.current; if (!r || r.done) return; fn(r); if (r.done) finish(); else bump(); };
@@ -145,10 +165,6 @@ export default function useExploreTab({ reduced, request }) {
     if (res.ok) { setPlaced((p) => p + 1); setFeedback({ ok: true, text: res.why }); } else setFeedback({ ok: false, text: res.why });
   };
   const assembleAll = () => { setPlaced(nSteps); setFeedback({ ok: true, text: "Apparatus assembled for you. Check each part in the picture, then press Start." }); };
-
-  // ---- Particle view
-  const pv = useMemo(() => makeParticleView(methodId, sample, solvent, 7), [methodId, sample, solvent, epoch]);
-  const getCtl = useCallback(() => particleCtl(methodId, runRef.current ?? undefined), [methodId]);
 
   // ---- Predict
   const predicted = useMemo(() => (revealed ? runToEnd(methodId, sample, { solvent, plates }).result : null), [revealed, methodId, sample, solvent, plates]);
@@ -221,14 +237,31 @@ export default function useExploreTab({ reduced, request }) {
   const sceneLabel = `${method.label} of ${mixture.name.toLowerCase()}: ${stage === "setup" ? `${placed} of ${nSteps} parts in place` : stage === "run" ? "running" : "finished"}`;
   const chamber = (
     <div className="ms-chamber" data-testid="ms-chamber" data-stage={stage} data-reduced={reduced ? "true" : "false"}>
-      <div className="ms-stage"><Scene placed={placed} stage={sceneStage} view={view} ctl={ctl} sample={sample} method={methodId} run={run} solvent={solvent} label={sceneLabel} /></div>
+      <div className="ms-visual-head">
+        <ol className="ms-flow" aria-label="Experiment stage">
+          {[["setup","Set up"],["run","Separate"],["done","Results"]].map(([id, label], i) => (
+            <li key={id} aria-current={stage === id ? "step" : undefined} data-state={stage === id ? "current" : ["setup","run","done"].indexOf(stage) > i ? "complete" : "next"}>{label}</li>
+          ))}
+        </ol>
+        <Segmented options={[{ id:"apparatus",label:"Apparatus" }, { id:"particles",label:"Particles" }, { id:"both",label:"Both" }]} value={visual} onChange={setVisual} label="Main visual" testId="ms-visual" />
+      </div>
+      <div className="ms-visual-area" data-view={visual}>
+        {visual !== "particles" && <div className="ms-stage" data-paused={stage !== "run" || !playing ? "true" : "false"}><Scene placed={placed} stage={sceneStage} view={view} ctl={ctl} sample={sample} method={methodId} run={run} solvent={solvent} label={sceneLabel} /></div>}
+        {visual !== "apparatus" && <div className="ms-particle-stage" data-testid="ms-particles">
+          <div className="ms-particle-head"><b>Particle view</b><span>{["dissolve","crystallisation"].includes(methodId) ? "Salt–water principle example" : "Illustrative · not to scale"}</span></div>
+          <div className="ms-particle-surface"><ParticleCanvas view={pv} externallyDriven reduced={reduced} fit label={`Particle-level picture of ${method.label.toLowerCase()}`} /></div>
+          <Legend view={pv} />
+          <p className="ms-caption"><Rich text={particleCaption(methodId, run, sample)} /> {stage === "done" && "Frozen illustration; see Results for the model composition."}</p>
+        </div>}
+      </div>
       <ChamberToolbar>
+        {stage === "setup" && !setupDone && <ToolButton icon={<Wrench size={15} aria-hidden="true" />} label="Assemble" title="Assemble the apparatus automatically" onClick={assembleAll} testId="ms-assemble-tool" />}
         {stage === "setup" && <ToolButton primary icon={<Play size={15} aria-hidden="true" />} label="Start" title={setupDone ? "Start the experiment" : "Finish the set-up first (or press Assemble for me)"} disabled={!setupDone} onClick={begin} testId="ms-start-tool" />}
         {stage === "run" && <ToolButton primary icon={playing ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />} label={playing ? "Pause" : "Play"} onClick={() => setPlaying((p) => !p)} testId="ms-play" />}
         {stage === "run" && <ToolButton icon={<FastForward size={15} aria-hidden="true" />} label="Skip to end" title="Run to the end using careful settings" onClick={skipToEnd} testId="ms-skip" />}
         {stage === "done" && <ToolButton primary icon={<RotateCcw size={15} aria-hidden="true" />} label="Run again" onClick={begin} testId="ms-again-tool" />}
         <ToolButton icon={<span className="ms-speed" aria-hidden="true">{speed}×</span>} label="Speed" title={`Animation speed ${speed}×. Press to change.`} ariaLabel={`Animation speed ${speed} times. Press to change.`} onClick={() => setSpeed((s) => SPEEDS[(SPEEDS.indexOf(s) + 1) % SPEEDS.length])} testId="ms-speed" disabled={stage !== "run"} />
-        <ToolButton icon={<Eye size={15} aria-hidden="true" />} label="Particles" title="Show what the particles are doing" pressed={showParticles} onClick={() => setShowParticles((v) => !v)} testId="ms-particles-toggle" />
+        {stage === "run" && !playing && <ToolButton icon={<StepForward size={15} aria-hidden="true" />} label="Step" title="Advance the experiment by half an animation second" onClick={stepRun} testId="ms-step" />}
       </ChamberToolbar>
     </div>
   );
@@ -243,14 +276,6 @@ export default function useExploreTab({ reduced, request }) {
   const graph = (
     <div className="ms-right" data-testid="ms-right">
       {stage === "done" && result && <Results result={result} methodId={methodId} runView={run.view} />}
-      {showParticles && (
-        <section className="ms-card" aria-label="Particle view" data-testid="ms-particles">
-          <h3 className="ms-h3">Particle view</h3>
-          <ParticleCanvas view={pv} getCtl={getCtl} paused={stage === "run" ? !playing : false} reduced={reduced} label={`Particle-level picture of ${method.label.toLowerCase()}`} />
-          <Legend view={pv} />
-          <p className="ms-caption"><Rich text={particleCaption(methodId, run, sample)} /></p>
-        </section>
-      )}
       {hasGraph && (
         <section className="ms-card" aria-label="Temperature graph" data-testid="ms-graph-card">
           <h3 className="ms-h3">Temperature against time</h3>
@@ -281,7 +306,7 @@ export default function useExploreTab({ reduced, request }) {
   );
 
   const reset = () => {
-    setMixtureId(DEFAULT_MIXTURE); setMethodId(DEFAULT_METHOD); setSolvent("water"); setPlates(6); setSpeed(1); setShowParticles(false);
+    setMixtureId(DEFAULT_MIXTURE); setMethodId(DEFAULT_METHOD); setSolvent("water"); setPlates(6); setSpeed(1); setVisual("apparatus");
     runRef.current = null; setStage("setup"); setResult(null); setFeedback(null); setPlaying(true); setPlaced(0); setRevealed(false);
     ctlRef.current = controlDefaults(DEFAULT_METHOD); setCtlState(ctlRef.current); setEpoch((e) => e + 1);
   };

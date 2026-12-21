@@ -5,7 +5,7 @@ import { STATE_COLOR } from "../data/stateContent.js";
 
 const STATES = ["solid", "liquid", "gas"];
 
-export default function TemperatureScene() {
+export default function TemperatureScene({ paused = false }) {
   const [temperature, setTemperature] = useState(50);
   const [trailsOn, setTrailsOn] = useState(false);
 
@@ -19,7 +19,7 @@ export default function TemperatureScene() {
         {STATES.map((state) => (
           <div key={state}>
             <p className="mb-1.5 text-sm font-medium" style={{ color: STATE_COLOR[state] }}>{state[0].toUpperCase() + state.slice(1)}</p>
-            <ParticleField mode={state} temperature={temperature} trackParticle={trailsOn} autoTrack={trailsOn} showTrail={trailsOn} />
+            <ParticleField paused={paused} mode={state} temperature={temperature} trackParticle={trailsOn} autoTrack={trailsOn} showTrail={trailsOn} />
           </div>
         ))}
       </div>
@@ -43,7 +43,7 @@ export default function TemperatureScene() {
         </div>
         <button
           type="button"
-          onClick={() => setTrailsOn((v) => !v)}
+          aria-pressed={trailsOn} onClick={() => setTrailsOn((v) => !v)}
           className={`rounded-md border px-3.5 py-1.5 text-sm transition-colors ${trailsOn ? "border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]" : "border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}
         >
           Show motion trails

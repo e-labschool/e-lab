@@ -46,6 +46,7 @@ export function makeParticleView(methodId, sample, solvent = "water", seed = 7) 
 export function particleCtl(methodId, run) {
   const v = run?.view ?? {};
   const kind = kindFor(methodId);
+  if (kind === "settle") return { progress: clamp(v.pouredFrac ?? 0,0,1), settle: clamp(v.settle ?? 0,0,1), mode: v.mode ?? "none" };
   if (kind === "sieve") {
     const prog = methodId === "decanting" ? clamp(v.pouredFrac ?? 0, 0, 1) : v.V ? clamp(v.poured / v.V, 0, 1) : clamp(v.poured ?? 0, 0, 1);
     return { progress: prog, T: 293 };
@@ -67,6 +68,7 @@ export function particleCtl(methodId, run) {
 export function particleCaption(methodId, run, sample) {
   const v = run?.view ?? {};
   switch (kindFor(methodId)) {
+    case "settle": return v.mode === "layers" ? "Immiscible liquids form layers. Pour off the less dense top layer; the real boundary can mix." : v.mode === "none" ? "Without a settled solid or separate liquid layer, pouring does not separate the mixture." : "Dense insoluble grains settle. Pour the liquid above into a second beaker. Some liquid or stirred-up grains may be left behind or carried over.";
     case "sieve": return "Paper fibres leave gaps (pores). Water molecules and ions are tiny and pass through; sand grains are far bigger than the pores and are held back.";
     case "vapour":
       if (methodId === "sublimation") return "Iodine molecules are held only by weak London forces, so warming lets them leave the solid directly as vapour. Sand (a giant lattice) stays put.";

@@ -1,3 +1,4 @@
+import { motionRate } from "../../../components/simulation/gas-observation/motion.js";
 import { useEffect, useRef } from "react";
 import { createRenderer } from "../render.js";
 
@@ -13,6 +14,7 @@ export default function GasCanvas({ sim, reducedMotion, label }) {
     const canvas = canvasRef.current;
     if (!wrap || !canvas) return undefined;
     const ctx = canvas.getContext("2d");
+    if (!ctx) return undefined;
     const renderer = createRenderer();
     const view = { cssW: 300, cssH: 300, dpr: 1, reducedMotion };
 
@@ -36,7 +38,7 @@ export default function GasCanvas({ sim, reducedMotion, label }) {
     const frame = (now) => {
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
-      sim.advance(dt);
+      sim.advance(dt * motionRate(sim.display.motionRate));
       renderer.draw(ctx, sim, view);
       raf = requestAnimationFrame(frame);
     };

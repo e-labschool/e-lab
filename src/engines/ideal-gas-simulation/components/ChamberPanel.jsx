@@ -1,3 +1,4 @@
+import GasObservationTools from "../../../components/simulation/gas-observation/GasObservationTools.jsx";
 import { useEffect, useState } from "react";
 import { Pause, Play, TriangleAlert } from "lucide-react";
 import { DashPanel } from "../../../components/simulation/SimulationDashboard.jsx";
@@ -65,7 +66,7 @@ export function OutsideIdealBanner({ state, units = IB_UNITS }) {
 /** "Pressure from collisions": the momentum the particles hand to the piston per second, compared with the kinetic value of the
  *  same particles. Polled (not per-frame) so it is readable and cheap. In the picture the pressure really IS this wall impact rate;
  *  the number on the pressure slider comes from PV = nRT (or van der Waals), which this gauge should agree with in the ideal case. */
-export function WallGauge({ sim, real }) {
+export function WallGauge({ sim, real, playing = true }) {
   const [w, setW] = useState(null);
   useEffect(() => {
     const id = setInterval(() => setW(sim.getWallStats()), 450);
@@ -79,13 +80,13 @@ export function WallGauge({ sim, real }) {
         + "The percentage compares that with the value from the particles' own kinetic energy (ideal gas of points = 100 %). With about 50 particles it flickers by roughly 10 %; "
         + (real ? "in the real-gas picture attractions and finite size shift it." : "finite particle size adds a few percent.")}>
       <span className="ig-wall-title">Pressure from collisions</span>
-      <span className="ig-wall-row"><b data-testid="wall-hits">{Math.round(w.hitsPerSec)}</b> piston hits per s</span>
-      <span className="ig-wall-row"><b data-testid="wall-ratio">{pct} %</b> of the kinetic value{!w.steady ? " (piston moving)" : ""}</span>
+      <span className="ig-wall-row"><b data-testid="wall-hits">{Math.round(w.hitsPerSec)}</b> piston hits per model s</span>
+      <span className="ig-wall-row"><b data-testid="wall-ratio">{pct} %</b> of the kinetic value{!playing ? " (paused)" : !w.steady ? " (piston moving)" : ""}</span>
     </div>
   );
 }
 
-export default function ChamberPanel({ sim, state, reducedMotion, playing, onTogglePlay, units = IB_UNITS, showWall = true }) {
+export default function ChamberPanel({ sim, state, reducedMotion, playing, onTogglePlay, units = IB_UNITS, showWall = true, display = sim.display, onDisplay = () => {} }) {
   const real = state.mode === "real";
   const label = `Gas cylinder with ${state.N} drawn particles, ${Number(state.T.toFixed(2))} kelvin, ${fmtVolume(state.V, units)} ${unitLabelV(units) === "L" ? "litres" : "cubic decimetres"}, ${real ? "real" : "ideal"} gas. The piston scale is labelled in ${unitLabelV(units)}.`;
   return (
@@ -94,7 +95,7 @@ export default function ChamberPanel({ sim, state, reducedMotion, playing, onTog
         <GasCanvas sim={sim} reducedMotion={reducedMotion} label={label} />
         <DeviationBadge state={state} />
         <OutsideIdealBanner state={state} units={units} />
-        {showWall && <WallGauge sim={sim} real={real} />}
+        {showWall && <WallGauge sim={sim} real={real} playing={playing} />}
         <button
           type="button" className="sd-chamber-btn" onClick={onTogglePlay} data-testid="play-pause"
           aria-label={playing ? "Pause simulation" : "Play simulation"} title={playing ? "Pause simulation" : "Play simulation"}
@@ -105,6 +106,7 @@ export default function ChamberPanel({ sim, state, reducedMotion, playing, onTog
           Illustrative particle picture, not molecular dynamics. {real ? "Finite-size molecules with a short-range attraction." : "Point-like particles, elastic collisions, no forces."} 1 particle = 0.01 mol.
         </p>
       </div>
+      <GasObservationTools display={display} onDisplay={onDisplay} reducedMotion={reducedMotion} />
     </DashPanel>
   );
 }

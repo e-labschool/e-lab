@@ -53,6 +53,7 @@ export default function EnergyControl({ atomState, suppliedEnergy, onChangeSuppl
             {inputMode === "slider" ? (
               <>
                 <input
+                  disabled={disabled}
                   type="range"
                   min={0}
                   max={SLIDER_MAX}
@@ -67,6 +68,7 @@ export default function EnergyControl({ atomState, suppliedEnergy, onChangeSuppl
               </>
             ) : (
               <input
+                disabled={disabled}
                 type="number"
                 min={0}
                 step="any"
@@ -81,6 +83,18 @@ export default function EnergyControl({ atomState, suppliedEnergy, onChangeSuppl
             <p className="mt-1.5 text-xs text-[var(--color-ink-soft)]">Supplied: <strong>{Math.round(suppliedEnergy).toLocaleString()} kJ mol&#8315;&#185;</strong></p>
           </div>
 
+          {prediction && Number.isFinite(ie) && ie>0 && <div className="ie-threshold-meter" data-testid="ie-threshold" data-enough={suppliedEnergy>=ie?"true":"false"}>
+            <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-[var(--color-ink)]"><strong>Energy threshold</strong><span>{suppliedEnergy>=ie?"Enough energy":"Below threshold"}</span></div>
+            <div className="ie-threshold-track" role="img" aria-label={`Supplied energy is ${Math.round(suppliedEnergy/ie*100)} percent of the energy required`}>
+              <div className="ie-threshold-fill" data-enough={suppliedEnergy>=ie?"true":"false"} style={{width:`${Math.max(0,Math.min(100,suppliedEnergy/ie*100/1.5))}%`}}/>
+              <div className="ie-threshold-mark" aria-hidden="true"/>
+            </div>
+            <div className="flex justify-between text-[10px] text-[var(--color-ink-soft)]"><span>0</span><span>Required: {ie.toLocaleString()} kJ mol⁻¹</span><span>150%</span></div>
+            <div className="ie-threshold-actions">
+              <button type="button" disabled={disabled} onClick={()=>onChangeSupplied(Math.floor(ie*.9))} data-testid="ie-below-threshold">Try 90%</button>
+              <button type="button" disabled={disabled} onClick={()=>onChangeSupplied(ie)} data-testid="ie-set-threshold">Set exact threshold</button>
+            </div>
+          </div>}
           <button
             type="button"
             onClick={onSupply}

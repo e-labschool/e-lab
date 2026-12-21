@@ -4,6 +4,7 @@ function ToggleRow({ label, value, onChange }) {
   return (
     <button
       type="button"
+      aria-pressed={value}
       onClick={() => onChange(!value)}
       className="flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-2 text-sm text-[var(--color-ink-soft)] transition-colors hover:bg-[var(--color-indigo-soft)] hover:text-[var(--color-ink)]"
     >

@@ -14,7 +14,7 @@ const VISUAL_PROPS = {
 
 const TONE = { no: "no", oversimplified: "warn" };
 
-export default function MisconceptionsScene({ forceToken }) {
+export default function MisconceptionsScene({ forceToken, paused = false }) {
   return (
     <div className="flex flex-col gap-6">
       <SceneQuestion eyebrow="Discussion">Are these particle diagrams correct?</SceneQuestion>
@@ -22,7 +22,7 @@ export default function MisconceptionsScene({ forceToken }) {
       <div className="grid gap-5 sm:grid-cols-2">
         {MISCONCEPTIONS.map((m) => (
           <div key={m.id} className="rounded-md border border-[var(--color-line)] p-4">
-            <ParticleField {...VISUAL_PROPS[m.visual]} />
+            <ParticleField {...VISUAL_PROPS[m.visual]} paused={paused || Boolean(VISUAL_PROPS[m.visual]?.paused)} />
             <p className="mt-3 text-sm text-[var(--color-ink-soft)]">{m.prompt}</p>
             <div className="mt-2.5">
               <RevealChip label="Correct?" forceToken={forceToken}>

@@ -4,11 +4,15 @@ import { OrbitControls } from "@react-three/drei";
 import { Box } from "lucide-react";
 import { PALETTE } from "../data/palette.js";
 
-function detectWebGL() {
+export function detectWebGL() {
   if (typeof window === "undefined") return false;
   try {
     const canvas = document.createElement("canvas");
-    return Boolean(window.WebGLRenderingContext && (canvas.getContext("webgl") || canvas.getContext("experimental-webgl")));
+    if (!window.WebGL2RenderingContext) return false;
+    const gl = canvas.getContext("webgl2");
+    const available = Boolean(gl);
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return available;
   } catch {
     return false;
   }
@@ -23,8 +27,7 @@ function isMobileViewport() {
  * bar can offer a single "Reset View" action instead of a second, floating
  * button duplicating the same job.
  */
-const ParticleChamber = forwardRef(function ParticleChamber({ children, height = 420, fallbackDescription, label }, ref) {
-  const webglAvailable = useMemo(() => detectWebGL(), []);
+const ParticleChamber = forwardRef(function ParticleChamber({ children, height = 420, fallbackDescription, label, webglAvailable = true }, ref) {
   const mobile = useMemo(() => isMobileViewport(), []);
   const controlsRef = useRef(null);
 

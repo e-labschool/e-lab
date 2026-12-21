@@ -25,8 +25,10 @@ function TopTabBar({ tabs, role }) {
       <div className="portal-header-inner">
         <div className="portal-brand">
           <Wordmark to={home} homeLabel="e-Lab home" />
-          <NavLink to={home} end aria-label="Home" title="Home" className={({isActive})=>`portal-home-icon ${isActive ? "is-active" : ""}`}>Home</NavLink>
-          <button type="button" onClick={back} disabled={atHome} aria-label="Go back" title="Back" className="portal-back"><ArrowLeft size={16} aria-hidden="true"/></button>
+          <div className="portal-home-actions">
+            <button type="button" onClick={back} disabled={atHome} aria-label="Go back" title="Back" className="portal-back"><ArrowLeft size={16} aria-hidden="true"/></button>
+            <NavLink to={home} end aria-label="Home" title="Home" className={({isActive})=>`portal-home-icon ${isActive ? "is-active" : ""}`}>Home</NavLink>
+          </div>
         </div>
         <nav className="portal-nav" aria-label={`${role} navigation`}>
           {tabs.map((tab) => <NavLink key={tab.to} to={tab.to} end={tab.end} data-tone={tab.tone} className={({isActive})=>`portal-tab portal-tone ${isActive ? "is-active" : ""}`}><tab.icon size={16} aria-hidden="true"/>{tab.label}</NavLink>)}

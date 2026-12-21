@@ -5,7 +5,7 @@ import ConclusionBadge from "../components/ConclusionBadge.jsx";
 import PredictChoice from "../components/PredictChoice.jsx";
 import SceneQuestion from "../components/SceneQuestion.jsx";
 
-export default function DiffusionScene({ forceToken }) {
+export default function DiffusionScene({ forceToken, paused = false }) {
   const [tab, setTab] = useState("gas");
   const [mixed, setMixed] = useState(false);
   const [diffusing, setDiffusing] = useState(false);
@@ -30,7 +30,7 @@ export default function DiffusionScene({ forceToken }) {
 
       {tab === "gas" ? (
         <div className="flex flex-col gap-4">
-          <ParticleField mode="gas" twoSpecies mixed={mixed} />
+          <ParticleField paused={paused} mode="gas" twoSpecies mixed={mixed} />
           {!guessedGas && (
             <PredictChoice
               question="what happens to the two gases when the divider is removed?" correct="mix" onSkip={mixed ? undefined : () => setGuessedGas(true)} testId="predict-diffusion"
@@ -49,7 +49,7 @@ export default function DiffusionScene({ forceToken }) {
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          <ParticleField mode="liquid" dyeCount={diffusing ? 4 : 0} />
+          <ParticleField paused={paused} mode="liquid" dyeCount={diffusing ? 4 : 0} />
           {!diffusing ? (
             <button type="button" onClick={() => setDiffusing(true)} className="self-start rounded-md bg-[var(--color-ink)] px-4 py-2 text-sm text-[var(--color-paper)]">
               Add coloured solute

@@ -5,7 +5,7 @@ import { COMPARE_TABLE, STATE_COLOR } from "../data/stateContent.js";
 
 const STATES = ["solid", "liquid", "gas"];
 
-export default function CompareScene({ forceToken }) {
+export default function CompareScene({ forceToken, paused = false }) {
   return (
     <div className="flex flex-col gap-6">
       <SceneQuestion eyebrow="Compare">Solid, liquid and gas &mdash; side by side.</SceneQuestion>
@@ -16,7 +16,7 @@ export default function CompareScene({ forceToken }) {
             <p className="mb-1.5 text-sm font-medium" style={{ color: STATE_COLOR[state] }}>
               {state[0].toUpperCase() + state.slice(1)}
             </p>
-            <ParticleField mode={state} />
+            <ParticleField paused={paused} mode={state} />
           </div>
         ))}
       </div>

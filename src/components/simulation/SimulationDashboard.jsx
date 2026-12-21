@@ -45,7 +45,7 @@ function useBoxClass(ref) {
  */
 export default function SimulationDashboard({
   title, subtitle, subtitleLong, tabs, onReset, headerExtra,
-  graphShown = false, graphWide = false, onGraphToggle, graphId = "sd-graph",
+  graphShown = false, graphWide = false, onGraphToggle, graphId = "sd-graph", graphLabel = "Graph",
   settings, settingsLabel = "Settings", onSettingsOpenChange,
   controls, chamber, graph, live, predict, explain,
   role, ariaLabel, testId = "workspace", id, focusEnabled = true,
@@ -96,9 +96,9 @@ export default function SimulationDashboard({
             <button
               type="button" className="sd-btn sd-btn--toggle" onClick={onGraphToggle}
               aria-pressed={graphShown} aria-controls={graphId} data-testid="graph-toggle"
-              title={graphShown ? "Hide the graph" : "Show the graph beside the experiment"}
+              title={graphShown ? `Hide the ${graphLabel.toLowerCase()}` : `Show the ${graphLabel.toLowerCase()} beside the experiment`}
             >
-              <BarChart3 size={14} aria-hidden="true" /> {graphShown ? "Hide Graph" : "Show Graph"}
+              <BarChart3 size={14} aria-hidden="true" /> {graphShown ? "Hide" : "Show"} {graphLabel}
             </button>
           )}
           {onReset && (

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BookOpen, FlaskConical, Target, HelpCircle } from "lucide-react";
 import InteractiveFrame from "../../components/interactive-shell/InteractiveFrame.jsx";
 import SimulationDashboard, { DashboardTabs, ExplainLine, HeaderPopover, LiveStrip, PopoverSection } from "../../components/simulation/SimulationDashboard.jsx";
@@ -50,18 +50,20 @@ function Workspace() {
   const reduced = useReducedMotion();
   const [tab, setTab] = useState("explore");
   const [request, setRequest] = useState(null);
+  const [detailsShown, setDetailsShown] = useState(true);
   const watch = useCallback((see) => { setRequest({ ...see, nonce: Date.now() }); setTab("explore"); }, []);
-  const explore = useExploreTab({ reduced, request });
+  const explore = useExploreTab({ reduced, request, active: tab === "explore" });
   const challenge = useChallengeTab();
   const quiz = useQuizTab({ onWatch: watch });
   const parts = tab === "explore" ? explore : tab === "challenge" ? challenge : quiz;
-  const resetAll = () => { explore.reset(); challenge.reset(); quiz.reset(); setRequest(null); };
+  useEffect(() => { if (explore.state.stage === "done") setDetailsShown(true); }, [explore.state.stage]);
+  const resetAll = () => { explore.reset(); challenge.reset(); quiz.reset(); setRequest(null); setDetailsShown(true); };
 
   return (
     <div className="ms-theme" data-reduced={reduced ? "true" : "false"}>
       <SimulationDashboard
         title="Mixture Separation Explorer" subtitle="Choose a mixture and a method, then watch the apparatus separate it" subtitleLong="S1.1 Mixtures: choose a mixture and a method, then watch the apparatus separate it"
-        role="region" ariaLabel="Mixture Separation Explorer" testId="ms-workspace" onReset={resetAll} graphShown graphWide={false} graphId="ms-right-col"
+        role="region" ariaLabel="Mixture Separation Explorer" testId="ms-workspace" onReset={resetAll} graphShown={tab !== "explore" || detailsShown} graphWide={false} graphId="ms-right-col" graphLabel="Details" onGraphToggle={tab === "explore" ? () => setDetailsShown(v => !v) : undefined}
         headerExtra={<Objectives />}
         tabs={<DashboardTabs ariaLabel="Mixture Separation Explorer modes" idPrefix="ms-tab" value={tab} onChange={setTab} testId="ms-tabs" segmented tabs={TABS.map((t) => ({ ...t, testId: `tab-${t.id}` }))} controls="ms-panel-body" />}
         controls={<div className="ms-col ms-col--left" id="ms-panel-body" role="tabpanel" aria-labelledby={`ms-tab-${tab}`} data-tab={tab}>{parts.controls}</div>}

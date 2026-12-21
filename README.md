@@ -184,3 +184,32 @@ remain applicable.
 improve responsive screen use, add reversible Focus controls to selected engines,
 and retain the Batch 1–9 features and deployment prerequisites. Fresh browser
 visual QA is a required staging follow-up; no science-engine redesign is included.
+
+## Current cumulative release — Simulation 2.0, Phase 2 / Part 1
+
+[Matter and particle animation](docs/SIMULATION_2_PHASE_2.md) improves Explore Matter & States,
+Particle Model Visualizer, and Phase Change & Heating Curve, based on the Phase 1 presentation
+foundation. All earlier Batch 1–9 prerequisites are unchanged. Real browser visual QA remains a
+required staging task.
+
+## Current cumulative release — Simulation 2.0, Phase 2 / Batch 2
+
+[Mixtures, gases and navigation](docs/SIMULATION_2_PHASE_2_BATCH_2.md) expands the
+central mixture particle view, introduces gas observation tools, corrects the
+decanting particle diagram, and revises the protected portal header to logo,
+Back, Home, feature tabs. Earlier release deployment prerequisites remain in
+force; real browser visual QA is still a staging requirement.
+
+## Current cumulative release — Simulation 2.0, Phase 2 / Batch 3
+
+[Atomic structure and ionization](docs/SIMULATION_2_PHASE_2_BATCH_3.md) enhances
+Build an Atom, Electron Configuration Explorer and Ionization Energy Explorer,
+with aligned scientific visuals and reversible presentation controls. Earlier
+deployment requirements remain in force; browser visual QA is still required.
+
+## Current cumulative release — Simulation 2.0, Phase 2 / Batch 4
+
+[Waves, orbitals and atomic spectra](docs/SIMULATION_2_PHASE_2_BATCH_4.md) adds
+a larger wave observation stage, sampled orbital slices and accumulation, and a
+linked photon/energy/spectroscope experiment. All earlier deployment prerequisites
+still apply. Real-browser visual QA remains a staging requirement.

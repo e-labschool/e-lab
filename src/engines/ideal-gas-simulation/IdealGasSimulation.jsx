@@ -62,7 +62,7 @@ function IdealGasWorkspace() {
   const units = useMemo(() => ({ pressure: UNIT_SYSTEMS[unitSystem].pressure, volume: UNIT_SYSTEMS[unitSystem].volume }), [unitSystem]);
 
   useEffect(() => { sim.setControls(controls); }, [sim, controls]);
-  useEffect(() => { sim.setDisplay({ ...display, volumeLabel: unitLabelV(units) }); }, [sim, display, units]);
+  useEffect(() => { sim.setDisplay({ motionRate: 1, observeParticle: false, ...display, volumeLabel: unitLabelV(units) }); }, [sim, display, units]);
   useEffect(() => { sim.setPaused(!playing); }, [sim, playing]);
   useEffect(() => { sim.setInstant(reducedMotion); }, [sim, reducedMotion]);
 
@@ -193,7 +193,7 @@ function IdealGasWorkspace() {
         />
       }
       controls={<ControlsPanel controls={controls} state={readings} onChange={handleControls} units={units} onRecord={handleRecord} readingCount={readingsState.rows.length} />}
-      chamber={<ChamberPanel sim={sim} state={readings} reducedMotion={reducedMotion} playing={playing} onTogglePlay={() => setPlaying((p) => !p)} units={units} showWall={display.wallGauge} />}
+      chamber={<ChamberPanel sim={sim} state={readings} reducedMotion={reducedMotion} playing={playing} onTogglePlay={() => setPlaying((p) => !p)} units={units} showWall={display.wallGauge} display={display} onDisplay={handleDisplay} />}
       graph={
         <DashPanel ariaLabel="Real vs Ideal Gas Behaviour" grow testId="graph-panel">
           <MiniSwitch fill options={[{ id: "theory", label: "Z vs P graph" }, { id: "readings", label: `My readings (${readingsState.rows.length})` }]} value={view} onChange={setView} ariaLabel="Graph source" testId="view-switch" />

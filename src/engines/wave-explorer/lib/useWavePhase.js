@@ -29,7 +29,7 @@ function visualCyclesPerSecond(wavelengthNm) {
  * under reduced motion (a fixed frame is shown; the calling component
  * is responsible for rendering that frame meaningfully rather than
  * simply freezing mid-animation). */
-export function useWavePhase({ wavelengthNm, paused, cyclesPerSecond: cpsOverride }) {
+export function useWavePhase({ wavelengthNm, paused, cyclesPerSecond: cpsOverride, stepSignal = 0 }) {
   const [phase, setPhase] = useState(0);
   const [cycleCount, setCycleCount] = useState(0);
   const rafRef = useRef(null);
@@ -37,6 +37,16 @@ export function useWavePhase({ wavelengthNm, paused, cyclesPerSecond: cpsOverrid
   const phaseAccumRef = useRef(0);
   const lastCycleRef = useRef(0);
 
+  const lastStep=useRef(stepSignal);
+  useEffect(()=>{
+    if(lastStep.current===stepSignal)return;
+    const steps=Math.max(0,stepSignal-lastStep.current);
+    lastStep.current=stepSignal;
+    phaseAccumRef.current+=steps*Math.PI/4;
+    setPhase(phaseAccumRef.current);
+    const whole=Math.floor(phaseAccumRef.current/(2*Math.PI));
+    if(whole>lastCycleRef.current){const delta=whole-lastCycleRef.current;lastCycleRef.current=whole;setCycleCount(c=>c+delta);}
+  },[stepSignal]);
   useEffect(() => {
     if (paused) {
       lastTimeRef.current = null;
@@ -50,8 +60,9 @@ export function useWavePhase({ wavelengthNm, paused, cyclesPerSecond: cpsOverrid
         setPhase(phaseAccumRef.current);
         const wholecycles = Math.floor(phaseAccumRef.current / (2 * Math.PI));
         if (wholecycles > lastCycleRef.current) {
+          const delta=wholecycles-lastCycleRef.current;
           lastCycleRef.current = wholecycles;
-          setCycleCount((c) => c + 1);
+          setCycleCount((c) => c + delta);
         }
       }
       lastTimeRef.current = time;

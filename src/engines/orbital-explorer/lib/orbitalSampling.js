@@ -117,7 +117,8 @@ export function sampleOrbitalPoints(n, l, orbitalType, count, rng, maxAttempts =
     } else {
       let found = false;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        const tc = Math.acos(1 - 2 * rng());
+        // Propose theta uniformly: the sin(theta) Jacobian is already in h.
+        const tc = Math.PI * rng();
         const pc = 2 * Math.PI * rng();
         const Y = angularWavefunction(orbitalType, tc, pc);
         const h = Y * Y * Math.sin(tc);

@@ -1,3 +1,4 @@
+import { createGasTrace, drawGasObservation } from "../../components/simulation/gas-observation/motion.js";
 // Canvas 2D renderer for the Ideal Gas Simulation. Pure drawing: reads the
 // model (model.js) and never mutates it. Created once per canvas; holds only
 // render-side caches (sprites, trail history).
@@ -49,6 +50,7 @@ export function createRenderer() {
   let spriteKey = "";
   let sprites = [];
   const trails = new Map();
+  const observation = createGasTrace();
   let lastTime = 0;
 
   function getSprites(rPx, dpr) {
@@ -205,6 +207,7 @@ export function createRenderer() {
       }
       ctx.setLineDash([]);
     }
+    drawGasObservation(ctx, observation, sim, L, rPx, reducedMotion);
     ctx.restore();
 
     // glass front: bottom rim arc, side walls, gloss, top rim

@@ -7,7 +7,7 @@ import SceneQuestion from "../components/SceneQuestion.jsx";
 import { STATE_PARTICLE } from "../data/stateContent.js";
 import { substancesForState } from "../data/substances.js";
 
-export default function StateParticleScene({ state, forceToken }) {
+export default function StateParticleScene({ state, forceToken, paused = false }) {
   const content = STATE_PARTICLE[state];
   const substances = substancesForState(state);
   const [substanceId, setSubstanceId] = useState(substances[0].id);
@@ -28,9 +28,9 @@ export default function StateParticleScene({ state, forceToken }) {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_260px]">
         <div>
-          <ParticleField
+          <ParticleField paused={paused}
             mode={state}
-            trackParticle={trackOn}
+            trackParticle={trackOn} autoTrack={trackOn}
             showTrail={trailOn}
             highlightSpeedVariation={state === "gas" && speedVariationOn}
           />
@@ -57,7 +57,7 @@ export default function StateParticleScene({ state, forceToken }) {
 
           <button
             type="button"
-            onClick={() => setTrackOn((v) => !v)}
+            aria-pressed={trackOn} onClick={() => setTrackOn((v) => !v)}
             className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm transition-colors ${trackOn ? "border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]" : "border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}
           >
             <Crosshair size={14} /> Track particle
@@ -65,7 +65,7 @@ export default function StateParticleScene({ state, forceToken }) {
           {trackOn && (
             <button
               type="button"
-              onClick={() => setTrailOn((v) => !v)}
+              aria-pressed={trailOn} onClick={() => setTrailOn((v) => !v)}
               className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm transition-colors ${trailOn ? "border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]" : "border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}
             >
               <Eye size={14} /> Show trail
@@ -74,13 +74,13 @@ export default function StateParticleScene({ state, forceToken }) {
           {state === "gas" && (
             <button
               type="button"
-              onClick={() => setSpeedVariationOn((v) => !v)}
+              aria-pressed={speedVariationOn} onClick={() => setSpeedVariationOn((v) => !v)}
               className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm transition-colors ${speedVariationOn ? "border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]" : "border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}
             >
               Show speed variation
             </button>
           )}
-          {trackOn && <p className="text-xs text-[var(--color-ink-faint)]">Click a particle in the simulation to track it.</p>}
+          {trackOn && <p className="text-xs text-[var(--color-ink-faint)]">A particle is highlighted automatically. Click any other particle to follow it.</p>}
           {speedVariationOn && (
             <p className="text-xs text-[var(--color-ink-faint)]">
               <span className="text-[var(--color-indigo)]">slower</span> &middot; <span className="text-[var(--color-teal)]">medium</span> &middot; <span className="text-[var(--color-amber)]">faster</span> &mdash; gas particles have a distribution of speeds.

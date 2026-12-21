@@ -1,0 +1,20 @@
+.oe-workspace{container-type:inline-size;max-width:1440px;min-width:0;--oe-hero-height:clamp(300px,50dvh,510px)}
+.oe-workspace .oe-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,28%);gap:10px;min-width:0;align-items:start}
+.oe-stage{grid-column:1;grid-row:1/3;display:flex;flex-direction:column;gap:6px;min-width:0}
+.oe-controls{grid-column:2;grid-row:1}
+.oe-details{grid-column:2;grid-row:2;min-width:0}
+.oe-stage-tools{display:flex;flex-wrap:wrap;align-items:center;gap:7px 12px;justify-content:space-between;color:var(--color-ink);font-size:12px}
+.oe-stage-tools>div{display:flex;flex-wrap:wrap;gap:5px}
+.oe-tool,.oe-select{padding:6px 9px;font-size:12px;font-weight:600;border:1px solid var(--color-line-strong,var(--color-line));border-radius:8px;background:var(--color-paper-raised);color:var(--color-ink)}
+.oe-tool[aria-pressed=true]{background:var(--color-indigo);border-color:var(--color-indigo);color:white}
+.oe-tool:disabled{opacity:.5;cursor:not-allowed}
+.oe-tool:focus-visible{outline:2px solid var(--color-indigo);outline-offset:2px}
+.oe-section{border:1px solid #455c7a;border-radius:12px;overflow:hidden;background:#0d182b;color:#c6dafa}
+.oe-section canvas{display:block;width:100%}
+.oe-section p{font-size:12px;padding:5px 10px 9px}
+.sim-frame[data-presentation-viewport=true] .oe-workspace{max-width:none;--oe-hero-height:max(270px,calc(100dvh - 235px))}
+.sim-frame[data-presentation-viewport=true] .oe-workspace .oe-grid,.sim-frame[data-presentation-focus=orbital] .oe-workspace .oe-grid{grid-template-columns:minmax(0,1fr) minmax(230px,27%)}
+.sim-frame[data-presentation-focus=orbital] .oe-workspace .oe-details>div:last-child{display:none}
+@container(max-width:740px){.oe-workspace .oe-grid,.sim-frame[data-presentation-viewport=true] .oe-workspace .oe-grid,.sim-frame[data-presentation-focus=orbital] .oe-workspace .oe-grid{grid-template-columns:minmax(0,1fr)}.oe-stage,.oe-controls,.oe-details{grid-row:auto;grid-column:1}.oe-stage{order:-2}.oe-controls{order:-1}.oe-stage-tools strong{margin-left:auto}.oe-workspace{--oe-hero-height:clamp(290px,47dvh,420px)}}
+.oe-atom-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,26%);gap:10px}
+@container(max-width:740px){.oe-atom-grid{grid-template-columns:minmax(0,1fr)}}

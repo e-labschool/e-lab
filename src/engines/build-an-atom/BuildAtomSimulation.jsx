@@ -1,9 +1,10 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import InteractiveFrame from "../../components/interactive-shell/InteractiveFrame.jsx";
 import { useSimulationPresentation } from "../../components/interactive-shell/SimulationPresentation.js";
 import { deriveAtom, CARBON_12, EMPTY_ATOM } from "./lib/atomState.js";
 import { describeChange, autoBalanceLines } from "./lib/whatChanged.js";
 import { tryChange, trySetProtons, toggleAutoBalance, nuclideStatus, LIMITS } from "./lib/atomControls.js";
+import { useReducedMotion } from "./lib/useReducedMotion.js";
 import { useSize } from "./lib/useSize.js";
 import AtomVisualizer from "./components/AtomVisualizer.jsx";
 import ParticleControls from "./components/ParticleControls.jsx";
@@ -26,6 +27,10 @@ export const WIDE_MIN_WIDTH = 860;
 // InteractiveFrame. This component holds only the SCIENTIFIC state: the three
 // particle counts and the Auto-balance flag (unchecked by default).
 export default function BuildAtomSimulation({ compact = false, standalone = false }) {
+  const reducedMotion = useReducedMotion();
+  const [view, setView] = useState("atom");
+  const [motion, setMotion] = useState(true);
+  const [shellDetails, setShellDetails] = useState(true);
   const [atom, setAtom] = useState(CARBON_12);
   const [autoBalance, setAutoBalance] = useState(false);
   const [lastChange, setLastChange] = useState(null);
@@ -35,6 +40,7 @@ export default function BuildAtomSimulation({ compact = false, standalone = fals
   const flightIdRef = useRef(0);
 
   const derived = deriveAtom(atom);
+  useEffect(() => { if (!motion || reducedMotion || view !== "atom") setFlights([]); }, [motion,reducedMotion,view]);
 
   const record = useCallback((type, prev, next, extra = []) => {
     const key = type === "proton" ? "protons" : type === "neutron" ? "neutrons" : "electrons";
@@ -53,10 +59,11 @@ export default function BuildAtomSimulation({ compact = false, standalone = fals
     setUndoStack((u) => [...u.slice(-29), { atom, autoBalance }]);
     setAtom(next);
     record(type, atom, next, autoBalance ? autoBalanceLines(type, atom, next) : []);
+    if (!motion || reducedMotion || view !== "atom") return;
     flightIdRef.current += 1;
     const id = flightIdRef.current;
     setFlights((f) => [...f, { id, type, direction: delta > 0 ? "add" : "remove" }]);
-  }, [atom, autoBalance, record]);
+  }, [atom, autoBalance, record, motion, reducedMotion, view]);
 
   const removeFlight = useCallback((id) => setFlights((f) => f.filter((flight) => flight.id !== id)), []);
 
@@ -67,19 +74,23 @@ export default function BuildAtomSimulation({ compact = false, standalone = fals
     if (next === atom) return;
     setUndoStack((u) => [...u.slice(-29), { atom, autoBalance }]);
     setAtom(next);
+    setFlights([]);
     record("proton", atom, next, autoBalance ? autoBalanceLines("proton", atom, next) : []);
   }
 
   function handleToggleAutoBalance(on) {
+    if (on === autoBalance) return;
+    setUndoStack((u) => [...u.slice(-29), { atom, autoBalance }]);
+    setFlights([]);
     setAutoBalance(on);
     setNotice(null);
     const next = toggleAutoBalance(atom, on);
     if (next !== atom) { setAtom(next); setLastChange(null); }
   }
 
-  function handleUndo() { const last = undoStack[undoStack.length - 1]; if (!last) return; setUndoStack((u) => u.slice(0, -1)); setAtom(last.atom); setAutoBalance(last.autoBalance); setLastChange(null); setNotice({ kind: "adjusted", text: "Undid the last change." }); }
+  function handleUndo() { const last = undoStack[undoStack.length - 1]; if (!last) return; setUndoStack((u) => u.slice(0, -1)); setFlights([]); setAtom(last.atom); setAutoBalance(last.autoBalance); setLastChange(null); setNotice({ kind: "adjusted", text: "Undid the last change." }); }
   function handleStartEmpty() { setUndoStack((u) => [...u.slice(-29), { atom, autoBalance }]); setAtom(EMPTY_ATOM); setLastChange(null); setFlights([]); setNotice(null); setAutoBalance(false); }
-  function handleResetCarbon() { setUndoStack([]); setAtom(CARBON_12); setLastChange(null); setFlights([]); setNotice(null); setAutoBalance(false); }
+  function handleResetCarbon() { setUndoStack([]); setAtom(CARBON_12); setView("atom"); setMotion(true); setShellDetails(true); setLastChange(null); setFlights([]); setNotice(null); setAutoBalance(false); }
 
   const change = lastChange ? describeChange(lastChange.type, lastChange.delta, lastChange.prevDerived, lastChange.nextDerived, lastChange.extra) : null;
   const highlightType = lastChange?.type;
@@ -88,6 +99,8 @@ export default function BuildAtomSimulation({ compact = false, standalone = fals
   return (
     <InteractiveFrame title="Build an Atom" subtitle="Change the particles and discover what makes an atom what it is." compact={compact} standalone={standalone}>
       <BuildAtomWorkspace
+        view={view} setView={setView} motion={motion} setMotion={setMotion} reducedMotion={reducedMotion}
+        shellDetails={shellDetails} setShellDetails={setShellDetails}
         atom={atom}
         derived={derived}
         autoBalance={autoBalance}
@@ -118,7 +131,7 @@ export default function BuildAtomSimulation({ compact = false, standalone = fals
 //   stacked (narrower): atom stage on top, panels below (in fullscreen / new
 //     tab the panels scroll inside their own region; embedded they flow).
 function BuildAtomWorkspace(props) {
-  const { atom, derived, autoBalance, notice, flights, removeFlight, handleChange, handleToggleAutoBalance, handleSelectElement, handleStartEmpty, handleResetCarbon, handleUndo, canUndo, change, highlightType, unstable } = props;
+  const { view, setView, motion, setMotion, reducedMotion, shellDetails, setShellDetails, atom, derived, autoBalance, notice, flights, removeFlight, handleChange, handleToggleAutoBalance, handleSelectElement, handleStartEmpty, handleResetCarbon, handleUndo, canUndo, change, highlightType, unstable } = props;
   const { isViewport } = useSimulationPresentation();
   const [rootRef, { width, height }] = useSize();
   // Sticky controls only when the container is tall enough to leave room for the panels below them.
@@ -151,28 +164,49 @@ function BuildAtomWorkspace(props) {
 
   // The stage is a positioned box with a definite size from the layout; the
   // visualiser is absolutely positioned inside it and scales to fit.
+  const viewControls = (
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2" data-testid="atom-view-controls">
+      <div role="group" aria-label="Atom visual view" className="flex flex-wrap gap-1.5">
+        {[["atom","Whole atom"],["nucleus","Nucleus close-up"]].map(([id,label]) => <button key={id} type="button" data-testid={`atom-view-${id}`} aria-pressed={view === id} onClick={() => setView(id)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${view===id?"border-[var(--color-indigo)] bg-[var(--color-indigo)] text-white":"border-[var(--color-line-strong,var(--color-line))] bg-[var(--color-paper-raised)] text-[var(--color-ink)]"}`}>{label}</button>)}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        <button type="button" onClick={() => setMotion(m => !m)} disabled={reducedMotion} aria-pressed={!motion || reducedMotion} data-testid="atom-freeze" className="rounded-lg border border-[var(--color-line-strong,var(--color-line))] bg-[var(--color-paper-raised)] px-2.5 py-2 text-xs font-semibold text-[var(--color-ink)] disabled:opacity-50">{reducedMotion ? "Reduced motion" : motion ? "Pause motion" : "Resume motion"}</button>
+        <button type="button" onClick={() => setShellDetails(s => !s)} aria-pressed={shellDetails} data-testid="atom-shell-details-toggle" className="rounded-lg border border-[var(--color-line-strong,var(--color-line))] bg-[var(--color-paper-raised)] px-2.5 py-2 text-xs font-semibold text-[var(--color-ink)]">{shellDetails?"Hide configuration":"Show configuration"}</button>
+      </div>
+    </div>
+  );
+
   const atomStage = (
-    <div className="relative h-full min-h-0 w-full min-w-0 overflow-hidden rounded-xl" style={{ background: "radial-gradient(ellipse at center, #1B2440 0%, #0D1224 75%)" }} data-testid="atom-stage">
-      <AtomVisualizer
-        protons={atom.protons}
-        neutrons={atom.neutrons}
-        electrons={atom.electrons}
-        highlightZ={highlightType === "proton"}
-        highlightA={highlightType === "neutron"}
-        highlightCharge={highlightType === "electron"}
-        nucleusWarning={unstable}
-      />
-      <p className="pointer-events-none absolute bottom-1.5 left-2 right-2 text-[10px] leading-tight text-white/80" data-testid="atom-model-note">
-        A model, not a photograph: electrons do not orbit like planets, and the nucleus is not to scale.
+    <div className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-xl border border-[#253957] bg-[#0d172a]" data-testid="atom-stage-shell">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-3 pt-2 text-xs text-[#c6d9f4]">
+        <span className="font-bold text-white" data-testid="atom-visual-identity">{derived.nuclideName ?? "Empty atom"}</span>
+        <div className="flex flex-wrap items-center gap-2 tabular-nums" data-testid="atom-stage-counts">
+          <span className="text-[#fda879]">● {atom.protons} p⁺</span><span className="text-[#d4dbe5]">● {atom.neutrons} n⁰</span><span className="text-[#9bcaff]">● {atom.electrons} e⁻</span>
+        </div>
+      </div>
+      <div className="relative min-h-0 flex-1 overflow-hidden" style={{ background: "radial-gradient(ellipse at center, #1c2d4d 0%, #0d172a 76%)" }} data-testid="atom-stage">
+        <AtomVisualizer
+          protons={atom.protons}
+          neutrons={atom.neutrons}
+          electrons={atom.electrons}
+          view={view} motion={motion && !reducedMotion}
+          highlightZ={highlightType === "proton"}
+          highlightA={highlightType === "neutron"}
+          highlightCharge={highlightType === "electron"}
+          nucleusWarning={unstable}
+        />
+        {view === "atom" && motion && !reducedMotion && flights.map((flight) => (
+          <FlyingParticle key={flight.id} flight={flight} onComplete={() => removeFlight(flight.id)} />
+        ))}
+      </div>
+      <p className="shrink-0 px-3 pb-2 text-[11px] leading-snug text-[#bdd0eb]" data-testid="atom-model-note">
+        {view === "nucleus" ? "Magnified schematic of protons and neutrons. Electron shells are outside this view; particles are not drawn to scale." : "Shell model, not electron trajectories. The nucleus and electrons are not drawn to scale."}
       </p>
-      {flights.map((flight) => (
-        <FlyingParticle key={flight.id} flight={flight} onComplete={() => removeFlight(flight.id)} />
-      ))}
     </div>
   );
 
   // Shell counts / arrangement / configuration for the ELECTRON count drawn in the stage.
-  const shellPanel = <ShellPanel protons={atom.protons} electrons={atom.electrons} />;
+  const shellPanel = shellDetails ? <ShellPanel protons={atom.protons} electrons={atom.electrons} /> : null;
 
   const identity = (
     <div className="flex flex-col gap-2">
@@ -203,8 +237,9 @@ function BuildAtomWorkspace(props) {
       <div ref={rootRef} className={rootCls} style={{ maxWidth: isViewport ? undefined : 1500, ...rootStyle }} data-testid="atom-workspace" data-layout="wide">
         {toolbar}
         <div className="grid min-h-0 flex-1 gap-3" style={{ gridTemplateColumns: "minmax(0, 66fr) minmax(300px, 34fr)" }}>
-          <div className="flex min-h-0 min-w-0 flex-col gap-2" data-testid="atom-column">
-            <div className="min-h-[200px] min-w-0 flex-1">{atomStage}</div>
+          <div className="flex min-h-0 min-w-0 flex-col gap-2 overflow-y-auto overflow-x-hidden" data-testid="atom-column">
+            {viewControls}
+            <div className="min-h-[220px] min-w-0 flex-1">{atomStage}</div>
             {shellPanel}
           </div>
           <div className="min-h-0 min-w-0 overflow-y-auto overflow-x-hidden pr-1" data-testid="atom-side">
@@ -224,7 +259,8 @@ function BuildAtomWorkspace(props) {
   return (
     <div ref={rootRef} className={rootCls + (isViewport ? " overflow-y-auto overflow-x-hidden" : "")} data-testid="atom-workspace" data-layout="stacked">
       {toolbar}
-      <div className={isViewport ? "shrink-0" : "shrink-0"} style={{ height: isViewport ? "clamp(190px, 34%, 420px)" : `clamp(240px, ${Math.round(width * 0.9)}px, 420px)` }}>{atomStage}</div>
+      {viewControls}
+      <div className={isViewport ? "shrink-0" : "shrink-0"} style={{ height: isViewport ? "clamp(255px, 45%, 540px)" : `clamp(240px, ${Math.round(width * 0.9)}px, 420px)` }}>{atomStage}</div>
       {shellPanel}
       <div className={"flex flex-col gap-3 " + (isViewport ? "min-h-[220px] flex-1 overflow-y-auto overflow-x-hidden pr-1" : "min-h-0")} data-testid="atom-side">
         {buildControls}

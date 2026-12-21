@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import InteractiveFrame from "../../components/interactive-shell/InteractiveFrame.jsx";
 import { frequencyFromWavelengthNm, wavelengthNmFromFrequency, photonEnergyFromFrequency, formatScientific, SPEED_OF_LIGHT, PLANCK_CONSTANT } from "./lib/waveMath.js";
 import { AMPLITUDE_PX_MAX } from "./lib/waveDisplayScale.js";
@@ -6,8 +6,8 @@ import { EM_REGIONS, regionOf, sliderToWavelengthNm, wavelengthNmToSlider, forma
 import { describeWaveChange } from "./lib/discoveryFeedback.js";
 import { formatEv, SPEED_OF_SOUND, SOUND_HZ_DEFAULT, soundWavelengthM, soundSliderToHz, soundHzToSlider, formatSoundWavelength, formatHz, soundDrawnPx, soundVisualCps, nearestHydrogenTransition, compareQuestion, answerFor, visibleCps, freqHz, energyJ } from "./lib/wavePractice.js";
 import ComparePanel from "./components/ComparePanel.jsx";
-import TransverseWave from "./components/TransverseWave.jsx";
-import LongitudinalWave from "./components/LongitudinalWave.jsx";
+import WaveObservation from "./components/WaveObservation.jsx";
+import "./WaveExplorer.css";
 
 const DEFAULT_WAVELENGTH_NM = 550;
 const DEFAULT_AMPLITUDE_T = 0.5; // 0..1, mapped to AMPLITUDE_PX_MIN..MAX
@@ -17,6 +17,11 @@ export default function WaveExplorerSimulation({ compact = false, standalone = f
   const [wavelengthNm, setWavelengthNm] = useState(DEFAULT_WAVELENGTH_NM);
   const [amplitudeT, setAmplitudeT] = useState(DEFAULT_AMPLITUDE_T);
   const [paused, setPaused] = useState(false);
+  const [speed,setSpeed]=useState(1);
+  const [stepSignal,setStepSignal]=useState(0);
+  const [resetKey,setResetKey]=useState(0);
+  const [showPhase,setShowPhase]=useState(false);
+  const [showMeasurements,setShowMeasurements]=useState(true);
   // "visible" = linear 400-700 nm zoom (the original view); "full" = log scale, gamma to radio.
   const [rangeMode, setRangeMode] = useState("visible");
   const [lastChange, setLastChange] = useState(null); // { control, prevValue, nextValue }
@@ -79,7 +84,7 @@ export default function WaveExplorerSimulation({ compact = false, standalone = f
     // Resets EVERYTHING: wave type, range mode, playback, wavelength and amplitude.
     setWaveType("transverse");
     setRangeMode("visible");
-    setPaused(false);
+    setPaused(false);setSpeed(1);setStepSignal(0);setResetKey(k=>k+1);setShowPhase(false);setShowMeasurements(true);
     setWavelengthNm(DEFAULT_WAVELENGTH_NM);
     setAmplitudeT(DEFAULT_AMPLITUDE_T);
     setSoundHz(SOUND_HZ_DEFAULT);
@@ -93,14 +98,14 @@ export default function WaveExplorerSimulation({ compact = false, standalone = f
   const message = lastChange ? describeWaveChange(lastChange.control, lastChange.prevValue, lastChange.nextValue, waveType) : null;
   const emphasize = lastChange?.control;
   const emphasizeDiscovery = lastChange?.control === "wavelength" && lastChange.nextValue < lastChange.prevValue;
-  const WaveComponent = waveType === "transverse" ? TransverseWave : LongitudinalWave;
+
   const full = rangeMode === "full";
   const freqMin = full ? Math.log10(frequencyFromWavelengthNm(10 ** LOG_NM_MAX)) : frequencyFromWavelengthNm(VISIBLE_NM_MAX);
   const freqMax = full ? Math.log10(frequencyFromWavelengthNm(10 ** LOG_NM_MIN)) : frequencyFromWavelengthNm(VISIBLE_NM_MIN);
 
   return (
     <InteractiveFrame title="Wave Explorer" subtitle="Visualise wave properties and their relationships" compact={compact} standalone={standalone}>
-      <div className="mx-auto flex w-full flex-col gap-3" style={{ maxWidth: "var(--sim-legacy-max-width, 1180px)" }}>
+      <div className="we-workspace mx-auto flex w-full flex-col gap-3" data-testid="we-workspace">
         {/* header row: type tabs + pause/reset */}
         <div className="flex flex-wrap items-center justify-center gap-2">
           <button type="button" aria-pressed={isTransverse} onClick={() => handleWaveTypeChange("transverse")} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${isTransverse ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
@@ -112,15 +117,17 @@ export default function WaveExplorerSimulation({ compact = false, standalone = f
           <button type="button" aria-pressed={paused} aria-label={paused ? "Play animation (currently paused)" : "Pause animation"} onClick={() => setPaused((p) => !p)} className="ml-2 rounded-md border border-[var(--color-line)] px-3 py-1.5 text-xs font-medium text-[var(--color-ink-soft)]">
             {paused ? "Play" : "Pause"}
           </button>
+          <button type="button" data-testid="we-step" onClick={()=>{setPaused(true);setStepSignal(n=>n+1);}} className="we-tool">Step ⅛ cycle</button>
+          <button type="button" data-testid="we-speed" onClick={()=>setSpeed(v=>v===1?.5:v===.5?.25:1)} className="we-tool">{speed}× speed</button>
           <button type="button" onClick={handleReset} title="Reset wave type, range, playback, wavelength, frequency, amplitude and the A vs B comparison" className="rounded-md border border-[var(--color-line)] px-3 py-1.5 text-xs font-medium text-[var(--color-ink-soft)]">
             Reset
           </button>
         </div>
 
         {/* main dashboard row: controls | viewer | values */}
-        <div className="sim-wave-grid grid grid-cols-1 gap-3 lg:grid-cols-[220px_minmax(0,1fr)_240px]">
+        <div className="sim-wave-grid we-grid">
           {/* LEFT: wave controls */}
-          <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
+          <div className="we-controls flex flex-col gap-2.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
             <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">Wave Controls</p>
 
             {isTransverse && (
@@ -167,54 +174,50 @@ export default function WaveExplorerSimulation({ compact = false, standalone = f
             </label>
           </div>
 
-          {/* CENTER: large wave viewer */}
-          <div className="sim-wave-stage flex flex-col gap-1.5">
-            <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
-              <WaveComponent wavelengthNm={wavelengthNm} wavelengthPx={wavelengthPx} amplitudePx={amplitudePx} paused={paused} emphasize={emphasize} cyclesPerSecond={cps} wavelengthLabel={isTransverse ? undefined : formatSoundWavelength(soundLambda)} />
+          <div className="sim-wave-stage we-stage">
+            <div className="we-stage-tools">
+              <button type="button" data-testid="we-measurements" aria-pressed={showMeasurements} onClick={()=>setShowMeasurements(v=>!v)} className="we-tool">Measurements</button>
+              <button type="button" data-testid="we-phase-toggle" aria-pressed={showPhase} onClick={()=>setShowPhase(v=>!v)} className="we-tool">Oscillation view</button>
             </div>
-            <p className="text-center text-[10px] text-[var(--color-ink-faint)]">
-              {isTransverse
-                ? "Frequency (f) = number of complete waves passing a point each second. 1 Hz = 1 cycle per second."
-                : "Transverse: particle motion \u22A5 wave direction \u2022 Longitudinal: particle motion \u2225 wave direction"}
-              <br />
-              <span className="italic">{full && isTransverse ? "Drawn wavelength and animation speed are compressed: 15 orders of magnitude cannot be drawn to scale." : "Animation not to scale"}</span>
-            </p>
+            <WaveObservation key={resetKey} isTransverse={isTransverse} wavelengthNm={wavelengthNm} wavelengthPx={wavelengthPx} amplitudeT={amplitudeT} paused={paused} cyclesPerSecond={cps} speed={speed} stepSignal={stepSignal} showMeasurements={showMeasurements} showPhase={showPhase} wavelengthLabel={isTransverse?formatWavelength(wavelengthNm):formatSoundWavelength(soundLambda)}/>
+            <p className="text-center text-[11px] text-[var(--color-ink-soft)]">Schematic motion and compressed animation time, not physical scale. {isTransverse?"Electric field, not a particle trajectory.":"Air particles move about their equilibrium positions."}</p>
           </div>
 
           {/* RIGHT: real-time values */}
-          <div className="sim-wave-readouts flex flex-col gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
-            <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">{"Wave Values \u2014 Real-time"}</p>
+          <div className="sim-wave-readouts we-readouts rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
+            
             <div>
               <p className="text-[10px] text-[var(--color-ink-faint)]">{"Wavelength (\u03BB)"}</p>
               <p className="text-base font-bold" style={{ color: "var(--color-indigo)" }}>{isTransverse ? formatWavelength(wavelengthNm) : formatSoundWavelength(soundLambda)}</p>
             </div>
             {!isTransverse && (
-              <div className="border-t border-[var(--color-line)] pt-2">
+              <div className="we-value">
                 <p className="text-[10px] text-[var(--color-ink-faint)]">Frequency (f)</p>
                 <p className="text-base font-bold" style={{ color: "var(--color-violet)" }}>{formatHz(soundHz)}</p>
               </div>
             )}
             {isTransverse && (
               <>
-                <div className="border-t border-[var(--color-line)] pt-2">
+                <div className="we-value">
                   <p className="text-[10px] text-[var(--color-ink-faint)]">Frequency (f)</p>
                   <p className="text-base font-bold" style={{ color: "var(--color-violet)" }}>{formatScientific(frequency, 3)} Hz</p>
                 </div>
               </>
             )}
-            <div className="border-t border-[var(--color-line)] pt-2">
+            <div className="we-value">
               <p className="text-[10px] text-[var(--color-ink-faint)]">Amplitude (A)</p>
               <p className="text-base font-bold" style={{ color: "var(--color-teal)" }}>{amplitudeT.toFixed(2)} relative</p>
             </div>
-            <div className="border-t border-[var(--color-line)] pt-2">
+            <div className="we-value">
               <p className="text-[10px] text-[var(--color-ink-faint)]">{isTransverse ? "Wave speed (c)" : "Wave speed (v, sound in air, 20 \u00B0C)"}</p>
               <p className="text-sm font-bold" style={{ color: "var(--color-amber)" }}>{isTransverse ? formatScientific(SPEED_OF_LIGHT, 3) : SPEED_OF_SOUND}{" m s\u207B\u00B9"}</p>
             </div>
+            {isTransverse&&<div className="we-value"><p className="text-[10px] text-[var(--color-ink-faint)]">Photon energy</p><p className="text-sm font-bold text-[var(--color-ink)]" data-testid="we-photon-energy">{formatEv(energies.eV,formatScientific)} eV</p></div>}
           </div>
         </div>
 
         {/* bottom row */}
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        <details className="we-details"><summary>Relationships and calculations</summary><div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
           <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
             <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">Relations Between Quantities</p>
             {isTransverse ? (
@@ -286,7 +289,8 @@ export default function WaveExplorerSimulation({ compact = false, standalone = f
           )}
         </div>
 
-        {isTransverse && (
+        </details>
+        {isTransverse && (<details className="we-details"><summary>Compare two waves · prediction practice</summary>
           <ComparePanel
             aNm={wavelengthNm}
             bNm={bNm}
@@ -305,7 +309,7 @@ export default function WaveExplorerSimulation({ compact = false, standalone = f
               setLastChange(null);
             }}
           />
-        )}
+        </details>)}
 
         {isTransverse && (
           <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-2" aria-label="Electromagnetic spectrum regions">

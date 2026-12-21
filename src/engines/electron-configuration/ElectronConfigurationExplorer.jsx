@@ -1,3 +1,4 @@
+import "./ElectronConfiguration.css";
 import { useMemo, useState } from "react";
 import { useMode } from "../../context/ModeContext.jsx";
 import { buildConfiguration } from "./logic/buildConfiguration.js";
@@ -51,7 +52,7 @@ export default function ElectronConfigurationExplorer({ compact = false, standal
   const btn = "inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--color-line-strong,var(--color-line))] text-base font-bold text-[var(--color-ink)] hover:bg-[var(--color-indigo-soft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-indigo)] disabled:opacity-40";
 
   const body = (
-    <div className="flex flex-col gap-4" data-testid="ec-root">
+    <div className="flex min-w-0 flex-col gap-2" data-testid="ec-root">
       <style>{`@keyframes ec-drop { from { opacity: 0; transform: translateY(-8px) scale(0.8); } to { opacity: 1; transform: none; } } @media (prefers-reduced-motion: reduce) { [data-testid="ec-root"] * { animation: none !important; transition: none !important; } }`}</style>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3" data-testid="ec-species-bar">
         <div className="min-w-0">

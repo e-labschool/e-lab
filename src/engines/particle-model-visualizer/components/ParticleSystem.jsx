@@ -2,33 +2,39 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { BOX_SIZE, HALF } from "./ChamberWalls.jsx";
-import { DIAMETER, createParticleSystem } from "../../../lib/particles/particleCore.js";
+import { DIAMETER } from "../../../lib/particles/particleCore.js";
 
 // Renders the SHARED particle core (src/lib/particles/particleCore.js) as instanced spheres. The SAME N particles are used in
 // every state (nothing fades in or out): switching state changes the forces (lattice springs / cohesion + gravity / none), and
 // the temperature slider sets the mean kinetic energy in every state. Gas particles collide with each other and with the walls.
 // reducedMotion: the model is advanced in discrete 0.5 s snapshots instead of continuously (no fast animation).
-export const CORE_BOX = { w: 12, h: 12, d: 12 };
+import { CORE_BOX, PARTICLE_COUNT, TRAIL_CAP, TRACK_COLOR, velocityVector } from "./motionPresentation.js";
+export { CORE_BOX };
 const SCALE = BOX_SIZE / CORE_BOX.w;
 const PARTICLE_RADIUS = (DIAMETER / 2) * SCALE;
 const ATTRACTION_RANGE = 1.25 * DIAMETER; // in core units
 const ATTRACTION_MAX_LINES = 90;
-const N = 96;
+const N = PARTICLE_COUNT;
 
 const STATE_COLOR = { solid: new THREE.Color("#6C86EE"), liquid: new THREE.Color("#3FA9A0"), gas: new THREE.Color("#D97757") };
 const dummy = new THREE.Object3D();
 
-export default function ParticleSystem({ state, running, showAttractions, temperature, reducedMotion = false, onStats }) {
+export default function ParticleSystem({ state, running, showAttractions, sys, showMotion, trackedId, trace, reducedMotion = false, onStats }) {
   const meshRef = useRef(null);
   const lineRef = useRef(null);
   const materialRef = useRef(null);
-  const sys = useMemo(() => createParticleSystem({ n: N, dim: 3, seed: 7, box: CORE_BOX, state: "solid", T: temperature }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const acc = useRef(0);
   const statClock = useRef(0);
-
-  useEffect(() => { sys.setState(state); }, [sys, state]);
-  useEffect(() => { sys.setTemperature(temperature); }, [sys, temperature]);
-  useEffect(() => { if (typeof window !== "undefined") window.__particleCore = sys; return () => { if (window.__particleCore === sys) delete window.__particleCore; }; }, [sys]);
+  const markerRef = useRef(null);
+  const traceGeometry = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(TRAIL_CAP * 3), 3));
+    g.setDrawRange(0, 0);
+    return g;
+  }, []);
+  const arrow = useMemo(() => new THREE.ArrowHelper(new THREE.Vector3(1,0,0), new THREE.Vector3(), .4, TRACK_COLOR), []);
+  useEffect(() => () => { arrow.dispose(); }, [arrow]);
+  const direction = useMemo(() => new THREE.Vector3(), []);
 
   const lineGeometry = useMemo(() => {
     const g = new THREE.BufferGeometry();
@@ -60,6 +66,27 @@ export default function ParticleSystem({ state, running, showAttractions, temper
     statClock.current += delta;
     if (onStats && statClock.current > 0.4) { statClock.current = 0; onStats(sys.getStats()); }
 
+    const tracked = showMotion ? ps.find(p => p.id === trackedId) : null;
+    arrow.visible = Boolean(tracked);
+    if (markerRef.current) markerRef.current.visible = Boolean(tracked);
+    if (tracked) {
+      toWorld(tracked, arrow.position);
+      if (markerRef.current) toWorld(tracked, markerRef.current.position);
+      const vec = velocityVector(tracked);
+      arrow.visible = vec.length > 0;
+      if (arrow.visible) {
+        direction.set(vec.x, vec.y, vec.z);
+        arrow.setDirection(direction);
+        const len = vec.length * SCALE;
+        arrow.setLength(len, Math.min(.11,len*.34), Math.min(.07,len*.22));
+      }
+      const points = trace.sample(tracked, sys.time);
+      const attr = traceGeometry.getAttribute("position");
+      points.forEach((pt, i) => { toWorld(pt, v); attr.setXYZ(i,v.x,v.y,v.z); });
+      attr.needsUpdate = true;
+      traceGeometry.setDrawRange(0, points.length);
+    } else traceGeometry.setDrawRange(0, 0);
+
     if (showAttractions && lineRef.current) {
       const attr = lineGeometry.getAttribute("position"); const colorAttr = lineGeometry.getAttribute("color");
       const cand = [];
@@ -89,6 +116,14 @@ export default function ParticleSystem({ state, running, showAttractions, temper
         <sphereGeometry args={[PARTICLE_RADIUS, 20, 20]} />
         <meshPhysicalMaterial ref={materialRef} color={STATE_COLOR[state]} roughness={0.28} metalness={0.12} clearcoat={0.5} clearcoatRoughness={0.25} />
       </instancedMesh>
+      <mesh ref={markerRef} visible={false}>
+        <sphereGeometry args={[PARTICLE_RADIUS * 1.22, 16, 12]} />
+        <meshBasicMaterial color={TRACK_COLOR} wireframe transparent opacity={.8} />
+      </mesh>
+      <primitive object={arrow} />
+      <line geometry={traceGeometry} frustumCulled={false}>
+        <lineBasicMaterial color={TRACK_COLOR} transparent opacity={.9} />
+      </line>
       {showAttractions && (
         <lineSegments ref={lineRef} geometry={lineGeometry}>
           <lineBasicMaterial vertexColors transparent opacity={0.55} />

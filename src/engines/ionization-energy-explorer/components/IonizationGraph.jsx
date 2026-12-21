@@ -32,7 +32,7 @@ export default function IonizationGraph({ element, values, currentStep, removalO
   useEffect(() => {
     const el = boxRef.current;
     if (!el || typeof ResizeObserver === "undefined") return undefined;
-    const ro = new ResizeObserver(() => setWide(isViewport && el.clientWidth > 900));
+    const ro = new ResizeObserver(() => setWide(isViewport && el.clientWidth > 850 && el.clientHeight < el.clientWidth * .46));
     ro.observe(el);
     return () => ro.disconnect();
   }, [isViewport]);

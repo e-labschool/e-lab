@@ -368,6 +368,28 @@ test("UI: 'Time axis to scale' switches the model (boiling plateau gets longer) 
   await click('[data-testid="hc-to-scale"]');
 });
 
+test("UI: phase checkpoints seek to the exact midpoint and synchronize particles, graph and energy narrative", async () => {
+  for (const [mode, key, temp] of [["heating","melt",0],["heating","boil",100],["cooling","condense",100],["cooling","freeze",0]]) {
+    await click(`[data-testid="hc-mode-${mode}"]`);
+    await click(`[data-testid="hc-stage-${key}"]`);
+    assert.equal(attr("data-segment"), key);
+    assert.equal(Number(attr("data-temp")),temp);
+    assert.equal($(`[data-testid="hc-stage-${key}"]`).getAttribute("aria-current"),"step");
+    assert.equal($('[data-testid="hc-particles"]').dataset.progress,attr("data-progress"));
+    assert.match($('[data-testid="hc-energy-note"]').textContent,/kinetic energy stay constant/);
+    assert.equal(attr("data-playing"),"0");
+  }
+});
+test("UI: freeze particle motion keeps thermal clock still without blocking a change in curve position", async () => {
+  await click('[data-testid="hc-freeze-particles"]');
+  const p=$('[data-testid="hc-particles"]');
+  const t=p.dataset.motionTime;
+  await scrub(250); await wait(100);
+  assert.equal(p.dataset.motionTime,t); assert.equal(p.dataset.progress,"0.2500");
+  await click('[data-testid="hc-freeze-particles"]'); await wait(120);
+  assert.ok(Number(p.dataset.motionTime)>Number(t));
+});
+
 for (const { name, fn } of pending) {
   try { await fn(); passed += 1; console.log(`  ok   ${name}`); } catch (e) { failed += 1; console.log(`  FAIL ${name}\n       ${e.message}`); }
 }

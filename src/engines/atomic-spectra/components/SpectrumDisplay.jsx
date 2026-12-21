@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useId } from "react";
 import { wavelengthToPosition, VISIBLE_MIN_NM, VISIBLE_MAX_NM } from "../lib/spectrumMath.js";
 import { wavelengthToCSS } from "../lib/wavelengthColor.js";
 import { vacuumToAirNm } from "../lib/airVacuum.js";
 import { tickStep, placeLineLabels } from "../lib/spectrumLayout.js";
 
-const BAR_H = 96; // height of the spectrum itself (px)
+const DEFAULT_BAR_H = 96; // height of the spectrum itself (px)
 const AXIS_H = 34; // tick labels + axis title below it
 const LABEL_H = 30; // wavelength labels above it (two staggered rows)
 
@@ -24,7 +24,9 @@ function useWidth(ref, fallback = 600) {
  * with ticks, labelled lines (collision-checked), keyboard-focusable lines with a wide hit area, and a readout that says whether a wavelength is
  * an AIR or a VACUUM value (hydrogen is computed in vacuum; lamp tables are in air). `mode="emission"` = bright lines on black; `"absorption"` =
  * continuum with dark lines. rangeMin/rangeMax give the magnified inset used for the sodium doublet. */
-export default function SpectrumDisplay({ lines, mode = "emission", selectedIndex, onSelectLine, elementLabel, rangeMin = VISIBLE_MIN_NM, rangeMax = VISIBLE_MAX_NM, ultraviolet = false, medium = "air" }) {
+export default function SpectrumDisplay({ lines, mode = "emission", selectedIndex, onSelectLine, elementLabel, rangeMin = VISIBLE_MIN_NM, rangeMax = VISIBLE_MAX_NM, ultraviolet = false, medium = "air",barHeight=DEFAULT_BAR_H }) {
+  const BAR_H=barHeight;
+  const uid=useId().replace(/:/g,"");
   const wrap = useRef(null); const W = useWidth(wrap);
   const [hoverIndex, setHoverIndex] = useState(null);
   const activeIndex = hoverIndex ?? selectedIndex;
@@ -35,7 +37,7 @@ export default function SpectrumDisplay({ lines, mode = "emission", selectedInde
   const ticks = []; for (let v = Math.ceil(rangeMin / step) * step; v <= rangeMax + 1e-9; v += step) ticks.push(Number(v.toFixed(3)));
   const dec = step < 1 ? 1 : 0;
   const labelled = placeLineLabels(visibleLines.map(({ line, i }) => ({ x: xOf(line.wavelengthNm), i })), 30);
-  const top = LABEL_H; const gid = `cg-${ultraviolet ? "uv" : "vis"}-${rangeMin}`;
+  const top = LABEL_H; const gid = `cg-${uid}-${ultraviolet ? "uv" : "vis"}-${rangeMin}`;
   const H = top + BAR_H + AXIS_H;
 
   return (
@@ -87,7 +89,7 @@ export default function SpectrumDisplay({ lines, mode = "emission", selectedInde
         <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-0.5 rounded-md bg-[var(--color-paper-raised)] px-3 py-1.5 text-xs" data-testid="spectrum-readout">
           <span className="font-semibold text-[var(--color-ink)]">{active.wavelengthNm.toFixed(active.wavelengthNm < 100 ? 2 : 1)} nm {medium === "vacuum" ? "(vacuum)" : "(air)"}</span>
           {medium === "vacuum" && !ultraviolet && <span className="text-[var(--color-ink-soft)]">{vacuumToAirNm(active.wavelengthNm).toFixed(2)} nm in air</span>}
-          {active.transition && <span className="text-[var(--color-ink-soft)]">{`n = ${active.transition.from} → ${active.transition.to}`}</span>}
+          {active.transition && <span className="text-[var(--color-ink-soft)]">{`n = ${mode==="absorption"?Math.min(active.transition.from,active.transition.to):active.transition.from} → ${mode==="absorption"?Math.max(active.transition.from,active.transition.to):active.transition.to}`}</span>}
           {ultraviolet && <span className="text-[var(--color-ink-faint)]">ultraviolet, not visible to the eye</span>}
           {active.label && <span className="text-[var(--color-ink-faint)]">{active.label}</span>}
           {active.relativeIntensity && <span className="text-[var(--color-ink-faint)]">Relative intensity {active.relativeIntensity}</span>}

@@ -62,7 +62,7 @@ function Workspace() {
   const [view, setView] = useState("theory");
   const [readings, setReadings] = useSimulationSessionState("readings", () => Object.fromEntries(MODE_IDS.map((id) => [id, createReadings()])), (v) => v && MODE_IDS.every((id) => Array.isArray(v[id]?.rows)));
   const units = useMemo(() => ({ pressure: UNIT_SYSTEMS[unitSystem].pressure, volume: UNIT_SYSTEMS[unitSystem].volume }), [unitSystem]);
-  const [display, setDisplay] = useState({ trails: true, collisions: false });
+  const [display, setDisplay] = useState({ trails: true, collisions: false, motionRate: 1, observeParticle: false });
   const [playing, setPlaying] = useState(true);
   const [showGraph, setShowGraph] = useSimulationSessionState("showGraph", false, (v) => typeof v === "boolean");
   const [graphId, setGraphId] = useState(() => defaultGraphId(state.mode));
@@ -180,7 +180,7 @@ function Workspace() {
     sim.reset(next);
     resetInvestigationUi(state.mode);
     setAllView(false);
-    setDisplay({ trails: true, collisions: false });
+    setDisplay({ trails: true, collisions: false, motionRate: 1, observeParticle: false });
     setPlaying(true);
     setReadings((all) => ({ ...all, [state.mode]: createReadings() }));
     setView("theory");
@@ -254,7 +254,7 @@ function Workspace() {
       tabs={<DashboardTabs segmented tabs={tabs} value={state.mode} onChange={handleMode} ariaLabel="Gas law relationship" idPrefix="gl-tab" controls="gl-workspace" testId="mode-tabs" />}
       controls={<ControlPanel state={state} unit={unit} units={units} onChange={handleChange} accent={accent} onRecord={handleRecord} readingCount={modeReadings.rows.length} onCalc={handleCalc} />}
       chamber={
-        <ChamberPanel sim={sim} state={state} accent={accent} playing={playing} onTogglePlay={() => setPlaying((p) => !p)} reducedMotion={reducedMotion} units={units} />
+        <ChamberPanel sim={sim} state={state} accent={accent} playing={playing} onTogglePlay={() => setPlaying((p) => !p)} reducedMotion={reducedMotion} units={units} display={display} onDisplay={d => setDisplay(x => ({ ...x, ...d }))} />
       }
       graph={
         <GraphPanel state={state} accent={accent} graphId={graphId} onGraphId={setGraphId} allView={allView}

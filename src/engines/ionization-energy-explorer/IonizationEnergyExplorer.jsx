@@ -1,3 +1,4 @@
+import "./IonizationEnergy.css";
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { RotateCcw } from "lucide-react";
 import InteractiveFrame from "../../components/interactive-shell/InteractiveFrame.jsx";
@@ -23,6 +24,7 @@ export default function IonizationEnergyExplorer({ compact = false, standalone =
   const [innerShellPulse, setInnerShellPulse] = useState(false);
   const [predictions, setPredictions] = useState({}); // { [step]: { choice: string|null, correct: boolean } } for the CURRENT element
   const [showAll, setShowAll] = useState(false);
+  const removalId = useRef(0);
 
   const atomState = useMemo(() => deriveAtomState(atomicNumber, electronsRemoved), [atomicNumber, electronsRemoved]);
   const element = atomState.element;
@@ -34,6 +36,7 @@ export default function IonizationEnergyExplorer({ compact = false, standalone =
   const removalOrder = useMemo(() => getRemovalOrder(atomicNumber), [atomicNumber]);
 
   const handleSelectElement = useCallback((z) => {
+    removalId.current += 1;
     setAtomicNumber(z);
     setElectronsRemoved(0);
     setSuppliedEnergy(0);
@@ -44,6 +47,7 @@ export default function IonizationEnergyExplorer({ compact = false, standalone =
   }, []);
 
   const handleReset = useCallback(() => {
+    removalId.current += 1;
     setElectronsRemoved(0);
     setSuppliedEnergy(0);
     setRemoving(null);
@@ -68,31 +72,36 @@ export default function IonizationEnergyExplorer({ compact = false, standalone =
     const shell = atomState.nextShell;
     const occupancyAtRemoval = atomState.shells[shell];
     setFeedback(null);
-    setRemoving({ shell, indexInShell: occupancyAtRemoval - 1, occupancyAtRemoval });
-  }, [atomState, suppliedEnergy, removing]);
+    setRemoving({ id: ++removalId.current, shell, indexInShell: occupancyAtRemoval - 1, occupancyAtRemoval, energy: suppliedEnergy, threshold:currentIE, removed:electronsRemoved, z:atomicNumber, prevSpecies:atomState.speciesSymbol });
+  }, [atomState, suppliedEnergy, removing, electronsRemoved, atomicNumber]);
 
-  const handleAnimationEnd = useCallback(() => {
-    setRemoving((current) => {
-      if (!current) return current;
-      const prevSpecies = atomState.speciesSymbol;
-      const nextRemoved = electronsRemoved + 1;
-      const nextState = deriveAtomState(atomicNumber, nextRemoved);
-      const shellEmptied = !(nextState.shells[current.shell] > 0);
+  // The controller owns the commit, not a DOM transition. Switching the
+  // representation/fullscreen cannot duplicate, cancel or change the energy
+  // of an already-started removal. Reset/element choice invalidate it.
+  useEffect(() => {
+    if (!removing) return;
+    const t=setTimeout(()=>{
+      if(removalId.current!==removing.id)return;
+      const nextRemoved=removing.removed+1;
+      const nextState=deriveAtomState(removing.z,nextRemoved);
+      const emptied=!(nextState.shells[removing.shell]>0);
+      const excess=Math.max(0,removing.energy-removing.threshold);
       setElectronsRemoved(nextRemoved);
       setSuppliedEnergy(0);
-      const excess = Math.max(0, suppliedEnergy - (atomState.nextIonizationEnergy ?? 0));
-      let text = `Electron removed. ${prevSpecies} → ${nextState.speciesSymbol}.${excess > 0 ? ` The extra ${Math.round(excess).toLocaleString()} kJ mol⁻¹ leaves with the electron as kinetic energy.` : ""}`;
-      if (nextState.isInnerShellJump) {
-        text += " Notice the jump! The next electron must be removed from an inner main energy level, where it is held much more strongly.";
-      }
-      setFeedback({ text, tone: "success" });
-      setInnerShellPulse(shellEmptied);
-      if (shellEmptied) setTimeout(() => setInnerShellPulse(false), 950);
-      return null;
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [atomState, atomicNumber, electronsRemoved, suppliedEnergy]);
-
+      setRemoving(null);
+      setInnerShellPulse(emptied);
+      let text=`Electron removed. ${removing.prevSpecies} → ${nextState.speciesSymbol}.`;
+      if(excess>0)text+=` In this simplified energy balance, the excess ${Math.round(excess).toLocaleString()} kJ mol⁻¹ becomes electron kinetic energy.`;
+      if(nextState.isInnerShellJump)text+=" Notice the jump! The next electron is in an inner shell: closer to the nucleus and less shielded.";
+      setFeedback({text,tone:"success"});
+    },reducedMotion?260:950);
+    return ()=>clearTimeout(t);
+  },[removing,reducedMotion]);
+  useEffect(()=>{
+    if(!innerShellPulse)return;
+    const t=setTimeout(()=>setInnerShellPulse(false),950);
+    return ()=>clearTimeout(t);
+  },[innerShellPulse]);
   const canSupply = !atomState.isFullyIonized && !removing;
 
   return (
@@ -106,7 +115,6 @@ export default function IonizationEnergyExplorer({ compact = false, standalone =
         handleReset={handleReset}
         removing={removing}
         reducedMotion={reducedMotion}
-        handleAnimationEnd={handleAnimationEnd}
         innerShellPulse={innerShellPulse}
         suppliedEnergy={suppliedEnergy}
         setSuppliedEnergy={setSuppliedEnergy}
@@ -114,194 +122,64 @@ export default function IonizationEnergyExplorer({ compact = false, standalone =
         canSupply={canSupply}
         feedback={feedback}
         removalOrder={removalOrder}
-        prediction={predictions[atomState.electronsRemoved + 1] ?? null}
+        prediction={predictions[atomState.electronsRemoved + 1] ?? (showAll ? {choice:null,correct:false} : null)}
         onPredict={handlePredict}
         onSkip={() => handlePredict(null)}
         revealedUpTo={atomState.electronsRemoved + (predictions[atomState.electronsRemoved + 1] ? 1 : 0)}
         showAll={showAll}
         setShowAll={setShowAll}
-        handleSelectElement={handleSelectElement}
       />
     </InteractiveFrame>
   );
 }
 
-// Split out purely so the two very different layouts (embedded vs.
-// viewport/fullscreen/standalone) each read as one clear JSX tree instead
-// of one function full of ternary classNames -- no state or scientific
-// logic lives here, it's still 100% presentation, reading the exact same
-// props IonizationEnergyExplorer always computed.
-function IonizationEnergyWorkspace(props) {
-  const {
-    atomicNumber, element, values, atomState, handleSelectElement, handleReset,
-    removing, reducedMotion, handleAnimationEnd, innerShellPulse,
-    suppliedEnergy, setSuppliedEnergy, handleSupply, canSupply, feedback, removalOrder,
-    prediction, onPredict, onSkip, revealedUpTo, showAll, setShowAll,
-  } = props;
+// A single responsive workspace in embedded and presentation modes. Panels
+// remain mounted across view changes: graph mode, comparisons, input values
+// and the ongoing experiment are preserved.
+function IonizationEnergyWorkspace({
+  atomicNumber, element, values, atomState, handleSelectElement, handleReset,
+  removing, reducedMotion, innerShellPulse, suppliedEnergy, setSuppliedEnergy,
+  handleSupply, canSupply, feedback, removalOrder, prediction, onPredict,
+  onSkip, revealedUpTo, showAll, setShowAll,
+}) {
   const { isViewport } = useSimulationPresentation();
-  // Viewport (fullscreen / new tab) layout is chosen from the workspace's OWN measured box, never from the window:
-  //   fit    wide and tall enough (>= 768 x 600): 3 columns + graph band that exactly fill the box
-  //   scroll wide but short (e.g. 125 % / 150 % zoom on a laptop): same 3 columns at natural height, the frame scrolls
-  //   stack  narrow (phone, narrow window): one column, the frame scrolls
-  // so the graph band can never sit on top of the energy controls and the atom is never squeezed to zero width.
-  const boxRef = useRef(null);
-  const [fitMode, setFitMode] = useState("fit");
-  useEffect(() => {
-    const el = boxRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return undefined;
-    const measure = () => setFitMode(el.clientWidth < 768 ? "stack" : el.clientHeight < 600 ? "scroll" : "fit");
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [isViewport]);
-
-  const elementSelector = (
-    <div>
-      <label htmlFor="ie-element-select" className="mb-1 block text-xs font-medium text-[var(--color-ink-soft)]">Element</label>
-      <select
-        id="ie-element-select"
-        aria-label="Select element"
-        value={atomicNumber}
-        onChange={(e) => handleSelectElement(Number(e.target.value))}
-        className="w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 text-sm text-[var(--color-ink)] focus:border-[var(--color-indigo)] focus:outline-none"
-      >
-        {IONIZATION_DATA.map((el) => <option key={el.atomicNumber} value={el.atomicNumber}>{el.symbol} &mdash; {el.name}</option>)}
-      </select>
-    </div>
-  );
-
-  const showAllToggle = (
-    <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--color-ink-soft)]">
-      <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} data-testid="ie-show-all" className="h-4 w-4 accent-[var(--color-indigo)]" />
-      Show all values (no prediction)
-    </label>
-  );
-
-  const resetButton = (
-    <button
-      type="button"
-      onClick={handleReset}
-      aria-label="Reset to neutral atom"
-      className="flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-[var(--color-line)] px-3 py-2 text-xs font-medium text-[var(--color-ink-soft)] hover:border-[var(--color-ink)] hover:text-[var(--color-ink)]"
-    >
-      <RotateCcw size={13} /> Reset
-    </button>
-  );
-
-  const atomPanel = (
-    <AtomVisualization
-      atomState={atomState}
-      removing={removing}
-      reducedMotion={reducedMotion}
-      onRemovalAnimationEnd={handleAnimationEnd}
-      innerShellPulse={innerShellPulse}
-    />
-  );
-
-  const energyControl = (
-    <EnergyControl
-      atomState={atomState}
-      suppliedEnergy={suppliedEnergy}
-      onChangeSupplied={setSuppliedEnergy}
-      onSupply={handleSupply}
-      disabled={!canSupply}
-      feedback={feedback}
-      prediction={prediction}
-      onPredict={onPredict}
-      onSkip={onSkip}
-      step={atomState.electronsRemoved + 1}
-    />
-  );
-
-  const configPanel = <ConfigurationPanel atomState={atomState} />;
-
-  const graph = (
-    <IonizationGraph element={element} values={values} currentStep={atomState.electronsRemoved + 1} removalOrder={removalOrder} revealedUpTo={revealedUpTo} showAll={showAll} onSelectZ={handleSelectElement} selectableZ={(z) => IONIZATION_DATA.some((e) => e.atomicNumber === z)} />
-  );
-
-  if (!isViewport) {
-    // EMBEDDED (normal Learn-page flow): unchanged from before this fix --
-    // ordinary content-driven height, the atom panel's own explicit
-    // min-heights are what make it dominate the page, page may scroll
-    // like any other Learn content.
-    return (
-      <>
-        {/* Mobile order: element, atom, supply control + configuration, THEN the data table. On lg the left column is a real column. */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[200px_1fr_280px]">
-          <div className="contents lg:order-1 lg:flex lg:flex-col lg:gap-3">
-            <div className="order-1">{elementSelector}</div>
-            <div className="order-5 lg:order-none"><IonizationDataTable element={element} values={values} currentStep={atomState.electronsRemoved + 1} revealedUpTo={showAll ? Infinity : revealedUpTo} /></div>
-            <div className="order-6 flex flex-col gap-2 lg:order-none">{showAllToggle}{resetButton}</div>
-          </div>
-          <div className="order-2 flex aspect-square flex-col rounded-md border border-[#1c2740] bg-[#070b14] p-3 sm:aspect-[4/3] lg:order-2 lg:aspect-auto lg:min-h-[560px]">
-            {atomPanel}
-          </div>
-          <div className="order-3 flex flex-col gap-4 lg:order-3">
-            {energyControl}
-            {configPanel}
-          </div>
-        </div>
-        <div className="mt-4">{graph}</div>
-      </>
-    );
-  }
-
-  // VIEWPORT MODE (fullscreen or standalone): the whole simulation must
-  // fit in the height InteractiveFrame's content row hands us -- no
-  // scrolling except the IE table's own internal one. Outer grid: the
-  // 3-column workspace gets the LARGER share of the available height,
-  // the graph gets a compact, bounded band beneath it (never intrinsic/
-  // unbounded height, per the brief) -- both rows use `minmax(0, ...)` so
-  // they can actually SHRINK instead of overflowing.
-  return (
-    <div ref={boxRef} className="h-full min-h-0">
-    {fitMode === "stack" ? (
-      // Narrow screens (IE-06): element, atom, supply control + configuration FIRST; the long data table, toggle and graph after.
-      <div className="grid grid-cols-1 gap-2">
-        {elementSelector}
-        <div className="flex aspect-square min-h-[300px] flex-col rounded-md border border-[#1c2740] bg-[#070b14] p-2.5">{atomPanel}</div>
-        {energyControl}
-        {configPanel}
-        <IonizationDataTable element={element} values={values} currentStep={atomState.electronsRemoved + 1} revealedUpTo={showAll ? Infinity : revealedUpTo} />
-        <div className="flex flex-col gap-2">{showAllToggle}{resetButton}</div>
-        <div className="min-h-[260px]">{graph}</div>
+  const [view,setView]=useState("experiment");
+  return <div className={`ie-workspace ${isViewport?"ie-viewport":""}`} data-testid="ie-workspace" data-view={view}>
+    <div className="ie-toolbar">
+      <label htmlFor="ie-element-select" className="flex items-center gap-2 text-xs font-semibold text-[var(--color-ink-soft)]">Element
+        <select id="ie-element-select" aria-label="Select element" value={atomicNumber}
+          onChange={e=>handleSelectElement(Number(e.target.value))} className="rounded-lg border border-[var(--color-line)] bg-[var(--color-paper-raised)] px-2 py-2 text-sm text-[var(--color-ink)]">
+          {IONIZATION_DATA.map(el=><option key={el.atomicNumber} value={el.atomicNumber}>{el.symbol} — {el.name}</option>)}
+        </select>
+      </label>
+      <div role="group" aria-label="Main view" className="ie-view-options">
+        {[["experiment","Experiment"],["atom","Atom focus"],["graph","Graph focus"]].map(([id,label])=><button key={id} data-testid={`ie-view-${id}`} type="button" aria-pressed={view===id} onClick={()=>setView(id)}>{label}</button>)}
       </div>
-    ) : (<>
-    <div className={fitMode === "fit" ? "grid h-full min-h-0 grid-rows-[minmax(0,1fr)_minmax(150px,220px)] gap-2" : "grid grid-cols-1 gap-2"}>
-      <div className={fitMode === "fit" ? "grid min-h-0 grid-cols-[190px_minmax(0,1fr)_260px] grid-rows-[minmax(0,1fr)] gap-2" : fitMode === "scroll" ? "grid grid-cols-[190px_minmax(0,1fr)_260px] items-start gap-2" : "grid grid-cols-1 gap-2"}>
-        {/* LEFT: element selector (auto) / IE table (flexible, internal
-            scroll) / reset (auto) -- reset can never be pushed off-screen
-            because it's its own `auto` grid row, not just "last in a
-            column that might overflow". */}
-        <div className={fitMode === "fit" ? "grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-2" : "grid gap-2"}>
-          {elementSelector}
-          <IonizationDataTable element={element} values={values} currentStep={atomState.electronsRemoved + 1} revealedUpTo={showAll ? Infinity : revealedUpTo} />
-          <div className="flex flex-col gap-2">{showAllToggle}{resetButton}</div>
+      <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--color-ink)]">
+        <input type="checkbox" checked={showAll} onChange={e=>setShowAll(e.target.checked)} data-testid="ie-show-all" className="h-4 w-4 accent-[var(--color-indigo)]"/>
+        Show all values (no prediction)
+      </label>
+      <button type="button" onClick={handleReset} aria-label="Reset to neutral atom" className="ie-reset"><RotateCcw size={14} aria-hidden="true"/> Reset</button>
+    </div>
+    <div className="ie-experiment" hidden={view==="graph"} data-testid="ie-experiment">
+      <div className="ie-atom-card">
+        <div className="ie-atom-heading">
+          <span className="text-lg font-bold text-[#edf6ff]" data-testid="ie-stage-species">{atomState.speciesSymbol}</span>
+          <span className="ie-stage-count" data-testid="ie-stage-electrons">{atomState.element.atomicNumber} protons · {atomState.electronCount} electron{atomState.electronCount===1?"":"s"}</span>
+          <span className="ie-stage-count">{removing?"Removing electron…":atomState.isFullyIonized?"Fully ionized":prediction?`Next: ${atomState.nextSublevel}`:`IE ${atomState.electronsRemoved+1}`}</span>
         </div>
-
-        {/* CENTRE: hero atom -- fills exactly this column/row's real
-            measured size. AtomVisualization derives maxRadius from BOTH
-            this panel's width AND height (min of the two), so a wide-but-
-            short viewport panel can never blow the atom up past what the
-            available height allows -- see AtomVisualization.jsx. */}
-        <div className={"flex flex-col rounded-md border border-[#1c2740] bg-[#070b14] p-2.5 " + (fitMode === "fit" ? "min-h-0" : fitMode === "scroll" ? "h-[360px]" : "aspect-square min-h-[300px]")}>
-          {atomPanel}
-        </div>
-
-        {/* RIGHT: energy controls (auto) / configuration + orbital
-            diagram (flexible, internally scrollable only if a genuinely
-            oversized orbital diagram demands it). */}
-        <div className={fitMode === "fit" ? "grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-2" : "grid gap-2"}>
-          {energyControl}
-          {configPanel}
+        <div className="ie-atom-visual">
+          <AtomVisualization atomState={atomState} removing={removing} reducedMotion={reducedMotion} innerShellPulse={innerShellPulse} revealTarget={!!prediction}/>
         </div>
       </div>
-
-      {/* BOTTOM: compact landscape graph band -- a bounded fraction of
-          the workspace height in fit mode, a fixed readable height otherwise. */}
-      <div className={fitMode === "fit" ? "min-h-0" : "min-h-[260px]"}>{graph}</div>
-    </div></>)}
+      <div className="ie-controls" data-testid="ie-control-column">
+        <EnergyControl atomState={atomState} suppliedEnergy={suppliedEnergy} onChangeSupplied={setSuppliedEnergy} onSupply={handleSupply} disabled={!canSupply} feedback={feedback} prediction={prediction} onPredict={onPredict} onSkip={onSkip} step={atomState.electronsRemoved+1}/>
+        <ConfigurationPanel atomState={atomState}/>
+      </div>
     </div>
-  );
+    <div className="ie-evidence" hidden={view==="atom"} data-testid="ie-evidence">
+      <div className="ie-table-slot"><IonizationDataTable element={element} values={values} currentStep={atomState.electronsRemoved+1} revealedUpTo={showAll?Infinity:revealedUpTo}/></div>
+      <div className="ie-graph-slot"><IonizationGraph element={element} values={values} currentStep={atomState.electronsRemoved+1} removalOrder={removalOrder} revealedUpTo={revealedUpTo} showAll={showAll} onSelectZ={handleSelectElement} selectableZ={z=>IONIZATION_DATA.some(e=>e.atomicNumber===z)}/></div>
+    </div>
+  </div>;
 }

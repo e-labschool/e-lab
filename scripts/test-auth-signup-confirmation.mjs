@@ -47,6 +47,13 @@ const F = await import("../src/lib/signupFlow.js");
 const wait = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const $ = (sel) => document.querySelector(sel);
 const text = (sel) => ($(sel)?.textContent ?? "").replace(/\s+/g, " ").trim();
+// Route loading can settle after a scheduler tick on a busy machine. Wait
+// for the actual expected heading/section rather than lengthening every click.
+const waitForPortal = async (condition) => {
+  for (let i=0;i<50 && !condition();i++) await wait(40);
+  assert.ok(condition(),"Portal route did not settle");
+};
+
 const click = async (el) => { el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); await wait(); };
 async function setValue(el, value) {
   const proto = el.tagName === "SELECT" ? dom.window.HTMLSelectElement.prototype : dom.window.HTMLInputElement.prototype;
@@ -676,22 +683,28 @@ for (const role of ["student","teacher"]) test(role + " welcome dashboard shares
         )
       )
     ))))));
-  await wait(150);
+  await waitForPortal(()=>text("#home-title")==="Welcome, Ebenezer!");
   assert.equal(text("#home-title"),"Welcome, Ebenezer!");
   assert.equal(document.querySelectorAll('[data-testid="portal-header"]').length,1);
   assert.equal(text('[aria-label="Home"]'),"Home");
   assert.equal(text('[aria-label="Go back"]'),"");
   assert.ok($('[aria-label="Go back"] svg'));
+  assert.deepEqual([...document.querySelectorAll(".portal-brand a,.portal-brand button")].map(el=>el.getAttribute("aria-label")),["e-Lab home","Go back","Home"]);
+  assert.equal($('[aria-label="Go back"]').disabled,true);
+
   assert.deepEqual([...document.querySelectorAll(".portal-nav a")].map(a=>a.getAttribute("href")),tabs.map(t=>t.to));
   assert.deepEqual([...document.querySelectorAll('[data-testid="welcome-card"]')].map(a=>a.getAttribute("href")),tabs.map(t=>t.to));
   const sameHeader=$(".portal-header");
   for (let i=0;i<tabs.length;i++) {
     const tab=tabs[i];
     await click($(`.portal-nav a[href="${tab.to}"]`));
+    await waitForPortal(()=>!!$(`[data-section="${tab.label}"]`));
     assert.equal($(".portal-header"),sameHeader,"header stays mounted");
     assert.equal($(".portal-tab.is-active").getAttribute("href"),tab.to);
     assert.ok($(`[data-section="${tab.label}"]`));
+    assert.equal($('[aria-label="Go back"]').disabled,false);
     await click(i%2?$('[aria-label="e-Lab home"]'):$('[aria-label="Home"]'));
+    await waitForPortal(()=>text("#home-title")==="Welcome, Ebenezer!");
     assert.equal(text("#home-title"),"Welcome, Ebenezer!");
   }
   await click($('[aria-label="Switch to dark mode"]'));

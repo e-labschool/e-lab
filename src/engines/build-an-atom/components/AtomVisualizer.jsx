@@ -4,6 +4,7 @@ import { buildNucleusLayout } from "../lib/nucleusLayout.js";
 import { shellDistribution } from "../lib/electronShells.js";
 import { shellRadii } from "../lib/shellRadii.js";
 import { useReducedMotion } from "../lib/useReducedMotion.js";
+import { nucleusCloseUp } from "../lib/nucleusCloseUp.js";
 import { nucleusScaling } from "../lib/nucleusScaling.js";
 
 // Nucleus positions come UNCHANGED from the already-verified, previously
@@ -34,14 +35,14 @@ function Dot({ type, r, uid, symbol, showSymbol }) {
   const st = PARTICLE_STYLES[type];
   return (
     <g>
-      <circle r={r} fill={`url(#${uid}-${type})`} />
+      <circle r={r} fill={`url(#${uid}-${type})`} data-particle={type} />
       <ellipse cx={-r * 0.28} cy={-r * 0.45} rx={r * 0.3} ry={r * 0.19} fill="rgba(255,255,255,0.4)" />
       {showSymbol && <text y={r * 0.32} textAnchor="middle" fontSize={r * 0.95} fontWeight="700" fill="rgba(255,255,255,0.95)">{symbol ?? st.symbol}</text>}
     </g>
   );
 }
 
-export default function AtomVisualizer({ protons, neutrons, electrons, highlightZ, highlightA, highlightCharge, nucleusWarning }) {
+export default function AtomVisualizer({ protons, neutrons, electrons, highlightZ, highlightA, highlightCharge, nucleusWarning, view = "atom", motion = true }) {
   const reducedMotion = useReducedMotion();
   const uid = `av${useId().replace(/:/g, "")}`;
 
@@ -53,23 +54,29 @@ export default function AtomVisualizer({ protons, neutrons, electrons, highlight
 
   const shells = useMemo(() => shellDistribution(electrons), [electrons]);
   const radii = shellRadii(shells.length);
+  const close = useMemo(() => nucleusCloseUp(protons,neutrons),[protons,neutrons]);
+  const isClose = view === "nucleus";
+  const bound = isClose ? close.bound : Math.max(115, (radii[shells.length-1] ?? 100) + 23);
+  const moving = motion && !reducedMotion;
+  const items = isClose ? close.items : nucleusItems;
+  const drawRadius = isClose ? close.radius : nucleonSize * .43;
 
   return (
     <div
       className="absolute inset-0"
       data-testid="atom-visualizer"
       role="img"
-      aria-label={`Atom model with ${protons} protons, ${neutrons} neutrons, and ${electrons} electrons, with the electron arrangement ${shells.join(",") || "none"}`}
+      aria-label={isClose ? `Nucleus close-up: ${protons} protons and ${neutrons} neutrons` : `Atom model with ${protons} protons, ${neutrons} neutrons, and ${electrons} electrons, with the electron arrangement ${shells.join(",") || "none"}`}
     >
-      <svg viewBox="-230 -230 460 460" preserveAspectRatio="xMidYMid meet" className="block h-full w-full" data-testid="atom-svg">
+      <svg viewBox={`-${bound} -${bound} ${bound*2} ${bound*2}`} preserveAspectRatio="xMidYMid meet" className="block h-full w-full" data-testid="atom-svg">
         <title>A model: electrons do not literally orbit the nucleus like planets, and the nucleus is not drawn to scale.</title>
         <defs>
           {Object.entries(PARTICLE_STYLES).map(([type, st]) => (
             <radialGradient key={type} id={`${uid}-${type}`} cx="35%" cy="30%" r="75%"><stop offset="0%" stopColor={st.light} /><stop offset="55%" stopColor={st.base} /><stop offset="100%" stopColor={st.dark} /></radialGradient>
           ))}
         </defs>
-        {shells.map((_, shellIndex) => (
-          <circle key={`guide-${shellIndex}`} cx="0" cy="0" r={radii[shellIndex]} fill="none" stroke="var(--color-indigo)" strokeWidth="0.6" strokeDasharray="2 4" opacity="0.35" />
+        {!isClose && shells.map((_, shellIndex) => (
+          <circle key={`guide-${shellIndex}`} cx="0" cy="0" r={radii[shellIndex]} fill="none" stroke="#87b5ef" strokeWidth="0.85" strokeDasharray="3 4" opacity="0.64" />
         ))}
 
         {/* each shell is ONE rotating group containing all its
@@ -78,28 +85,28 @@ export default function AtomVisualizer({ protons, neutrons, electrons, highlight
             rotate in the SAME direction (orbit direction is not the
             visual device for distinguishing shells here -- the
             per-electron spin ring below is). */}
-        {shells.map((countOnShell, shellIndex) => {
+        {!isClose && shells.map((countOnShell, shellIndex) => {
           const radius = radii[shellIndex];
           const angles = evenAngles(countOnShell);
           const duration = SHELL_ROTATION_MS[shellIndex];
           return (
             <g
               key={`shell-${shellIndex}`}
-              style={{ transformOrigin: "0px 0px", animation: reducedMotion ? "none" : `atom-shell-spin ${duration}ms linear infinite` }}
+              style={{ transformOrigin: "0px 0px", animation: reducedMotion ? "none" : `atom-shell-spin ${duration}ms linear infinite`, animationPlayState: moving ? "running" : "paused" }}
             >
               {angles.map((angleDeg, i) => {
                 const rad = (angleDeg * Math.PI) / 180;
                 const x = radius * Math.cos(rad);
                 const y = radius * Math.sin(rad);
                                 return (
-                  <g key={`e-${shellIndex}-${i}`} transform={`translate(${x} ${y})`} className={highlightCharge ? "atom-highlight-pulse" : undefined}>
+                  <g key={`e-${shellIndex}-${i}`} transform={`translate(${x} ${y})`} className={moving && highlightCharge ? "atom-highlight-pulse" : undefined}>
                     {/* Counter-rotates at the SAME rate, opposite
                         direction, as the parent shell -- this exactly
                         cancels the inherited rotation so the minus
                         symbol stays upright while the electron's
                         POSITION (set by the translate above, outside
                         this counter-rotation) still genuinely orbits. */}
-                    <g style={{ transformOrigin: "0px 0px", animation: reducedMotion ? "none" : `atom-shell-spin ${duration}ms linear infinite reverse` }}>
+                    <g style={{ transformOrigin: "0px 0px", animation: reducedMotion ? "none" : `atom-shell-spin ${duration}ms linear infinite reverse`, animationPlayState: moving ? "running" : "paused" }}>
                       <Dot type="electron" r={ELECTRON_SPHERE_SIZE * 0.43} uid={uid} symbol="−" showSymbol />
                     </g>
                   </g>
@@ -110,14 +117,14 @@ export default function AtomVisualizer({ protons, neutrons, electrons, highlight
         })}
 
         {/* nucleus */}
-        <g className={[highlightZ || highlightA ? "atom-highlight-pulse" : "", nucleusWarning ? (reducedMotion ? "atom-boundary-highlight" : "atom-nucleus-wobble") : ""].filter(Boolean).join(" ") || undefined}>
-          {nucleusItems.map((item) => (
-            <g key={item.key} transform={`translate(${item.x} ${item.y})`}><Dot type={item.type} r={nucleonSize * 0.43} uid={uid} showSymbol={nucleonSize >= 16} /></g>
+        <g data-testid="atom-nucleus" className={[moving && (highlightZ || highlightA) ? "atom-highlight-pulse" : "", nucleusWarning ? (!moving ? "atom-boundary-highlight" : "atom-nucleus-wobble") : ""].filter(Boolean).join(" ") || undefined}>
+          {items.map((item) => (
+            <g key={item.key} transform={`translate(${item.x} ${item.y})`}><Dot type={item.type} r={drawRadius} uid={uid} showSymbol={isClose || nucleonSize >= 16} /></g>
           ))}
         </g>
 
-        {protons === 0 && (
-          <text x="0" y="4" textAnchor="middle" fontSize="11" fill="var(--color-ink-faint)">
+        {protons === 0 && neutrons === 0 && (
+          <text x="0" y="4" textAnchor="middle" fontSize={isClose ? 3.3 : 11} fill="#bed4ef">
             No nucleus yet
           </text>
         )}
@@ -138,11 +145,10 @@ export default function AtomVisualizer({ protons, neutrons, electrons, highlight
           80% { transform: translate(2px, 1px) rotate(0.7deg); }
         }
         .atom-nucleus-wobble { animation: atom-nucleus-wobble-kf 900ms ease-in-out 1; transform-origin: 0px 0px; }
-        /* Reduced-motion fallback: no wobble, just a brief amber/red
+        /* Paused/reduced-motion fallback: no wobble, a static amber/red
            boundary highlight conveying the same "outside the curated
            range" feedback without any motion. */
-        @keyframes atom-boundary-highlight-kf { 0%, 100% { filter: none; } 50% { filter: drop-shadow(0 0 8px var(--color-coral)); } }
-        .atom-boundary-highlight { animation: atom-boundary-highlight-kf 900ms ease-in-out 1; }
+        .atom-boundary-highlight { filter: drop-shadow(0 0 4px #f9a38e); }
       `}</style>
     </div>
   );

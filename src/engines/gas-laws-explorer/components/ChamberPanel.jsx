@@ -1,3 +1,5 @@
+import GasObservationTools from "../../../components/simulation/gas-observation/GasObservationTools.jsx";
+import { motionRate } from "../../../components/simulation/gas-observation/motion.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpDown, Lock, Pause, Play } from "lucide-react";
 import { IB_UNITS, VARS, formatValue, unitLabel } from "../model.js";
@@ -30,6 +32,7 @@ function Chamber({ sim, reducedMotion, label, bottomInset = 0 }) {
     const canvas = canvasRef.current;
     if (!wrap || !canvas) return undefined;
     const ctx = canvas.getContext("2d");
+    if (!ctx) return undefined;
     const renderer = createRenderer();
     const view = { cssW: 300, cssH: 300, dpr: 1, reducedMotion };
     const resize = () => {
@@ -51,7 +54,7 @@ function Chamber({ sim, reducedMotion, label, bottomInset = 0 }) {
     const frame = (now) => {
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
-      sim.advance(dt);
+      sim.advance(dt * motionRate(sim.display.motionRate));
       renderer.draw(ctx, sim, view);
       canvas.dataset.pistonH = sim.pistonH.toFixed(2); // read-only hook for tests / debugging
       canvas.dataset.particles = String(sim.particles.length);
@@ -118,7 +121,7 @@ export function InstrumentDeck({ state, geo, units }) {
 }
 
 /** Chamber column: the animated cylinder (the main focus) with a short piston caption and play/pause. */
-export function ChamberPanel({ sim, state, accent, playing, onTogglePlay, reducedMotion, units = IB_UNITS }) {
+export function ChamberPanel({ sim, state, accent, playing, onTogglePlay, reducedMotion, units = IB_UNITS, display = sim.display, onDisplay = () => {} }) {
   const callout = CALLOUT[state.mode];
   const boxRef = useRef(null);
   const geo = useDeckGeometry(boxRef);
@@ -142,6 +145,7 @@ export function ChamberPanel({ sim, state, accent, playing, onTogglePlay, reduce
           1 particle ≈ 0.05 mol (visual sample)
         </p>
       </div>
+      <GasObservationTools display={display} onDisplay={onDisplay} reducedMotion={reducedMotion} />
     </DashPanel>
   );
 }

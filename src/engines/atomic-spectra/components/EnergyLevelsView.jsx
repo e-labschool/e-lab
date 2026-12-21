@@ -1,9 +1,10 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { availableUpwardTransitions, availableDownwardTransitions, matchAbsorptionByEnergy, ionizationEnergyEv, MAX_LEVEL, relaxCascade, ABSORPTION_TOLERANCE_PERCENT } from "../lib/transitionMatching.js";
-import { wavelengthNmToFrequencyHz, classifyRegion } from "../lib/photonMath.js";
+import { wavelengthNmToFrequencyHz, classifyRegion, energyEvToWavelengthNm } from "../lib/photonMath.js";
 import EnergyLevelDiagram from "./EnergyLevelDiagram.jsx";
-import PhotonWave from "./PhotonWave.jsx";
 import MiniSpectrumStrip from "./MiniSpectrumStrip.jsx";
+import PhotonExchange from "./PhotonExchange.jsx";
+import {useReducedMotion} from "../lib/useReducedMotion.js";
 
 function regionLabel(region) {
   if (region === "ultraviolet") return "Ultraviolet \u2014 not visible to the human eye";
@@ -19,6 +20,10 @@ function regionLabel(region) {
  * replaces an earlier free-wavelength-slider-first design. */
 export default function EnergyLevelsView() {
   const [subMode, setSubMode] = useState("absorption");
+  const reduced=useReducedMotion();
+  const [pending,setPending]=useState(null);
+  const [emitted,setEmitted]=useState(false);
+  const [runId,setRunId]=useState(0);
 
   // ---- Absorption state ----
   const [absorptionFrom, setAbsorptionFrom] = useState(1);
@@ -38,7 +43,7 @@ export default function EnergyLevelsView() {
   }
 
   function resetAbsorption() {
-    setAbsorptionFrom(1); setTargetLevel(null); setPhotonEnergy(null); setSendResult(null);
+    setPending(null);setAbsorptionFrom(1); setTargetLevel(null); setPhotonEnergy(null); setSendResult(null);
   }
   function relaxAbsorption() {
     const steps = relaxCascade(absorptionFrom);
@@ -47,26 +52,26 @@ export default function EnergyLevelsView() {
   }
 
   function handleSendPhoton() {
-    if (photonEnergy == null) return;
-    const match = matchAbsorptionByEnergy(absorptionFrom, photonEnergy);
-    if (match?.kind === "bound" && selectedTarget && match.toLevel !== selectedTarget.toLevel) {
-      // The photon is resonant with a DIFFERENT gap than the selected target: say so, and absorb at the gap it actually matches.
-      setSendResult({ outcome: "bound", fromLevel: absorptionFrom, otherThanTarget: selectedTarget.toLevel, ...match });
-      setAbsorptionFrom(match.toLevel);
-      setTargetLevel(null);
-      setPhotonEnergy(null);
-    } else if (match?.kind === "bound") {
-      setSendResult({ outcome: "bound", fromLevel: absorptionFrom, ...match });
-      setAbsorptionFrom(match.toLevel);
-      setTargetLevel(null);
-      setPhotonEnergy(null);
-    } else if (match?.kind === "ionization") {
-      setSendResult({ outcome: "ionization", fromLevel: absorptionFrom, ...match });
-    } else {
-      const req = selectedTarget?.deltaEv ?? ionizationEv;
-      setSendResult({ outcome: "none", requiredEv: req, offsetPercent: ((photonEnergy - req) / req) * 100 });
-    }
+    if (photonEnergy == null||pending||sendResult?.outcome==="ionization") return;
+    const match=matchAbsorptionByEnergy(absorptionFrom,photonEnergy);
+    const req=selectedTarget?.deltaEv??ionizationEv;
+    const result=match?.kind==="bound"?{outcome:"bound",fromLevel:absorptionFrom,otherThanTarget:selectedTarget&&match.toLevel!==selectedTarget.toLevel?selectedTarget.toLevel:null,...match}
+      :match?.kind==="ionization"?{outcome:"ionization",fromLevel:absorptionFrom,...match}
+      :{outcome:"none",requiredEv:req,offsetPercent:(photonEnergy-req)/req*100};
+    setSendResult(null);setRunId(r=>r+1);setPending({...result,energy:photonEnergy});
   }
+  useEffect(()=>{
+    if(!pending)return;
+    const id=setTimeout(()=>{
+      if(pending.outcome==="emitted"){setEmitted(true);}
+      else{
+        setSendResult(pending);
+        if(pending.outcome==="bound"){setAbsorptionFrom(pending.toLevel);setTargetLevel(null);setPhotonEnergy(null);}
+      }
+      setPending(null);
+    },reduced?100:900);
+    return ()=>clearTimeout(id);
+  },[pending,reduced]);
 
   // ---- Emission state (unchanged design: the transition itself
   // determines photon energy -- no independent slider here) ----
@@ -76,25 +81,28 @@ export default function EnergyLevelsView() {
   const emissionTransition = downwardOptions.find((t) => t.toLevel === emissionTo);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="as-energy flex flex-col gap-3" data-testid="as-energy">
       <div className="flex items-center justify-center gap-1.5">
-        <button type="button" onClick={() => setSubMode("absorption")} aria-pressed={subMode === "absorption"} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${subMode === "absorption" ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
+        <button type="button" disabled={!!pending} onClick={() => setSubMode("absorption")} aria-pressed={subMode === "absorption"} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${subMode === "absorption" ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
           Absorption
         </button>
-        <button type="button" onClick={() => setSubMode("emission")} aria-pressed={subMode === "emission"} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${subMode === "emission" ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
+        <button type="button" disabled={!!pending} onClick={() => setSubMode("emission")} aria-pressed={subMode === "emission"} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${subMode === "emission" ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
           Emission
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-2" style={{ height: "var(--sim-stage-height, 400px)" }}>
-          <EnergyLevelDiagram
-            markerLevel={subMode === "absorption" ? (sendResult?.outcome === "ionization" ? null : absorptionFrom) : emissionFrom}
-            highlightFrom={subMode === "absorption" ? (targetLevel != null ? absorptionFrom : null) : emissionFrom}
-            highlightTo={subMode === "absorption" ? targetLevel : emissionTo}
-          />
-        </div>
-
+      <div className="as-energy-grid">
+        <section className="as-hero">
+          <div className="as-level-stage" data-testid="as-level-stage" data-level={subMode==="absorption"?sendResult?.outcome==="ionization"?"ionized":absorptionFrom:emitted?emissionTo:emissionFrom}>
+            <EnergyLevelDiagram
+              markerLevel={subMode === "absorption" ? (sendResult?.outcome === "ionization" ? null : absorptionFrom) : emitted?emissionTo:emissionFrom}
+              highlightFrom={subMode==="absorption"?sendResult?.outcome==="bound"?sendResult.fromLevel:sendResult?.outcome==="ionization"?sendResult.fromLevel:targetLevel!=null?absorptionFrom:null:emissionFrom}
+              highlightTo={subMode==="absorption"?sendResult?.outcome==="bound"?sendResult.toLevel:sendResult?.outcome==="ionization"?Infinity:targetLevel:emissionTo}
+            />
+          </div>
+          <PhotonExchange energy={subMode==="absorption"?pending?.energy??sendResult?.energy??photonEnergy:emissionTransition?.deltaEv} pending={!!pending} outcome={subMode==="absorption"?pending?.outcome??sendResult?.outcome:emitted?"emitted":pending?.outcome} emission={subMode==="emission"} runId={runId}/>
+        </section>
+        <fieldset disabled={!!pending} className="as-energy-controls">
         {subMode === "absorption" ? (
           <div className="flex flex-col gap-2.5">
             {sendResult?.outcome === "ionization" ? (
@@ -117,7 +125,7 @@ export default function EnergyLevelsView() {
               ))}
             </div>
 
-            {targetLevel != null && (
+            {targetLevel != null && sendResult?.outcome !== "ionization" && (
               <div className="rounded-lg bg-[var(--color-paper)] p-2.5">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">Selected transition</p>
                 <p className="text-sm font-bold text-[var(--color-ink)]">{"n = "}{absorptionFrom}{" \u2192 n = "}{targetLevel === Infinity ? "\u221E" : targetLevel}</p>
@@ -132,12 +140,16 @@ export default function EnergyLevelsView() {
               </div>
             )}
 
-            {targetLevel != null && (
+            {targetLevel != null && sendResult?.outcome !== "ionization" && (
               <>
                 <label className="flex flex-col gap-1 text-xs">
                   <span className="font-semibold text-[var(--color-ink)]">Photon energy</span>
                   <input type="range" min={(selectedTarget?.deltaEv ?? ionizationEv) * 0.5} max={(selectedTarget?.deltaEv ?? ionizationEv) * 1.6} step="0.01" value={photonEnergy ?? 0} onChange={(e) => { setPhotonEnergy(Number(e.target.value)); setSendResult(null); }} aria-label="Photon energy in electron-volts" />
-                  <span className="text-[11px] text-[var(--color-ink-soft)]">{photonEnergy?.toFixed(2)} eV</span>
+                  <span className="text-[11px] text-[var(--color-ink-soft)]">{photonEnergy?.toFixed(2)} eV · {energyEvToWavelengthNm(photonEnergy)?.toFixed(1)} nm</span>
+                  <span className="flex flex-wrap gap-1.5">
+                    <button type="button" data-testid="as-below-gap" className="as-tool" onClick={()=>{setPhotonEnergy((selectedTarget?.deltaEv??ionizationEv)*.9);setSendResult(null)}}>Try 90%</button>
+                    <button type="button" data-testid="as-exact-gap" className="as-tool" onClick={()=>{setPhotonEnergy(selectedTarget?.deltaEv??ionizationEv);setSendResult(null)}}>Match ΔE exactly</button>
+                  </span>
                   {(() => {
                     const lo = (selectedTarget?.deltaEv ?? ionizationEv) * 0.5, hi = (selectedTarget?.deltaEv ?? ionizationEv) * 1.6;
                     const pct = (v) => `${((v - lo) / (hi - lo)) * 100}%`;
@@ -158,16 +170,16 @@ export default function EnergyLevelsView() {
                 </label>
 
                 <div className="flex items-center gap-2">
-                  <button type="button" onClick={handleSendPhoton} className="rounded-md bg-[var(--color-indigo)] px-3 py-1.5 text-xs font-semibold text-white">
+                  <button type="button" data-testid="as-send" onClick={handleSendPhoton} className="rounded-md bg-[var(--color-indigo)] px-3 py-1.5 text-xs font-semibold text-white">
                     Send Photon
                   </button>
-                  <PhotonWave wavelengthNm={photonEnergy ? (selectedTarget ? selectedTarget.wavelengthNm : 91.2) : 500} />
+                  <span className="text-xs text-[var(--color-ink-soft)]">{pending?"Photon travelling…":"Send the current photon"}</span>
                 </div>
               </>
             )}
 
             {sendResult && (
-              <div className="rounded-lg p-2.5" role="status" aria-live="polite" style={{ backgroundColor: sendResult.outcome !== "none" ? "var(--color-teal-soft)" : "var(--color-coral-soft)" }}>
+              <div className="rounded-lg p-2.5" data-testid="as-result" data-outcome={sendResult.outcome} role="status" aria-live="polite" style={{ backgroundColor: sendResult.outcome !== "none" ? "var(--color-teal-soft)" : "var(--color-coral-soft)" }}>
                 {sendResult.outcome === "bound" && (
                   <>
                     <p className="text-sm font-bold text-[var(--color-teal)]">ABSORBED</p>
@@ -189,7 +201,7 @@ export default function EnergyLevelsView() {
                     <p className="text-sm font-bold text-[var(--color-teal)]">IONIZED</p>
                     <p className="mt-1 text-[11px] text-[var(--color-ink-faint)]">The electron leaves the atom entirely. Any photon energy above the ionization threshold becomes kinetic energy of the freed electron.</p>
                     <div className="mt-1.5 grid grid-cols-1 gap-0.5 text-xs text-[var(--color-ink-soft)] sm:grid-cols-3">
-                      <p><strong className="text-[var(--color-ink)]">Photon energy</strong><br />{photonEnergy.toFixed(2)} eV</p>
+                      <p><strong className="text-[var(--color-ink)]">Photon energy</strong><br />{sendResult.energy.toFixed(2)} eV</p>
                       <p><strong className="text-[var(--color-ink)]">Ionization energy</strong><br />{sendResult.thresholdEv.toFixed(2)} eV</p>
                       <p><strong className="text-[var(--color-ink)]">Electron KE</strong><br />{sendResult.excessKeEv.toFixed(2)} eV</p>
                     </div>
@@ -198,7 +210,7 @@ export default function EnergyLevelsView() {
                 {sendResult.outcome === "none" && (
                   <>
                     <p className="text-sm font-bold text-[var(--color-coral)]">NOT ABSORBED</p>
-                    <p className="mt-0.5 text-xs text-[var(--color-ink-soft)]">{"Photon: "}{photonEnergy?.toFixed(2)}{" eV \u2022 required: "}{sendResult.requiredEv.toFixed(2)}{" eV. It is "}{Math.abs(sendResult.offsetPercent).toFixed(1)}{"% "}{sendResult.offsetPercent < 0 ? "below" : "above"}{" the gap (tolerance "}{ABSORPTION_TOLERANCE_PERCENT}{"%), and no other gap matches \u2014 the photon passes through."}</p>
+                    <p className="mt-0.5 text-xs text-[var(--color-ink-soft)]">{"Photon: "}{sendResult.energy?.toFixed(2)}{" eV \u2022 required: "}{sendResult.requiredEv.toFixed(2)}{" eV. It is "}{Math.abs(sendResult.offsetPercent).toFixed(1)}{"% "}{sendResult.offsetPercent < 0 ? "below" : "above"}{" the gap (tolerance "}{ABSORPTION_TOLERANCE_PERCENT}{"%), and no other gap matches \u2014 the photon passes through."}</p>
                   </>
                 )}
               </div>
@@ -208,11 +220,11 @@ export default function EnergyLevelsView() {
           <div className="flex flex-col gap-2.5">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="font-semibold text-[var(--color-ink)]">Initial level</span>
-              <select value={emissionFrom} onChange={(e) => { const n = Number(e.target.value); setEmissionFrom(n); const opts = availableDownwardTransitions(n); if (!opts.find((o) => o.toLevel === emissionTo)) setEmissionTo(opts[0]?.toLevel ?? 1); }} className="rounded-md border border-[var(--color-line)] px-2 py-1">
+              <select value={emissionFrom} aria-label="Initial emission level" onChange={(e) => { setEmitted(false);const n = Number(e.target.value); setEmissionFrom(n); const opts = availableDownwardTransitions(n); if (!opts.find((o) => o.toLevel === emissionTo)) setEmissionTo(opts[0]?.toLevel ?? 1); }} className="rounded-md border border-[var(--color-line)] px-2 py-1">
                 {Array.from({ length: MAX_LEVEL - 1 }, (_, i) => i + 2).map((n) => <option key={n} value={n}>n = {n}</option>)}
               </select>
               <span className="font-semibold text-[var(--color-ink)]">Final level</span>
-              <select value={emissionTo} onChange={(e) => setEmissionTo(Number(e.target.value))} className="rounded-md border border-[var(--color-line)] px-2 py-1">
+              <select value={emissionTo} aria-label="Final emission level" onChange={(e) => {setEmitted(false);setEmissionTo(Number(e.target.value));}} className="rounded-md border border-[var(--color-line)] px-2 py-1">
                 {downwardOptions.map((t) => <option key={t.toLevel} value={t.toLevel}>n = {t.toLevel}</option>)}
               </select>
             </div>
@@ -225,13 +237,15 @@ export default function EnergyLevelsView() {
                   <p><strong className="text-[var(--color-ink)]">Region: </strong>{regionLabel(classifyRegion(emissionTransition.wavelengthNm))}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <PhotonWave wavelengthNm={emissionTransition.wavelengthNm} />
+                  <button type="button" data-testid="as-emit" className="as-tool" onClick={()=>{setEmitted(false);setRunId(r=>r+1);setPending({outcome:"emitted",energy:emissionTransition.deltaEv});}}>{emitted?"Replay emission":"Release photon"}</button>
+                  <span role="status" className="text-xs text-[var(--color-ink-soft)]">{pending?"Releasing photon…":emitted?`Electron at n = ${emissionTo}`:`Electron at n = ${emissionFrom}`}</span>
                 </div>
-                <MiniSpectrumStrip wavelengthNm={emissionTransition.wavelengthNm} />
+                <MiniSpectrumStrip wavelengthNm={emissionTransition.wavelengthNm} mode="emission" />
               </>
             )}
           </div>
         )}
+        </fieldset>
       </div>
     </div>
   );

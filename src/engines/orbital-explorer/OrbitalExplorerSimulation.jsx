@@ -1,5 +1,5 @@
 import { readableInk } from "../../components/interactive-shell/contrastInk.js";
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { Info } from "lucide-react";
 import InteractiveFrame from "../../components/interactive-shell/InteractiveFrame.jsx";
 import ThreeCanvas from "../../components/3d/ThreeCanvas.jsx";
@@ -10,6 +10,10 @@ import ProbabilityCloud, { FAMILY_COLOR } from "./components/ProbabilityCloud.js
 import RadialPlot from "./components/RadialPlot.jsx";
 import NucleusDot, { NucleusNote } from "./components/NucleusDot.jsx";
 import AtomBuilder from "./components/AtomBuilder.jsx";
+import OrbitalSection from "./components/OrbitalSection.jsx";
+import {splitDetectionCount} from "./lib/sectionGeometry.js";
+import {useReducedMotion} from "../atomic-spectra/lib/useReducedMotion.js";
+import "./OrbitalExplorer.css";
 
 const BASE_LABELS = { "1s": "1s", "2s": "2s", "2p": "2p", "3s": "3s", "3p": "3p", "3d": "3d", "4s": "4s", "4p": "4p" };
 const DETECTION_STEPS = [1, 10, 100, 1000];
@@ -29,6 +33,10 @@ function familyOf(base) {
 }
 
 export default function OrbitalExplorerSimulation({ compact = false, standalone = false }) {
+  const [view,setView]=useState("3d");
+  const [plane,setPlane]=useState("xz");
+  const [collecting,setCollecting]=useState(false);
+  const reducedMotion=useReducedMotion();
   const [mode, setMode] = useState("explore"); // "explore" | "build"
   const [baseOrbital, setBaseOrbital] = useState("1s");
   const [orientation, setOrientation] = useState(null); // null for s orbitals (no orientation to choose)
@@ -54,14 +62,23 @@ export default function OrbitalExplorerSimulation({ compact = false, standalone 
   // All orientations: each is sampled on its own (detectionCount in total, split evenly) and drawn in its own colour.
   const groupPoints = useMemo(() => {
     if (!group) return null;
-    const each = Math.ceil(detectionCount / group.length);
+    const counts = splitDetectionCount(detectionCount,group.length);
     return group.map((id, i) => {
       const d = ORBITAL_DEFS[id];
-      return { id, points: sampleOrbitalPoints(d.n, d.l, d.type, each, createSampler(seed * 31 + i + 1)) };
+      return { id, points: sampleOrbitalPoints(d.n, d.l, d.type, counts[i], createSampler(seed * 31 + i + 1)) };
     });
   }, [group, detectionCount, seed]);
 
+  const actualCount=groupPoints?groupPoints.reduce((sum,g)=>sum+g.points.length,0):points.length;
+  const displayedGroups=useMemo(()=>groupPoints?groupPoints.map((g,i)=>({...g,color:ORIENTATION_COLORS[i]})):[{id:orbitalId,points,color:FAMILY_COLOR[family]}],[groupPoints,orbitalId,points,family]);
+  useEffect(()=>{
+    if(!collecting||reducedMotion||mode!=="explore"||detectionCount>=MAX_DETECTIONS)return;
+    const t=setTimeout(()=>setDetectionCount(c=>Math.min(MAX_DETECTIONS,c+250)),220);
+    return ()=>clearTimeout(t);
+  },[collecting,reducedMotion,mode,detectionCount]);
+  useEffect(()=>{if(detectionCount>=MAX_DETECTIONS||reducedMotion||mode!=="explore")setCollecting(false)},[detectionCount,reducedMotion,mode]);
   const handleSelectBase = useCallback((base) => {
+    setCollecting(false);
     setBaseOrbital(base);
     setOrientation(ORIENTATIONS[base] ? defaultOrientationFor(base) : null);
     setDetectionCount(base === "1s" ? INITIAL_1S_COUNT : DEFAULT_COUNT[familyOf(base)]);
@@ -70,7 +87,7 @@ export default function OrbitalExplorerSimulation({ compact = false, standalone 
   }, []);
 
   const handleSelectOrientation = useCallback((o) => {
-    setOrientation(o);
+    setCollecting(false);setOrientation(o);
     setSeed((s) => s + 1);
   }, []);
 
@@ -79,15 +96,15 @@ export default function OrbitalExplorerSimulation({ compact = false, standalone 
   }, []);
 
   const handleClear = useCallback(() => {
-    setDetectionCount(0);
+    setCollecting(false);setDetectionCount(0);
     setSeed((s) => s + 1);
   }, []);
 
   return (
     <InteractiveFrame title="Orbital Explorer" subtitle="Explore atomic orbitals and electron probability distributions" compact={compact} standalone={standalone}>
-      <div className="mx-auto flex w-full flex-col gap-3" style={{ maxWidth: "var(--sim-legacy-max-width, 1180px)" }}>
+      <div className="oe-workspace mx-auto flex w-full flex-col gap-3" data-testid="oe-workspace">
         {/* mode tabs */}
-        <div className="flex items-center justify-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           <button type="button" onClick={() => setMode("explore")} aria-pressed={mode === "explore"} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${mode === "explore" ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
             Explore an Orbital
           </button>
@@ -117,9 +134,9 @@ export default function OrbitalExplorerSimulation({ compact = false, standalone 
         {mode === "build" && <AtomBuilder compact={compact} />}
 
         {mode === "explore" && (
-          <div className="sim-orbital-grid grid grid-cols-1 gap-3 lg:grid-cols-[210px_minmax(0,1fr)_230px]">
+          <div className="sim-orbital-grid oe-grid">
             {/* LEFT: orbital controls */}
-            <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
+            <div className="oe-controls flex flex-col gap-2.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
               <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">Orbital Controls</p>
 
               <div>
@@ -142,7 +159,7 @@ export default function OrbitalExplorerSimulation({ compact = false, standalone 
 
               {ORIENTATIONS[baseOrbital] && (
                 <label className="flex cursor-pointer items-start gap-2 text-[11px] text-[var(--color-ink)]">
-                  <input type="checkbox" checked={showAll} onChange={(e) => { setShowAll(e.target.checked); setSeed((x) => x + 1); }} data-testid="show-all-orientations" className="mt-0.5" />
+                  <input type="checkbox" checked={showAll} onChange={(e) => { setCollecting(false);setShowAll(e.target.checked); setSeed((x) => x + 1); }} data-testid="show-all-orientations" className="mt-0.5" />
                   <span>Show all {ORIENTATIONS[baseOrbital].length === 3 ? "three p" : "five d"} orbitals together (one colour each)</span>
                 </label>
               )}
@@ -166,29 +183,31 @@ export default function OrbitalExplorerSimulation({ compact = false, standalone 
                 </div>
               )}
 
-              <div>
-                <p className="mb-1 text-[10px] font-semibold text-[var(--color-ink-soft)]">Display Mode</p>
-                <button type="button" aria-pressed="true" className="w-full rounded-md border border-[var(--color-indigo)] bg-[var(--color-indigo-soft)] px-2 py-1.5 text-left text-[11px] font-semibold text-[var(--color-indigo)]">
-                  Probability Cloud
-                </button>
-                <p className="mt-1 text-[10px] text-[var(--color-ink-soft)]">Brighter, denser regions are where the electron is more likely to be found.</p>
-              </div>
+              <p className="text-xs text-[var(--color-ink-soft)]">Denser regions indicate a greater likelihood of finding an electron in an equal volume.</p>
             </div>
 
             {/* CENTER: 3D viewer */}
-            <div className="relative" role="group" aria-label={`3D view of the ${def.n}${ORIENTATION_LABELS[orbitalId] ?? baseOrbital.slice(1)} orbital: ${detectionCount.toLocaleString()} simulated position detections. ${radialNodes} radial node${radialNodes === 1 ? "" : "s"}, ${angularNodes} angular node${angularNodes === 1 ? "" : "s"}. Drag to rotate, scroll to zoom; use the Reset view button to recentre.`}>
-              <ThreeCanvas key={viewKey} keyboard ariaLabel={`3D probability cloud of the ${orbitalId} orbital, ${detectionCount.toLocaleString()} detections. ${SHAPE_TEXT[familyOf(baseOrbital)]}`} height={`var(--sim-stage-height, ${compact ? 380 : 500}px)`} cameraDistance={boundingRadiusFor(def.n) * 1.9} fallbackDescription="This device can't render the 3D orbital view. Try a device with WebGL support." fallbackLabel="Orbital viewer">
+            <div className="oe-stage relative" role="group" aria-label={`Probability view of the ${def.n}${ORIENTATION_LABELS[orbitalId] ?? baseOrbital.slice(1)} orbital: ${actualCount.toLocaleString()} simulated position detections. ${radialNodes} radial node${radialNodes === 1 ? "" : "s"}, ${angularNodes} angular node${angularNodes === 1 ? "" : "s"}. Drag to rotate, scroll to zoom; use the Reset view button to recentre.`}>
+              <div className="oe-stage-tools">
+                <div role="group" aria-label="Orbital representation">
+                  <button type="button" className="oe-tool" data-testid="oe-view-3d" aria-pressed={view==="3d"} onClick={()=>setView("3d")}>3D cloud</button>
+                  <button type="button" className="oe-tool" data-testid="oe-view-section" aria-pressed={view==="section"} onClick={()=>setView("section")}>2D slice</button>
+                </div>
+                {view==="section"&&<label className="text-xs">Plane <select className="oe-select" aria-label="Slice plane" value={plane} onChange={e=>setPlane(e.target.value)}>{["xy","xz","yz"].map(p=><option key={p} value={p}>{p.toUpperCase()}</option>)}</select></label>}
+                <strong data-testid="oe-stage-count">{actualCount.toLocaleString()} detections</strong>
+              </div>
+              {view==="section"?<OrbitalSection groups={displayedGroups} plane={plane} bound={boundingRadiusFor(def.n)} height="var(--oe-hero-height)"/>:<ThreeCanvas key={viewKey} keyboard ariaLabel={`3D probability cloud of the ${orbitalId} orbital, ${actualCount.toLocaleString()} detections. ${SHAPE_TEXT[familyOf(baseOrbital)]}`} height="var(--oe-hero-height)" cameraDistance={boundingRadiusFor(def.n) * 1.9} fallbackDescription="This device can't render the 3D orbital view. Use the 2D slice above to inspect the same sampled positions." fallbackLabel="Orbital viewer">
                 <color attach="background" args={["#0A0E1A"]} />
                 <NucleusDot />
                 {groupPoints
-                  ? groupPoints.map((g, i) => <ProbabilityCloud key={g.id} points={g.points} family={family} color={ORIENTATION_COLORS[i % ORIENTATION_COLORS.length]} />)
-                  : <ProbabilityCloud points={points} family={family} />}
-              </ThreeCanvas>
+                  ? groupPoints.map((g, i) => <ProbabilityCloud key={g.id} points={g.points} family={family} size={Math.max(.07,boundingRadiusFor(def.n)*.009)} color={ORIENTATION_COLORS[i % ORIENTATION_COLORS.length]} />)
+                  : <ProbabilityCloud points={points} family={family} size={Math.max(.07,boundingRadiusFor(def.n)*.009)} />}
+              </ThreeCanvas>}
               <NucleusNote />
             </div>
 
             {/* RIGHT: detections + orbital info */}
-            <div className="sim-orbital-details flex flex-col gap-3">
+            <div className="oe-details flex flex-col gap-3">
               <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">Simulated Detections</p>
                 <p className="mt-0.5 text-[10.5px] text-[var(--color-ink-faint)]">Each point is a simulated position measurement, not a separate electron.</p>
@@ -202,7 +221,11 @@ export default function OrbitalExplorerSimulation({ compact = false, standalone 
                     Clear
                   </button>
                 </div>
-                <p className="mt-2 text-sm font-bold text-[var(--color-ink)]">{detectionCount.toLocaleString()} detections</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <button type="button" className="oe-tool" data-testid="oe-collect" aria-pressed={collecting} disabled={reducedMotion||detectionCount>=MAX_DETECTIONS} onClick={()=>setCollecting(c=>!c)}>{collecting?"Pause collecting":"Collect continuously"}</button>
+                  <button type="button" className="oe-tool" data-testid="oe-build-cloud" disabled={reducedMotion} onClick={()=>{setDetectionCount(0);setSeed(s=>s+1);setCollecting(true);}}>Build from zero</button>
+                </div>
+                <p className="mt-2 text-sm font-bold text-[var(--color-ink)]">{actualCount.toLocaleString()} detections</p>
                 <p className="text-[10.5px] text-[var(--color-ink-soft)]" role="status" aria-live="polite">{detectionCount >= MAX_DETECTIONS ? `Maximum of ${MAX_DETECTIONS.toLocaleString()} detections reached (more points would only slow the page down). Press Clear to start again.` : `Up to ${MAX_DETECTIONS.toLocaleString()} detections.`}</p>
               </div>
 

@@ -1,92 +1,51 @@
-import { useState } from "react";
+import { useState,useEffect } from "react";
 import { availableDownwardTransitions } from "../lib/transitionMatching.js";
 import { wavelengthNmToFrequencyHz, classifyRegion } from "../lib/photonMath.js";
-import { wavelengthToPosition, VISIBLE_MIN_NM, VISIBLE_MAX_NM } from "../lib/spectrumMath.js";
-import { wavelengthToCSS } from "../lib/wavelengthColor.js";
 import EnergyLevelDiagram from "./EnergyLevelDiagram.jsx";
-import PhotonWave from "./PhotonWave.jsx";
+import PhotonExchange from "./PhotonExchange.jsx";
+import SpectrumDisplay from "./SpectrumDisplay.jsx";
+import {useReducedMotion} from "../lib/useReducedMotion.js";
 
-// The four visible hydrogen Balmer lines (n->2), computed from the SAME
-// verified hydrogenEnergy/photonMath functions used everywhere else in
-// this engine -- never a separately hand-typed list, so there is only
-// one place these values could ever be wrong.
-const BALMER_VISIBLE = [3, 4, 5, 6].map((n) => {
-  const t = availableDownwardTransitions(n).find((d) => d.toLevel === 2);
-  return { fromLevel: n, toLevel: 2, deltaEv: t.deltaEv, wavelengthNm: t.wavelengthNm };
+const BALMER_VISIBLE=[3,4,5,6].map(n=>{
+ const t=availableDownwardTransitions(n).find(d=>d.toLevel===2);
+ return {fromLevel:n,toLevel:2,deltaEv:t.deltaEv,wavelengthNm:t.wavelengthNm,transition:{from:n,to:2}};
 });
-
-function regionLabel(region) {
-  if (region === "ultraviolet") return "Ultraviolet";
-  if (region === "infrared") return "Infrared";
-  return "Visible";
-}
-
-/** The signature integrative view: one selected hydrogen transition
- * drives THREE coordinated panels (energy levels, photon, spectrum)
- * simultaneously, and is reachable from either direction -- selecting
- * a transition highlights its spectral line, and clicking a spectral
- * line selects the corresponding transition. Deliberately scoped to
- * the visible Balmer series (n->2) for this pass: this is exactly the
- * set of transitions that has both a real energy-level story AND a
- * real, clickable spectral line, which is the whole point of this view. */
-export default function LinkedView() {
-  const [selected, setSelected] = useState(BALMER_VISIBLE[0]); // default n=3->2, the signature example
-
-  function selectByFromLevel(fromLevel) {
-    setSelected(BALMER_VISIBLE.find((t) => t.fromLevel === fromLevel));
-  }
-  function selectByWavelength(wavelengthNm) {
-    const closest = BALMER_VISIBLE.reduce((best, t) => (Math.abs(t.wavelengthNm - wavelengthNm) < Math.abs(best.wavelengthNm - wavelengthNm) ? t : best));
-    setSelected(closest);
-  }
-
-  const frequency = wavelengthNmToFrequencyHz(selected.wavelengthNm);
-  const region = classifyRegion(selected.wavelengthNm);
-
-  return (
-    <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-      {/* LEFT: energy levels */}
-      <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-2">
-        <p className="mb-1 text-center text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">Energy Levels</p>
-        <div style={{ height: "var(--sim-secondary-stage-height, 320px)" }}>
-          <EnergyLevelDiagram markerLevel={selected.fromLevel} highlightFrom={selected.fromLevel} highlightTo={selected.toLevel} />
-        </div>
-        <div className="mt-1 flex flex-wrap justify-center gap-1">
-          {BALMER_VISIBLE.map((t) => (
-            <button key={t.fromLevel} type="button" onClick={() => selectByFromLevel(t.fromLevel)} aria-pressed={selected.fromLevel === t.fromLevel} className={`rounded-md px-2 py-1 text-[10px] font-medium ${selected.fromLevel === t.fromLevel ? "border border-[var(--color-indigo)] bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
-              {`n${t.fromLevel}\u2192${t.toLevel}`}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* CENTRE: photon */}
-      <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">Photon</p>
-        <PhotonWave wavelengthNm={selected.wavelengthNm} />
-        <dl className="w-full max-w-[180px] space-y-1 text-xs text-[var(--color-ink-soft)]">
-          <div className="flex justify-between"><dt>{"\u0394E"}</dt><dd className="font-semibold text-[var(--color-ink)]">{selected.deltaEv.toFixed(2)} eV</dd></div>
-          <div className="flex justify-between"><dt>f</dt><dd className="font-semibold text-[var(--color-ink)]">{(frequency / 1e14).toFixed(2)}{"\u00D710\u00B9\u2074 Hz"}</dd></div>
-          <div className="flex justify-between"><dt>{"\u03BB"}</dt><dd className="font-semibold text-[var(--color-ink)]">{selected.wavelengthNm.toFixed(1)} nm</dd></div>
-          <div className="flex justify-between"><dt>Region</dt><dd className="font-semibold text-[var(--color-ink)]">{regionLabel(region)}</dd></div>
-        </dl>
-      </div>
-
-      {/* RIGHT: spectrum */}
-      <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-2">
-        <p className="mb-1 text-center text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">Spectrum</p>
-        <svg viewBox="0 0 280 320" className="h-auto w-full" role="img" aria-label="Hydrogen visible emission spectrum, click a line to see its transition">
-          <rect x="0" y="0" width="280" height="320" fill="#050608" />
-          {BALMER_VISIBLE.map((t) => {
-            const x = wavelengthToPosition(t.wavelengthNm, VISIBLE_MIN_NM, VISIBLE_MAX_NM) * 280;
-            const isSelected = t.fromLevel === selected.fromLevel;
-            return (
-              <line key={t.fromLevel} x1={x} y1="10" x2={x} y2="310" stroke={wavelengthToCSS(t.wavelengthNm)} strokeWidth={isSelected ? 4 : 2} opacity={isSelected ? 1 : 0.7} style={{ cursor: "pointer" }} onClick={() => selectByWavelength(t.wavelengthNm)} />
-            );
-          })}
-        </svg>
-        <p className="mt-1 text-center text-[11px] text-[var(--color-ink-soft)]">{selected.wavelengthNm.toFixed(1)} nm</p>
-      </div>
-    </div>
-  );
+export default function LinkedView(){
+ const [index,setIndex]=useState(0);
+ const [phase,setPhase]=useState("ready");
+ const [runId,setRunId]=useState(0);
+ const reduced=useReducedMotion();
+ const selected=BALMER_VISIBLE[index];
+ const frequency=wavelengthNmToFrequencyHz(selected.wavelengthNm);
+ function choose(i){setIndex(i);setPhase("ready");}
+ useEffect(()=>{
+  if(phase!=="flight")return;
+  const t=setTimeout(()=>setPhase("emitted"),reduced?100:900);
+  return ()=>clearTimeout(t);
+ },[phase,reduced,runId]);
+ return <div className="as-linked-grid" data-testid="as-linked">
+   <section className="as-hero">
+     <div className="as-level-stage" data-testid="as-linked-level" data-level={phase==="emitted"?2:selected.fromLevel}><EnergyLevelDiagram markerLevel={phase==="emitted"?2:selected.fromLevel} highlightFrom={selected.fromLevel} highlightTo={2}/></div>
+     <PhotonExchange energy={selected.deltaEv} emission pending={phase==="flight"} outcome={phase==="emitted"?"emitted":null} runId={runId}/>
+   </section>
+   <section className="as-energy-controls flex flex-col gap-3">
+     <h3 className="text-sm font-bold text-[var(--color-ink)]">Select a Balmer transition</h3>
+     <div className="flex flex-wrap gap-1.5">{BALMER_VISIBLE.map((t,i)=><button type="button" key={t.fromLevel} className="as-tool" data-testid={`as-transition-${t.fromLevel}`} aria-pressed={index===i} onClick={()=>choose(i)}>{t.fromLevel} → 2</button>)}</div>
+     <p className="text-xs text-[var(--color-ink-soft)]">Select an energy gap here or choose its corresponding spectral line below.</p>
+     <div className="rounded-lg border border-[var(--color-line)] p-3">
+       <p className="text-xs text-[var(--color-ink-soft)]">Photon energy · E = hf</p><p className="mt-1 text-2xl font-bold text-[var(--color-ink)]" data-testid="as-linked-energy">{selected.deltaEv.toFixed(2)} eV</p>
+       <dl className="mt-3 flex flex-col gap-2 text-sm text-[var(--color-ink-soft)]">
+        <div className="flex justify-between gap-2"><dt>Wavelength (vacuum)</dt><dd className="font-semibold text-[var(--color-ink)]" data-testid="as-linked-wavelength">{selected.wavelengthNm.toFixed(1)} nm</dd></div>
+        <div className="flex justify-between gap-2"><dt>Frequency</dt><dd>{(frequency/1e14).toFixed(2)} × 10¹⁴ Hz</dd></div>
+        <div className="flex justify-between gap-2"><dt>Region</dt><dd>{classifyRegion(selected.wavelengthNm)}</dd></div>
+       </dl>
+     </div>
+     <button type="button" data-testid="as-linked-play" disabled={phase==="flight"} className="as-tool" onClick={()=>{setRunId(r=>r+1);setPhase("flight");}}>{phase==="emitted"?"Replay transition":"Release photon"}</button>
+     <p className="text-xs text-[var(--color-ink-soft)]" role="status">{phase==="ready"?`Electron at n = ${selected.fromLevel}`:phase==="flight"?"Emitting photon…":"Electron now at n = 2; the released photon has the selected wavelength."}</p>
+   </section>
+   <section className="as-linked-spectrum rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
+    <h3 className="text-sm font-bold text-[var(--color-ink)]">Hydrogen emission spectrum</h3>
+    <SpectrumDisplay lines={BALMER_VISIBLE} selectedIndex={index} onSelectLine={choose} elementLabel="Hydrogen Balmer" medium="vacuum" barHeight={135}/>
+   </section>
+ </div>;
 }

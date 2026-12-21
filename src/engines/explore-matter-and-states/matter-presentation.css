@@ -1,0 +1,31 @@
+.matter-workspace { min-width: 0; --matter-field-limit: 480px; }
+.matter-navigation {
+  display: flex; flex-direction: column; gap: 8px;
+  background: var(--color-paper-raised); border: 1px solid var(--color-line);
+  border-radius: 12px; padding: 9px 12px;
+}
+.matter-scene-select { display: inline-flex; max-width: 100%; min-width: 0; }
+.matter-scene-select select {
+  max-width: min(100%, 280px); min-height: 36px; border-radius: 8px;
+  border: 1px solid var(--color-line); background: var(--color-paper);
+  color: var(--color-ink); padding: 5px 8px; font-size: 13px; font-weight: 600;
+}
+.matter-scene-select select:focus-visible { outline: 2px solid var(--color-indigo); outline-offset: 2px; }
+.matter-progress { height: 3px; border-radius: 9px; overflow: hidden; background: var(--color-line); }
+.matter-progress span { display: block; height: 100%; background: var(--color-indigo); }
+.matter-scene { min-width: 0; padding: 4px 6px 8px; }
+.matter-scene > .flex { gap: 16px; }
+.matter-scene [data-scene-question] { margin-bottom: 0; }
+.matter-field { margin: 0 auto; max-width: calc(var(--matter-field-limit) * 1.6); width: 100%; min-width: 0; }
+.matter-field canvas { width: 100%; background: #0c1323; border: 1px solid #3b4c67; border-radius: 12px; box-sizing: border-box; }
+.matter-field figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 12px; margin-top: 5px; font-size: 11px; color: var(--color-ink-soft); }
+.sim-frame[data-presentation-viewport="true"] .matter-workspace { --matter-field-limit: max(225px, calc(100cqh - 170px)); }
+.sim-frame[data-presentation-viewport="true"] .matter-navigation { position: sticky; top: 0; z-index: 4; box-shadow: 0 4px 16px #0f172a14; }
+@container simviewport (max-height: 430px) {
+  .sim-frame[data-presentation-viewport="true"] .matter-navigation { position: static; }
+}
+@media (max-width: 600px) {
+  .matter-navigation { padding: 7px; }
+  .matter-scene { padding: 2px; }
+  .sim-frame[data-presentation-viewport="true"] .matter-navigation { position: static; }
+}

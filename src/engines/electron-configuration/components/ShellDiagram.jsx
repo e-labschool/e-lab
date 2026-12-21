@@ -1,34 +1,32 @@
-// Shell (Bohr-style) diagram that draws the ACTUAL electrons: each ring carries its electrons as dots at even angles, the
-// nucleus shows the proton count and net charge. A conceptual model (not to scale, electrons do not orbit like planets).
-// A newly revealed shell fades in (180 ms) unless the user prefers reduced motion.
-import { useReducedMotion } from "../logic/useReducedMotion.js";
+// Static shell-occupancy diagram. Counts come from the CURRENT projection
+// (teacher reveal or student's own boxes), not the eventual answer.
+import { useId } from "react";
 
-const RING_GAP = 20;
-const BASE_RADIUS = 28;
-const CENTER = 150;
+export function ringGeometry(shells) {
+  const n=Math.max(1,shells.length);
+  const outer=126, inner=n===1?92:Math.max(24,outer/(n+0.65));
+  const gap=n>1?(outer-inner)/(n-1):0;
+  return shells.map((count,i)=>{
+    const radius=inner+gap*i;
+    const dot=Math.max(1.6, Math.min(5.4, count>1?radius*Math.sin(Math.PI/count)*.72:5.4,n>1?gap*.29:5.4));
+    return {radius,dot,count};
+  });
+}
 
-export default function ShellDiagram({ shells, protonCount, revealCount, charge = 0 }) {
-  const reduced = useReducedMotion();
-  const visibleShells = typeof revealCount === "number" ? shells.slice(0, revealCount) : shells;
-  const size = CENTER * 2;
-  const total = visibleShells.reduce((a, b) => a + b, 0);
-  return (
-    <svg viewBox={`0 0 ${size} ${size}`} className="mx-auto w-full max-w-[300px]" role="img" aria-label={`Electron shell diagram: ${visibleShells.join(", ") || "no electrons"} electrons in successive shells, ${total} electrons in total`}>
-      {visibleShells.map((count, i) => {
-        const radius = BASE_RADIUS + i * RING_GAP;
-        return (
-          <g key={i} style={reduced ? undefined : { animation: "ec-drop 180ms ease-out" }}>
-            <circle cx={CENTER} cy={CENTER} r={radius} fill="none" stroke="var(--color-line-strong, var(--color-line))" strokeWidth="1.2" />
-            {Array.from({ length: count }, (_, k) => {
-              const a = (k / count) * 2 * Math.PI - Math.PI / 2;
-              return <circle key={k} cx={CENTER + radius * Math.cos(a)} cy={CENTER + radius * Math.sin(a)} r="4.2" fill="var(--color-indigo)" />;
-            })}
-            <text x={CENTER + radius + 3} y={CENTER - 3} fontSize="9" fill="var(--color-ink-soft)" fontFamily="var(--font-mono)">{count}</text>
-          </g>
-        );
-      })}
-      <circle cx={CENTER} cy={CENTER} r="16" fill="var(--color-ink)" />
-      <text x={CENTER} y={CENTER} textAnchor="middle" dominantBaseline="central" fontSize="11" fontFamily="var(--font-mono)" fill="var(--color-paper)">{protonCount}+</text>
+export default function ShellDiagram({shells,protonCount,revealCount,charge=0}) {
+  const uid=useId().replace(/:/g,"");
+  const visible=typeof revealCount==="number"?shells.slice(0,revealCount):shells;
+  const total=visible.reduce((a,b)=>a+b,0);
+  return <div className="ec-shell-diagram" data-testid="ec-shell-diagram" data-electrons={total}>
+    <svg viewBox="0 0 300 300" className="ec-shell-svg" role="img" aria-label={`Electron shell diagram: ${visible.join(", ")||"no electrons"} electrons in successive shells, ${total} electrons in total`}>
+      <defs><radialGradient id={`ec-electron-${uid}`} cx="30%" cy="25%" r="75%"><stop stopColor="#b4daff"/><stop offset=".5" stopColor="#5396f5"/><stop offset="1" stopColor="#1c55a4"/></radialGradient></defs>
+      {ringGeometry(visible).map(({radius,dot,count},i)=><g key={i} data-shell={i+1} data-count={count}>
+        <circle cx="150" cy="150" r={radius} fill="none" stroke="#7798c3" strokeDasharray="3 4" strokeWidth="1"/>
+        {Array.from({length:count},(_,k)=>{const a=k/count*2*Math.PI-Math.PI/2;return <circle key={k} data-ec-electron="true" cx={150+radius*Math.cos(a)} cy={150+radius*Math.sin(a)} r={dot} fill={`url(#ec-electron-${uid})`} stroke="#bfdbfe" strokeWidth=".35"/>;})}
+      </g>)}
+      <circle cx="150" cy="150" r={visible.length>4?14:18} fill="#173359" stroke="#91bbf3"/>
+      <text x="150" y="150" textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="700" fill="#eaf6ff">{protonCount}+</text>
     </svg>
-  );
+    <div className="ec-shell-key">{visible.length?visible.map((v,i)=><span key={i}>n={i+1}: <b>{v}</b></span>):<span>No electrons shown</span>}</div>
+  </div>;
 }

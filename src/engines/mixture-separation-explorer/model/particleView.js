@@ -56,7 +56,7 @@ export const radiusOf = (p) => p.r ?? sp(p.type).r;
 
 /** Choose the kind of particle picture for a method. */
 export function kindFor(methodId) {
-  return { filtration: "sieve", decanting: "sieve", "simple-distillation": "vapour", "fractional-distillation": "vapour", evaporation: "vapour", crystallisation: "crystal", sublimation: "vapour", chromatography: "chroma", magnetic: "magnet", "separating-funnel": "layers", dissolve: "dissolve" }[methodId] ?? "vapour";
+  return { filtration: "sieve", decanting: "settle", "simple-distillation": "vapour", "fractional-distillation": "vapour", evaporation: "vapour", crystallisation: "crystal", sublimation: "vapour", chromatography: "chroma", magnetic: "magnet", "separating-funnel": "layers", dissolve: "dissolve" }[methodId] ?? "vapour";
 }
 
 /**
@@ -102,6 +102,41 @@ export function createParticleView(kind, spec = {}, seed = 7) {
         if (p.y > WORLD.h - r - 0.004 && !p.landed) { p.landed = true; view.collected += 1; }
       }
       pairPush(ps.filter((p) => !p.fixed && p.released), radiusOf, 1);
+    };
+  } else if (kind === "settle") {
+    // Two conceptual vessels, controlled by the experiment's settle and pour
+    // fractions. No filter fibres: decanting separates by settling/layering.
+    for (const [form, list] of [["solid", spec.solids ?? []], ["liquid", spec.liquids ?? []], ["dissolved", spec.solutes ?? []]]) {
+      for (const entry of list) {
+        const type = entry.id === "sand" ? "grain" : entry.id;
+        const density = SUBSTANCES[entry.id]?.density ?? 1;
+        for (let i = 0; i < entry.n; i++) {
+          const x = .08 + rng() * .52, y = .10 + rng() * .78;
+          ps.push(mk(rng, type, x, y, { form, density, polar: SUBSTANCES[entry.id]?.polar, rank: rng(), homeX:x, homeY:y }));
+        }
+        note(type);
+      }
+    }
+    const liquid = ps.filter(p => p.form === "liquid");
+    const polar = liquid.filter(p => p.polar), nonpolar = liquid.filter(p => !p.polar);
+    const meanD = items => items.reduce((a,p)=>a+p.density,0)/Math.max(1,items.length);
+    const polarOnTop = meanD(polar) < meanD(nonpolar);
+    view.step = (dt, ctl = {}) => {
+      view.t += dt;
+      const settle = clamp(ctl.settle ?? 0,0,1), poured = clamp(ctl.progress ?? 0,0,1);
+      for (const p of ps) {
+        const r = radiusOf(p), top = !!p.polar === polarOnTop;
+        let targetY = p.homeY;
+        if (ctl.mode === "sediment" && p.form === "solid") targetY = p.homeY * (1-settle) + (.86 + .06 * p.rank) * settle;
+        if (ctl.mode === "layers" && p.form === "liquid") targetY = p.homeY * (1-settle) + (top ? .14+.32*p.rank : .55+.32*p.rank) * settle;
+        const transfers = p.form !== "solid" && (ctl.mode !== "layers" || (p.form === "liquid" && top));
+        const moved = transfers && p.rank < poured * (ctl.mode === "sediment" ? .92 : 1);
+        const targetX = p.homeX + (moved ? .70 : 0);
+        p.x += (targetX-p.x)*Math.min(1,dt*8);
+        p.y += ((moved ? .55 + .32*p.rank : targetY)-p.y)*Math.min(1,dt*8);
+        p.x = clamp(p.x,r,WORLD.w-r); p.y = clamp(p.y,r,WORLD.h-r);
+      }
+      view.collected = ps.filter(p => p.x > .70).length;
     };
   } else if (kind === "vapour") {
     // liquid pool at the bottom, vapour above, cold ceiling where vapour condenses and drips back

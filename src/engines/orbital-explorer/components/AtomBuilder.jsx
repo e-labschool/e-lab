@@ -14,9 +14,7 @@ import OrbitalDiagram from "./OrbitalDiagram.jsx";
 import AtomLegend from "./AtomLegend.jsx";
 import OrbitalInfoPanel from "./OrbitalInfoPanel.jsx";
 
-// OE-02: on short or narrow screens the 36-cell picker would push the 3D view below the fold, so it starts collapsed
-// there (and closes after a choice); on a roomy screen it stays open as before.
-const SMALL_SCREEN = () => typeof window !== "undefined" && (window.innerHeight < 700 || window.innerWidth < 1024);
+// Keep the central atom visible first. The complete element picker opens on demand.
 const DEFAULT_Z = 6; // Carbon -- a familiar mid-complexity default
 
 export default function AtomBuilder({ compact }) {
@@ -24,8 +22,7 @@ export default function AtomBuilder({ compact }) {
   const [visibleIds, setVisibleIds] = useState(() => new Set(occupiedOrbitals(DEFAULT_Z).map((o) => o.id)));
   const [highlightedId, setHighlightedId] = useState(null);
   const [showInfo, setShowInfo] = useState(false);
-  const [small] = useState(SMALL_SCREEN);
-  const [pickerOpen, setPickerOpen] = useState(() => !SMALL_SCREEN());
+  const [pickerOpen, setPickerOpen] = useState(false);
   // Tracks which element visibleIds/highlightedId currently belong to.
   const [lastAtomicNumber, setLastAtomicNumber] = useState(DEFAULT_Z);
 
@@ -80,12 +77,10 @@ export default function AtomBuilder({ compact }) {
 
   return (
     <div className="flex flex-col gap-3">
-      {small && (
-        <button type="button" onClick={() => setPickerOpen((v) => !v)} aria-expanded={pickerOpen} aria-controls="oe-element-picker" data-testid="oe-choose-element" className="mx-auto rounded-md border border-[var(--color-line)] px-3 py-1 text-xs font-semibold text-[var(--color-ink-soft)]">
+      <button type="button" onClick={() => setPickerOpen((v) => !v)} aria-expanded={pickerOpen} aria-controls="oe-element-picker" data-testid="oe-choose-element" className="mx-auto rounded-md border border-[var(--color-line)] px-3 py-1 text-xs font-semibold text-[var(--color-ink-soft)]">
           {pickerOpen ? "Hide periodic table" : "Choose element"}
-        </button>
-      )}
-      {pickerOpen && <div id="oe-element-picker"><ElementSelector elements={first36Elements} selectedZ={atomicNumber} onSelect={(z) => { goToElement(z); if (small) setPickerOpen(false); }} /></div>}
+      </button>
+      {pickerOpen && <div id="oe-element-picker"><ElementSelector elements={first36Elements} selectedZ={atomicNumber} onSelect={(z) => { goToElement(z); setPickerOpen(false); }} /></div>}
 
       <div className="flex items-center justify-center gap-3">
         <button type="button" onClick={() => goToElement(atomicNumber - 1)} disabled={atomicNumber <= 1} className="rounded-md border border-[var(--color-line)] px-2.5 py-1 text-xs font-medium text-[var(--color-ink-soft)] disabled:opacity-30">
@@ -125,14 +120,14 @@ export default function AtomBuilder({ compact }) {
           the legend/info/diagram arranged around it on wide screens and
           stacked below it on narrower ones, never shrunk to the point of
           uselessness. */}
-      <div className="sim-orbital-builder-grid grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_260px]">
+      <div className="sim-orbital-builder-grid oe-atom-grid">
         <div role="group" aria-label={`3D atom view for atomic number ${atomicNumber}, configuration ${configString}. Drag to rotate, scroll to zoom; use the Reset view button to recentre. The orbital legend lists every orbital shown.`}>
-        <ThreeCanvas keyboard ariaLabel={`3D atom view, atomic number ${atomicNumber}, configuration ${configString}`} height={`var(--sim-stage-height, ${compact ? "420px" : "clamp(340px, calc(100vh - 300px), 560px)"})`} cameraDistance={boundingRadiusFor(maxN) * 2.6} fallbackDescription="This device can't render the 3D atom view." fallbackLabel="Atom viewer">
+        <ThreeCanvas keyboard ariaLabel={`3D atom view, atomic number ${atomicNumber}, configuration ${configString}`} height="var(--oe-hero-height)" cameraDistance={boundingRadiusFor(maxN) * 2.6} fallbackDescription="This device can't render the 3D atom view." fallbackLabel="Atom viewer">
           <color attach="background" args={["#070A12"]} />
           <AtomViewer clouds={clouds} maxN={maxN} visibleIds={visibleIds} highlightedId={highlightedId} />
         </ThreeCanvas>
         <p className="mt-1 text-[11px] text-[var(--color-ink-soft)]" role="status" aria-live="polite" data-testid="cloud-status">
-          {pending ? `Sampling electron clouds: ${done} of ${total} orbitals done\u2026` : `${total} orbital${total === 1 ? "" : "s"} shown, about ${pointsPerOrbital.toLocaleString()} simulated detections each.`}
+          {pending ? `Sampling electron clouds: ${done} of ${total} orbitals done\u2026` : `${visibleIds.size} of ${total} orbitals shown, about ${pointsPerOrbital.toLocaleString()} simulated detections each.`}
         </p>
         <NucleusNote />
         </div>

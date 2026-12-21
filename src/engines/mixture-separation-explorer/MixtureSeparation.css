@@ -199,3 +199,31 @@
 .ms-panel { overflow: visible; }
 .ms-lines, .ms-caveats, .ms-hints, .ms-objectives { list-style: disc; }
 .ms-hints, .ms-objectives { list-style: decimal; }
+
+/* Phase 2: apparatus and particle mechanisms share the main workspace.
+   Split horizontally on a wide projector, vertically with local scrolling
+   when there is not enough room. Single views always take the full slot. */
+.ms-chamber { container-type:inline-size; }
+.ms-visual-head { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:6px 10px; flex:0 0 auto; }
+.ms-visual-head .ms-seg { flex:0 0 auto; max-width:100%; }
+.ms-visual-head .ms-seg-btn { padding:0 9px; font-size:var(--sd-fs-sm); min-height:34px; }
+.ms-flow { list-style:none; margin:0; padding:0; display:flex; align-items:center; gap:3px; flex:1 1 auto; }
+.ms-flow li { padding:5px 8px; color:#526480; background:#edf2fa; border:1px solid #ccd7e8; border-radius:7px; font-size:var(--sd-fs-sm); font-weight:650; white-space:nowrap; }
+.ms-flow li[data-state="current"] { color:white; background:#214ca6; border-color:#214ca6; }
+.ms-flow li[data-state="complete"] { color:#14532d; background:#dcfce7; border-color:#9ac8ac; }
+.ms-visual-area { flex:1 1 0; display:flex; min-height:0; min-width:0; gap:7px; }
+.ms-visual-area .ms-stage { min-width:0; }
+.ms-particle-stage { flex:1 1 0; min-width:0; min-height:0; display:flex; flex-direction:column; gap:5px; padding:8px; background:#f9fbff; border:1px solid var(--ms-line); border-radius:12px; color:var(--ms-ink); overflow:auto; }
+.ms-particle-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px; font-size:var(--sd-fs); }
+.ms-particle-head span { font-size:var(--sd-fs-sm); color:var(--ms-muted); }
+.ms-particle-surface { position:relative; flex:1 1 0; min-height:110px; min-width:0; border-radius:8px; background:#eaf1fc; overflow:hidden; }
+.ms-particle-surface .ms-pcanvas { position:absolute; inset:0; width:100%; border:0; }
+.ms-particle-stage .ms-legend,.ms-particle-stage .ms-caption { flex:0 0 auto; }
+.ms-stage[data-paused="true"] * { animation-play-state:paused !important; }
+@container (max-width:640px) {
+  .ms-visual-area[data-view="both"] { flex-direction:column; overflow-y:auto; }
+  .ms-visual-area[data-view="both"] > .ms-stage { flex:0 0 auto; min-height:190px; aspect-ratio:4 / 3; }
+  .ms-visual-area[data-view="both"] > .ms-particle-stage { flex:0 0 auto; min-height:270px; }
+}
+[data-testid="ms-workspace"].sd-root[data-layout="stacked"] .ms-visual-area { flex:0 0 auto; height:clamp(240px,43dvh,440px); }
+[data-testid="ms-workspace"].sd-root[data-layout="stacked"] .ms-visual-area:not([data-view="both"]) .ms-stage { flex:1 1 0; max-height:none; aspect-ratio:auto; }

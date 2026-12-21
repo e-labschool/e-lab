@@ -3,13 +3,13 @@ import { Info } from "lucide-react";
 import InteractiveFrame from "../../components/interactive-shell/InteractiveFrame.jsx";
 import { SPECTRA, AVAILABLE_ELEMENTS, absorptionFor } from "./data/spectra.js";
 import SpectrumDisplay from "./components/SpectrumDisplay.jsx";
-import EmissionSetup from "./components/EmissionSetup.jsx";
-import AbsorptionApparatus from "./components/AbsorptionApparatus.jsx";
+import SpectroscopeBench from "./components/SpectroscopeBench.jsx";
 import EnergyLevelsView from "./components/EnergyLevelsView.jsx";
 import LinkedView from "./components/LinkedView.jsx";
 import SeriesView from "./components/SeriesView.jsx";
 import IdentifyMode from "./components/IdentifyMode.jsx";
 import { UV_RESONANCE } from "./data/spectra.js";
+import "./AtomicSpectra.css";
 
 const TOP_VIEWS = [
   { id: "spectroscope", label: "Spectroscope" },
@@ -54,7 +54,7 @@ export default function AtomicSpectraSimulation({ compact = false, standalone = 
 
   return (
     <InteractiveFrame title="Atomic Spectra Lab" subtitle="See how electron energy transitions connect to photon energy, wavelength and atomic line spectra." compact={compact} standalone={standalone}>
-      <div className="mx-auto flex w-full flex-col gap-3" style={{ maxWidth: "var(--sim-legacy-max-width, 900px)" }}>
+      <div className="as-workspace mx-auto flex w-full flex-col gap-3" data-testid="as-workspace">
         <div className="flex flex-wrap items-center justify-center gap-1.5">
           {TOP_VIEWS.map((v) => (
             <button
@@ -83,8 +83,7 @@ export default function AtomicSpectraSimulation({ compact = false, standalone = 
           </div>
         )}
 
-        {topView === "spectroscope" && (
-          <>
+        <div hidden={topView!=="spectroscope"} className="as-view flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-center gap-1.5">
               {AVAILABLE_ELEMENTS.map((sym) => (
                 <button
@@ -113,11 +112,11 @@ export default function AtomicSpectraSimulation({ compact = false, standalone = 
 
             {spectroscopeMode === "emission" && (
               <>
-                <EmissionSetup elementName={spectrum.name} species={spectrum.species} lines={spectrum.lines} glowColor={spectrum.lampGlow} />
+                <SpectroscopeBench elementName={spectrum.name} mode="emission" lines={spectrum.lines} glowColor={spectrum.lampGlow} selectedIndex={selectedLineIndex}/>
 
                 <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
                   <p className="mb-1.5 text-center text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">{"Emission spectrum \u2014 "}{spectrum.name}</p>
-                  <SpectrumDisplay lines={spectrum.lines} mode="emission" selectedIndex={selectedLineIndex} onSelectLine={setSelectedLineIndex} elementLabel={spectrum.name} medium={spectrum.medium} />
+                  <SpectrumDisplay lines={spectrum.lines} mode="emission" selectedIndex={selectedLineIndex} onSelectLine={setSelectedLineIndex} elementLabel={spectrum.name} medium={spectrum.medium} barHeight={spectroscopeMode==="emission"?160:110} />
                 </div>
 
                 {/* Sodium's two lines are under 1nm apart across a 370nm
@@ -135,9 +134,9 @@ export default function AtomicSpectraSimulation({ compact = false, standalone = 
             )}
 
             {spectroscopeMode === "absorption" && UV_RESONANCE[element] && <NoVisibleAbsorption element={element} spectrum={spectrum} />}
-            {spectroscopeMode === "absorption" && !UV_RESONANCE[element] && (
+            {spectroscopeMode === "absorption" && (
               <>
-                <AbsorptionApparatus elementName={spectrum.name} species={spectrum.species} />
+                <SpectroscopeBench elementName={spectrum.name} mode="absorption" lines={absorption.visibleLines} condition={element==="H"?gasCondition:"cold"} selectedIndex={selectedLineIndex}/>
 
                 {element === "H" && (
                   <div className="flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label="Hydrogen gas condition">
@@ -150,14 +149,14 @@ export default function AtomicSpectraSimulation({ compact = false, standalone = 
 
                 <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
                   <p className="mb-1.5 text-center text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">{"Absorption spectrum (visible) \u2014 "}{spectrum.name}</p>
-                  <SpectrumDisplay lines={absorption.visibleLines} mode="absorption" selectedIndex={selectedLineIndex} onSelectLine={setSelectedLineIndex} elementLabel={spectrum.name} medium={spectrum.medium} />
+                  <SpectrumDisplay lines={absorption.visibleLines} mode="absorption" selectedIndex={selectedLineIndex} onSelectLine={setSelectedLineIndex} elementLabel={spectrum.name} medium={spectrum.medium} barHeight={160} />
                   {uvLines.length > 0 && (
                     <>
                       <p className="mb-1.5 mt-3 text-center text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">{"Ultraviolet \u2014 Lyman series (invisible to the eye)"}</p>
                       <SpectrumDisplay lines={uvLines} mode="absorption" ultraviolet selectedIndex={null} elementLabel="hydrogen Lyman" rangeMin={90} rangeMax={125} medium="vacuum" />
                     </>
                   )}
-                  <p className="mt-1.5 text-center text-[11px] text-[var(--color-ink-soft)]">{absorptionCaption}</p>
+                  <p className="mt-1.5 text-center text-[11px] text-[var(--color-ink-soft)]">{UV_RESONANCE[element]?"Ground-state resonance is in the ultraviolet; the visible continuum contains no dark lines in this model.":absorptionCaption}</p>
                 </div>
 
                 {element === "Na" && (
@@ -171,27 +170,25 @@ export default function AtomicSpectraSimulation({ compact = false, standalone = 
 
             {spectroscopeMode === "compare" && UV_RESONANCE[element] && <NoVisibleAbsorption element={element} spectrum={spectrum} />}
             {spectroscopeMode === "identify" && <IdentifyMode />}
-            {spectroscopeMode === "compare" && !UV_RESONANCE[element] && (
+            {spectroscopeMode === "compare" && (
               <div className="flex flex-col gap-2">
-                <p className="text-center text-xs text-[var(--color-ink-soft)]">{linesCorrespond ? "Emission and absorption share one wavelength axis. Click a line in either spectrum \u2014 the matching line in the other lights up too." : "Cool hydrogen: emission is Balmer (visible) but absorption is Lyman (ultraviolet), so there are no matching lines to link."}</p>
+                {element==="H"&&<div role="group" aria-label="Hydrogen gas condition" className="flex flex-wrap justify-center gap-1.5">{[{id:"cold",label:"Cool gas (n = 1)"},{id:"hot",label:"Hot excited gas (n = 2)"}].map(g=><button key={g.id} type="button" aria-pressed={gasCondition===g.id} onClick={()=>{setGasCondition(g.id);setSelectedLineIndex(null)}} className="as-tool">{g.label}</button>)}</div>}
+                <p className="text-center text-xs text-[var(--color-ink-soft)]">{linesCorrespond ? "Emission and absorption share one wavelength axis. Click a line in either spectrum \u2014 the matching line in the other lights up too." : UV_RESONANCE[element]?"This cold gas has no visible absorption lines. Compare the continuous transmitted light with the characteristic emission lines.":"Cool hydrogen: emission is Balmer (visible) but absorption is Lyman (ultraviolet), so there are no matching lines to link."}</p>
                 <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
                   <p className="mb-1.5 text-center text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">{"Emission \u2014 "}{spectrum.name}</p>
-                  <SpectrumDisplay lines={spectrum.lines} mode="emission" selectedIndex={selectedLineIndex} onSelectLine={setSelectedLineIndex} elementLabel={spectrum.name} medium={spectrum.medium} />
+                  <SpectrumDisplay lines={spectrum.lines} mode="emission" selectedIndex={selectedLineIndex} onSelectLine={setSelectedLineIndex} elementLabel={spectrum.name} medium={spectrum.medium} barHeight={spectroscopeMode==="emission"?160:110} />
                 </div>
                 <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
                   <p className="mb-1.5 text-center text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">{"Absorption \u2014 "}{spectrum.name}</p>
                   <SpectrumDisplay lines={absorption.visibleLines} mode="absorption" selectedIndex={linesCorrespond ? selectedLineIndex : null} onSelectLine={setSelectedLineIndex} elementLabel={spectrum.name} medium={spectrum.medium} />
-                  {!linesCorrespond && <p className="mt-1.5 text-center text-[11px] text-[var(--color-ink-soft)]">{"No dark lines in the visible range. The Lyman lines are in the ultraviolet (see the Absorption view)."}</p>}
+                  {!linesCorrespond && <p className="mt-1.5 text-center text-[11px] text-[var(--color-ink-soft)]">{UV_RESONANCE[element]?"No dark lines in the visible range; ground-state resonance is ultraviolet.":"No dark lines in the visible range. The Lyman lines are in the ultraviolet (see the Absorption view)."}</p>}
                 </div>
               </div>
             )}
-          </>
-        )}
-
-        {topView === "energy-levels" && <EnergyLevelsView />}
-
-        {topView === "linked" && <LinkedView />}
-        {topView === "series" && <SeriesView />}
+        </div>
+        <div hidden={topView!=="energy-levels"} className="as-view"><EnergyLevelsView /></div>
+        <div hidden={topView!=="linked"} className="as-view"><LinkedView /></div>
+        <div hidden={topView!=="series"} className="as-view"><SeriesView /></div>
       </div>
     </InteractiveFrame>
   );

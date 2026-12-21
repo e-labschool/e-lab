@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import "./matter-presentation.css";
 import { ChevronLeft, ChevronRight, Shuffle, ListFilter, GitCompare, Pause, Play, RotateCcw, Sparkles } from "lucide-react";
 import InteractiveFrame from "../../components/interactive-shell/InteractiveFrame.jsx";
 import ModelLimitationsPanel from "./components/ModelLimitationsPanel.jsx";
@@ -47,6 +48,14 @@ const SCENES = [
   { id: "summary", title: "Summary", Component: SummaryScene },
 ];
 
+// The original 19 scenes remain in the same order. A single grouped
+// selector makes it possible to jump directly to any teaching moment.
+const SCENE_GROUPS = [
+  { label: "What is matter?", start: 0, end: 6 },
+  { label: "States of matter", start: 6, end: 12 },
+  { label: "Particle behaviour", start: 12, end: 16 },
+  { label: "Apply and review", start: 16, end: SCENES.length },
+];
 const COMPARE_INDEX = SCENES.findIndex((s) => s.id === "compare");
 
 function ToolbarButton({ onClick, children, disabled, active }) {
@@ -104,8 +113,9 @@ export default function ExploreMatterAndStates({ compact = false, standalone = f
   }
 
   const body = (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] px-3 py-2.5">
+    <div className="matter-workspace flex flex-col gap-3" data-testid="matter-workspace">
+      <div className="matter-navigation">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <ToolbarButton onClick={() => goTo(sceneIndex - 1)} disabled={sceneIndex === 0}>
             <ChevronLeft size={13} /> Previous
@@ -114,6 +124,14 @@ export default function ExploreMatterAndStates({ compact = false, standalone = f
             Next <ChevronRight size={13} />
           </ToolbarButton>
           <span className="mx-1 h-4 w-px bg-[var(--color-line)]" />
+          <label className="matter-scene-select">
+            <span className="sr-only">Jump to teaching step</span>
+            <select value={sceneIndex} onChange={(e) => goTo(Number(e.target.value))} data-testid="matter-scene-select" aria-label="Jump to teaching step">
+              {SCENE_GROUPS.map(group => <optgroup key={group.label} label={group.label}>
+                {SCENES.slice(group.start, group.end).map((item, i) => <option key={item.id} value={group.start + i}>{group.start + i + 1}. {item.title}</option>)}
+              </optgroup>)}
+            </select>
+          </label>
           <ToolbarButton onClick={() => goTo(0)}>
             <ListFilter size={13} /> Choose example
           </ToolbarButton>
@@ -138,7 +156,7 @@ export default function ExploreMatterAndStates({ compact = false, standalone = f
         </div>
       </div>
 
-      <div className="flex items-center gap-2 text-xs text-[var(--color-ink-faint)]">
+      <div className="matter-step-status flex flex-wrap items-center gap-2 text-xs text-[var(--color-ink-soft)]">
         <span>{sceneIndex + 1} / {SCENES.length}</span>
         <span className="text-[var(--color-line)]">&middot;</span>
         <span className="text-[var(--color-ink)]">{scene.title}</span>
@@ -156,8 +174,10 @@ export default function ExploreMatterAndStates({ compact = false, standalone = f
         )}
       </div>
 
+      <div className="matter-progress" role="progressbar" aria-label="Teaching step" aria-valuemin={1} aria-valuemax={SCENES.length} aria-valuenow={sceneIndex + 1}><span style={{ width: `${100 * (sceneIndex + 1) / SCENES.length}%` }} /></div>
+      </div>
       <PredictTallyContext.Provider value={tallyValue}>
-      <div key={`${resetKey}-${sceneIndex}`}>
+      <div className="matter-scene" data-testid="matter-scene" data-scene={scene.id} key={`${resetKey}-${sceneIndex}`}>
         <scene.Component
           example={selectedExample}
           selectedExample={selectedExample}

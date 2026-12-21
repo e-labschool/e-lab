@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Flame, Snowflake, Play, Pause, RotateCcw } from "lucide-react";
+import { Flame, Snowflake, Play, Pause, RotateCcw, ArrowDown, ArrowUp } from "lucide-react";
 import InteractiveFrame from "../../components/interactive-shell/InteractiveFrame.jsx";
 import { useSimulationPresentation } from "../../components/interactive-shell/SimulationPresentation.js";
 import { createFrameClock } from "../../lib/frameTime.js";
@@ -7,9 +7,10 @@ import { PALETTE, STATE_ACCENT } from "../particle-model-visualizer/data/palette
 import ParticleCanvas from "./components/ParticleCanvas.jsx";
 import CurveGraph from "./components/CurveGraph.jsx";
 import { segColor } from "./lib/colors.js";
-import { buildCurve, curveState, SEGMENT_CAPTION, TOTAL_SECONDS_AT_1X, MASS_RANGE, POWER_RANGE, elapsedSeconds, totalSeconds, segmentWorking } from "./data/curveModel.js";
+import { buildCurve, curveState, segmentsFor, SEGMENT_CAPTION, TOTAL_SECONDS_AT_1X, MASS_RANGE, POWER_RANGE, elapsedSeconds, totalSeconds, segmentWorking } from "./data/curveModel.js";
 import { useSize } from "./lib/useSize.js";
 import { useSimulationSessionState } from "../../components/interactive-shell/simulationSession.js";
+import "./heating-presentation.css";
 
 // Container width (px) at which the split screen (particles | graph) replaces the stacked layout.
 export const WIDE_MIN_WIDTH = 760;
@@ -99,6 +100,7 @@ function Workspace({ curve, mode, state, stateRef, progress, playing, speed, toS
   const [powerW, setPowerW] = useState(500);
   const [limitMsg, setLimitMsg] = useState("");
   const [hideCurve, setHideCurve] = useState(false); // GS-40: predict the shape, then draw it as you go
+  const [freezeParticles, setFreezeParticles] = useState(false);
   const [zoomKE, setZoomKE] = useState(false); // GS-41: bar from the lowest temperature shown instead of from 0 K
   const keZoom = (state.temp - curve.substance.tStart) / (curve.substance.tEnd - curve.substance.tStart);
   // GS-42: one calm sentence for screen readers (the SVG itself has only a label)
@@ -126,6 +128,13 @@ function Workspace({ curve, mode, state, stateRef, progress, playing, speed, toS
     return `Solid ${pct(f.solid)} · Liquid ${pct(f.liquid)} · Gas ${pct(f.gas)}`;
   })();
   const accent = segColor(state.segmentKey);
+  const stages = segmentsFor(curve, mode);
+  const direction = heating ? "increases" : "decreases";
+  const energyMessage = state.isPlateau
+    ? `Temperature and average kinetic energy stay constant; energy changes particle arrangement (potential energy ${direction}).`
+    : `Average kinetic energy ${direction}; the sample's temperature ${heating ? "rises" : "falls"}.`;
+  const TransferArrow = heating ? ArrowDown : ArrowUp;
+
 
   const modeBtn = (m, label) => (
     <button key={m} type="button" role="radio" aria-checked={mode === m} aria-pressed={mode === m} onClick={() => onMode(m)} className={"sim-btn" + (mode === m ? " sim-btn--primary" : "")} data-testid={`hc-mode-${m}`}>
@@ -143,12 +152,21 @@ function Workspace({ curve, mode, state, stateRef, progress, playing, speed, toS
         {state.segmentLabel}
         <span className="font-normal" style={{ color: PALETTE.textSecondary }}> &mdash; {state.isPlateau ? "temperature constant" : heating ? "temperature rising" : "temperature falling"}</span>
       </p>
-      <ParticleCanvas stateRef={stateRef} reducedMotion={reduced} />
+      <div className="hc-transfer" data-flow={state.energyFlow} data-playing={playing && !reduced ? "true" : "false"}>
+        <TransferArrow size={20} aria-hidden="true" />
+        <span>{heating ? "Thermal energy enters the sample" : "Thermal energy leaves the sample"}</span>
+        <button type="button" className="sim-btn hc-freeze" onClick={() => setFreezeParticles(v => !v)} aria-pressed={freezeParticles} data-testid="hc-freeze-particles">{freezeParticles ? "Unfreeze particles" : "Freeze particles"}</button>
+      </div>
+      <ParticleCanvas stateRef={stateRef} reducedMotion={reduced} frozen={freezeParticles} />
+      <div className="hc-phase-bar" aria-hidden="true">
+        {["solid", "liquid", "gas"].map(k => <span key={k} style={{ flexBasis: `${Math.max(0, state.phaseFractions[k] * 100)}%`, background: STATE_ACCENT[k] }} />)}
+      </div>
       <div className="grid grid-cols-2 gap-x-3 gap-y-1">
         <Meter label={zoomKE ? "Kinetic energy (bar zoomed)" : "Kinetic energy (∝ T in K)"} value={zoomKE ? keZoom : state.keRelative} color={STATE_ACCENT.gas} testid="hc-ke" />
         <Meter label="Potential energy (arrangement)" value={state.peRelative} color={STATE_ACCENT.solid} testid="hc-pe" />
       </div>
-      <p className="text-[11px] tabular-nums" style={{ color: PALETTE.textSecondary }} data-testid="hc-fractions">{newPhaseText}</p>
+      <p className="hc-fractions text-[11px] tabular-nums" style={{ color: PALETTE.textSecondary }} data-testid="hc-fractions">{newPhaseText}</p>
+      <p className="hc-energy-note" data-testid="hc-energy-note">{energyMessage}</p>
     </section>
   );
 
@@ -240,6 +258,18 @@ function Workspace({ curve, mode, state, stateRef, progress, playing, speed, toS
       data-temp={state.temp.toFixed(2)}
       data-playing={playing ? "1" : "0"}
     >
+      <div className="hc-stage-picker" role="group" aria-label="Jump to a phase-change stage">
+        {stages.map((stage, i) => (
+          <button type="button" key={stage.key} className="hc-stage-button" data-testid={`hc-stage-${stage.key}`}
+            aria-current={state.segmentKey === stage.key ? "step" : undefined}
+            aria-label={`Stage ${i + 1}: ${stage.label}, ${stage.kind === "latent" ? fmtT(stage.from) + " constant" : fmtT(stage.from) + " to " + fmtT(stage.to)}. Jump to midpoint`}
+            onClick={() => onScrub((stage.t0 + stage.t1) * .5 * STEPS)}
+            style={{ "--hc-stage-accent": segColor(stage.key) }}>
+            <span>{i + 1}. {stage.short}</span>
+            <small>{stage.kind === "latent" ? `${fmtT(stage.from)} constant` : `${fmtT(stage.from)} → ${fmtT(stage.to)}`}</small>
+          </button>
+        ))}
+      </div>
       <div className={"sim-heating-grid grid gap-3 " + (wide ? "flex-1" : "shrink-0")} style={wide ? { gridTemplateColumns: "minmax(0, 46fr) minmax(0, 54fr)" } : { gridTemplateColumns: "minmax(0, 1fr)" }}>
         {particlePanel}
         {graphPanel}
@@ -253,7 +283,7 @@ function Meter({ label, value, color, testid }) {
   return (
     <div className="min-w-0" data-testid={testid} data-value={value.toFixed(4)}>
       <div className="flex justify-between gap-2 text-[11px]" style={{ color: PALETTE.textSecondary }}>
-        <span className="truncate">{label}</span>
+        <span>{label}</span>
       </div>
       <div className="h-2 overflow-hidden rounded-full" style={{ background: PALETTE.border }}>
         <div className="h-full rounded-full" style={{ width: `${Math.round(value * 100)}%`, background: color }} />

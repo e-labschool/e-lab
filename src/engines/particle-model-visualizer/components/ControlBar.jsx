@@ -25,7 +25,7 @@ function Chip({ active, onClick, icon, label, ariaLabel, testId }) {
 
 /** Pause/Play, Show Attractions and Reset View — the whole playback strip
  * for the chamber, centred beneath it. */
-export default function ControlBar({ running, onToggleRunning, showAttractions, onToggleAttractions, onReset, onRotate, onZoom }) {
+export default function ControlBar({ running, onToggleRunning, showAttractions, onToggleAttractions, onReset, onRotate, onZoom, cameraAvailable = true }) {
   return (
     <div className="sim-surface-dark flex flex-wrap items-center justify-center gap-2">
       <Chip
@@ -40,14 +40,14 @@ export default function ControlBar({ running, onToggleRunning, showAttractions, 
         label="Attractions"
       />
       <Chip onClick={onReset} icon={<RotateCcw size={12} />} label="Reset View" />
-      <span className="flex items-center gap-1" role="group" aria-label="Rotate and zoom the chamber">
+      {cameraAvailable && <span className="flex items-center gap-1" role="group" aria-label="Rotate and zoom the chamber">
         <Chip onClick={() => onRotate?.(-0.3, 0)} icon={<ChevronLeft size={13} />} label="" ariaLabel="Rotate the chamber left" testId="rot-left" />
         <Chip onClick={() => onRotate?.(0.3, 0)} icon={<ChevronRight size={13} />} label="" ariaLabel="Rotate the chamber right" testId="rot-right" />
         <Chip onClick={() => onRotate?.(0, -0.2)} icon={<ChevronUp size={13} />} label="" ariaLabel="Tilt the chamber up" testId="rot-up" />
         <Chip onClick={() => onRotate?.(0, 0.2)} icon={<ChevronDown size={13} />} label="" ariaLabel="Tilt the chamber down" testId="rot-down" />
         <Chip onClick={() => onZoom?.(0.88)} icon={<ZoomIn size={13} />} label="" ariaLabel="Zoom in" testId="zoom-in" />
         <Chip onClick={() => onZoom?.(1.14)} icon={<ZoomOut size={13} />} label="" ariaLabel="Zoom out" testId="zoom-out" />
-      </span>
+      </span>}
     </div>
   );
 }

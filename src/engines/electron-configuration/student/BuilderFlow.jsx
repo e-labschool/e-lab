@@ -3,6 +3,7 @@ import { Check, Lightbulb, RotateCcw, X } from "lucide-react";
 import { newBuilder, place, removeFrom, totalPlaced, countInSubshell, diagnose, hint, parseKey } from "../../../lib/atomic/electronBuilder.js";
 import { SUBSHELL_CAPACITY, orbitalBoxes, fillingOrder, subshellLabel } from "../../../lib/atomic/electronConfiguration.js";
 import { buildConfiguration } from "../logic/buildConfiguration.js";
+import ShellDiagram from "../components/ShellDiagram.jsx";
 import { useReducedMotion } from "../logic/useReducedMotion.js";
 
 const MAX_SHELL = 7;
@@ -19,6 +20,7 @@ function shellsToShow(config) {
  * by Check, with the reason. Nothing about the answer is displayed before the student has tried (hints are opt-in, graded). */
 export default function BuilderFlow({ z, charge, config , onChecked }) {
   const reduced = useReducedMotion();
+  const [showShells,setShowShells]=useState(true);
   const [animate, setAnimate] = useState(!reduced);
   const shells = shellsToShow(config);
   const [state, setState] = useState(() => newBuilder(z, charge, Array.from({ length: shells }, (_, i) => i + 1)));
@@ -39,6 +41,15 @@ export default function BuilderFlow({ z, charge, config , onChecked }) {
     for (const key of Object.keys(state.boxes)) { const { n } = parseKey(key); (byN[n] ??= []).push(key); }
     return Object.entries(byN).map(([n, keys]) => ({ n: Number(n), keys }));
   }, [state.boxes]);
+
+  const actualShells = useMemo(()=>{
+    const counts=[];
+    for(const [key,boxes] of Object.entries(state.boxes)){
+      const {n}=parseKey(key);const c=boxes.reduce((a,b)=>a+b.length,0);
+      if(c){while(counts.length<n)counts.push(0);counts[n-1]+=c;}
+    }
+    return counts;
+  },[state.boxes]);
 
   function act(key, index) {
     setResult(null);
@@ -66,7 +77,7 @@ export default function BuilderFlow({ z, charge, config , onChecked }) {
     }
   }
   function check() { const r = diagnose(state); setResult(r); if (r.complete) onChecked?.(r.correct); }
-  function clearAll() { setState(newBuilder(z, charge, Array.from({ length: shells }, (_, i) => i + 1))); setMsg(null); setResult(null); setLastKey(null); setHintLevel(0); }
+  function clearAll() { setState(newBuilder(z, charge, Array.from({ length: shells }, (_, i) => i + 1))); setMsg(null); setResult(null); setLastKey(null); setHintLevel(0); setRevealed(false); setGuess(""); }
   const hintText = hintLevel > 0 ? hint(state, hintLevel).text : null;
   const correct = result?.correct;
   const failedOnce = result && !result.correct && result.complete;
@@ -94,9 +105,11 @@ export default function BuilderFlow({ z, charge, config , onChecked }) {
           </button>
         ))}
         <span className="ml-auto text-xs font-semibold tabular-nums text-[var(--color-ink)]" data-testid="ec-total" aria-live="polite">Placed {placed} / {need}</span>
-        <label className="flex items-center gap-1 text-[11px] text-[var(--color-ink-soft)]"><input type="checkbox" checked={animate} onChange={(e) => setAnimate(e.target.checked)} />Animate</label>
+        <button type="button" aria-pressed={showShells} data-testid="ec-student-shell-toggle" onClick={()=>setShowShells(v=>!v)} className="rounded-md border border-[var(--color-line)] px-2 py-1.5 text-xs font-semibold text-[var(--color-ink)]">{showShells?"Hide my shells":"Show my shells"}</button>
+        <label className="flex items-center gap-1 text-[11px] text-[var(--color-ink-soft)]"><input type="checkbox" checked={animate&&!reduced} disabled={reduced} onChange={(e) => setAnimate(e.target.checked)} />Animate</label>
       </div>
 
+      <div className="ec-student-visuals" data-both={showShells?"true":"false"}>
       <div ref={gridRef} className="flex flex-col gap-1 overflow-x-auto rounded-lg border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-2" data-testid="ec-grid" role="group" aria-label="Orbitals by shell. Arrow keys move; Enter or Space places an electron; Backspace removes one.">
         {rows.map((row) => (
           <div key={row.n} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-dashed border-[var(--color-line)] pb-1 last:border-0">
@@ -114,7 +127,7 @@ export default function BuilderFlow({ z, charge, config , onChecked }) {
                         aria-label={`${key} orbital ${i + 1} of ${state.boxes[key].length}: ${orb.length === 0 ? "empty" : orb.map((s) => `${s} arrow`).join(", ")}`}
                         className={"flex h-8 w-8 items-center justify-center gap-[1px] rounded-sm border text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-indigo)] " + (orb.length ? "border-[var(--color-ink-soft)] bg-[var(--color-paper)]" : "border-[var(--color-line-strong,var(--color-line))] hover:bg-[var(--color-indigo-soft)]")}>
                         {orb.map((s, j) => (
-                          <span key={j} className="font-bold leading-none text-[var(--color-ink)]" style={animate && lastKey === k && j === orb.length - 1 ? { animation: "ec-drop 180ms ease-out" } : undefined}>{ARROW[s]}</span>
+                          <span key={j} className="font-bold leading-none text-[var(--color-ink)]" style={animate && !reduced && lastKey === k && j === orb.length - 1 ? { animation: "ec-drop 180ms ease-out" } : undefined}>{ARROW[s]}</span>
                         ))}
                       </button>
                     );
@@ -124,6 +137,9 @@ export default function BuilderFlow({ z, charge, config , onChecked }) {
             ))}
           </div>
         ))}
+      </div>
+
+      {showShells && <section className="ec-visual-panel" data-testid="ec-student-shells"><h3>Your placed electrons</h3><ShellDiagram shells={actualShells} protonCount={z}/><p className="text-xs text-[var(--color-ink-soft)]">This shows your placement, not the correct answer.</p></section>}
       </div>
 
       <div role="status" aria-live="polite" className="min-h-[1.25rem] text-xs" data-testid="ec-message">
@@ -146,7 +162,7 @@ export default function BuilderFlow({ z, charge, config , onChecked }) {
           {correct && <Success config={config} guess={guess} />}
         </div>
       )}
-      {revealed && <AnswerPlayback config={config} animate={animate} />}
+      {revealed && <AnswerPlayback config={config} animate={animate&&!reduced} />}
     </div>
   );
 }
@@ -175,14 +191,15 @@ function AnswerPlayback({ config, animate }) {
     const t = setTimeout(() => setShown((s) => s + 1), 260);
     return () => clearTimeout(t);
   }, [animate, shown, order.length]);
-  const upto = order.slice(0, shown);
+  const visible = animate ? shown : order.length;
+  const upto = order.slice(0, visible);
   const counts = {};
   for (const e of upto) counts[`${e.n}-${e.l}`] = e.k;
   return (
     <div className="rounded-lg border border-[var(--color-line)] p-3" data-testid="ec-answer">
       <div className="mb-1 flex items-center justify-between">
         <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-soft)]">The answer, filled in energy order</p>
-        {shown < order.length && <button type="button" onClick={() => setShown(order.length)} className="text-xs text-[var(--color-indigo)] underline">Skip animation</button>}
+        {visible < order.length && <button type="button" onClick={() => setShown(order.length)} className="text-xs text-[var(--color-indigo)] underline">Skip animation</button>}
       </div>
       <div className="flex flex-col gap-1">
         {fillingOrder(config.subshellsFillingOrder).map((s) => {
@@ -196,7 +213,7 @@ function AnswerPlayback({ config, animate }) {
           );
         })}
       </div>
-      {shown >= order.length && <p className="mt-1 text-sm text-[var(--color-ink)]">{config.shorthandString ?? config.configurationString}{config.notes.map((n, i) => <span key={i} className="mt-1 block text-xs text-[var(--color-ink-soft)]">{n}</span>)}</p>}
+      {visible >= order.length && <p className="mt-1 text-sm text-[var(--color-ink)]">{config.shorthandString ?? config.configurationString}{config.notes.map((n, i) => <span key={i} className="mt-1 block text-xs text-[var(--color-ink-soft)]">{n}</span>)}</p>}
     </div>
   );
 }

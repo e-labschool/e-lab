@@ -1,0 +1,13 @@
+.gas-observe { flex:0 0 auto; min-width:0; display:flex; flex-direction:column; gap:4px; }
+.gas-observe-actions { display:flex; flex-wrap:wrap; gap:5px; }
+.gas-observe-actions button { flex:1 1 auto; display:inline-flex; justify-content:center; align-items:center; gap:5px; color:#25375d; background:#fff; border:1px solid #8699bc; border-radius:8px; min-height:34px; padding:5px 8px; font-size:var(--sd-fs-sm,12px); font-weight:650; white-space:nowrap; }
+.gas-observe-actions button:hover:not(:disabled) { background:#edf3ff; border-color:#334b92; }
+.gas-observe-actions button[aria-pressed="true"] { background:#1d429a; color:#fff; border-color:#1d429a; }
+.gas-observe-actions button:focus-visible { outline:2px solid #1b3fd1; outline-offset:2px; }
+.gas-observe-actions button:disabled { color:#5c6a83; background:#e9eef6; cursor:not-allowed; }
+.gas-observe-key { display:flex; flex-wrap:wrap; gap:3px 12px; color:#384b6b; font-size:var(--sd-fs-sm,12px); line-height:1.3; padding:1px 3px; }
+.gas-observe-key span { display:inline-flex; gap:5px; align-items:center; }
+.gas-observe-key i { display:inline-block; border:2px solid; width:11px; height:11px; border-radius:50%; flex:0 0 auto; }
+.gas-observe-ring { color:#92400e; }
+.gas-observe-wall { color:#b36e00; border-style:dashed!important; }
+.gas-observe-pair { color:#087b50; border-style:dashed!important; }

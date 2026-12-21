@@ -6,7 +6,9 @@
 .portal-header { position:sticky; top:0; z-index:40; background:var(--color-paper-raised); border-bottom:1px solid var(--color-line); box-shadow:0 3px 14px rgba(12,30,67,.05); }
 .portal-header-inner { display:flex; flex-wrap:wrap; align-items:center; gap:10px 20px; padding:11px clamp(16px,1.7vw,30px); max-width:1920px; margin:auto; min-height:64px; }
 .portal-brand,.portal-tools { display:flex; align-items:center; gap:12px; flex-shrink:0; }
+.portal-brand { gap:clamp(20px,2vw,34px); }
 .portal-brand img { max-width:110px; }
+.portal-home-actions { display:flex; align-items:center; gap:10px; flex-shrink:0; padding-right:4px; }
 .portal-home-icon,.portal-back { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:34px; padding:0 9px; border-radius:8px; color:var(--color-ink-soft); font-size:12px; font-weight:650; white-space:nowrap; }
 .portal-home-icon { min-width:48px; border:1px solid var(--color-control-line); }
 .portal-back { width:34px; padding:0; }
@@ -21,7 +23,7 @@
 .portal-tools { margin-left:auto; gap:9px; color:var(--color-ink); }
 .portal-header :focus-visible,.portal-home :focus-visible { outline:2px solid var(--color-indigo); outline-offset:3px; }
 @media(max-width:1480px){ .portal-nav { order:3; flex-basis:100%; padding-bottom:4px; gap:10px; } }
-@media(max-width:600px){ .portal-header-inner { padding:8px 10px; gap:6px 8px; }.portal-brand,.portal-tools { gap:5px; }.portal-brand img { max-width:90px; }.portal-back { width:30px; }.portal-home-icon { min-width:44px; padding:0 6px; }.portal-role { display:none; }.portal-nav { gap:7px; }.portal-tab{font-size:12px;padding:9px 10px;} }
+@media(max-width:600px){ .portal-header-inner { padding:8px 10px; gap:6px 8px; }.portal-brand { gap:14px; }.portal-home-actions { gap:7px; padding-right:0; }.portal-tools { gap:5px; }.portal-brand img { max-width:90px; }.portal-back { width:30px; }.portal-home-icon { min-width:44px; padding:0 6px; }.portal-role { display:none; }.portal-nav { gap:7px; }.portal-tab{font-size:12px;padding:9px 10px;} }
 
 /* Keep the desktop dashboard tabs readable without forcing a squeezed first row. */
 .portal-layout { --portal-header-height:64px; }

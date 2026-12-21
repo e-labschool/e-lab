@@ -1,0 +1,32 @@
+/* The phase navigator seeks into the same numerical curve as the graph and
+   particle panel. It does not introduce a second animation timeline. */
+.hc-stage-picker { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 6px; }
+.hc-stage-button {
+  --hc-stage-accent: #9aaaff;
+  display: flex; flex-direction: column; gap: 3px; align-items: flex-start; justify-content: center;
+  min-width: 0; padding: 7px 9px; color: #e8eefb;
+  border: 1px solid #42516d; border-top: 3px solid var(--hc-stage-accent);
+  border-radius: 8px; background: #182133; cursor: pointer;
+  font-size: 12px; font-weight: 700; text-align: left; line-height: 1.25;
+}
+.hc-stage-button small { color: #b9c7de; font-size: 10.5px; font-weight: 500; }
+.hc-stage-button[aria-current="step"] { background: #273654; border-color: var(--hc-stage-accent); box-shadow: inset 0 0 0 1px var(--hc-stage-accent); }
+.hc-stage-button:focus-visible, .hc-freeze:focus-visible { outline: 2px solid #fff1b5; outline-offset: 2px; }
+.hc-transfer { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: #ffd3a5; font-size: 11px; font-weight: 600; }
+.hc-transfer[data-flow="released"] { color: #a6ceff; }
+.hc-transfer[data-playing="true"] > svg { animation: hc-transfer-pulse .9s ease-in-out infinite alternate; }
+@keyframes hc-transfer-pulse { from { opacity: .56; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hc-transfer > svg { animation: none !important; } }
+.hc-freeze { margin-left: auto; font-size: 11px !important; min-height: 28px !important; }
+.hc-phase-bar { display: flex; height: 8px; flex: none; overflow: hidden; border-radius: 10px; background: #26344f; }
+.hc-phase-bar > span { flex: 0 0 auto; min-width: 0; }
+.hc-fractions { margin: 0; }
+.hc-energy-note { flex: none; font-size: 11px; line-height: 1.35; color: #d6e1f6; border-left: 2px solid #95aaff; padding-left: 7px; margin: 0; }
+[data-testid="hc-root"] [data-testid="hc-particle-panel"], [data-testid="hc-root"] [data-testid="hc-graph-panel"] { min-height: 0; }
+@container simviewport (max-width: 640px) {
+  .hc-stage-picker { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 640px) {
+  .hc-stage-picker { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+.sim-frame[data-presentation-viewport="true"] [data-testid="hc-root"] > .sim-heating-grid { flex: 1 0 auto; min-height: min-content; }

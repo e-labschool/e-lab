@@ -1,5 +1,5 @@
 // Draws a particle view (model/particleView.js) on a canvas and steps it from its own animation loop, so the particles
-// never cost a React render. `getCtl()` returns the control values for the current moment (from the run model).
+// never cost a React render. Explore drives the model itself on the apparatus clock; the canvas only draws in that mode.
 import { useEffect, useRef } from "react";
 import { WORLD, SPECIES, radiusOf } from "../model/particleView.js";
 
@@ -15,6 +15,14 @@ function drawFrame(ctx, w, h, view, dark) {
   ctx.fillRect(ox, oy, WORLD.w * s, WORLD.h * s);
   ctx.strokeStyle = "#8aa0c4"; ctx.lineWidth = 2; ctx.strokeRect(ox + 1, oy + 1, WORLD.w * s - 2, WORLD.h * s - 2);
   if (view.kind === "sieve") { ctx.strokeStyle = "#8d856f"; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(ox, oy + 0.55 * s); ctx.lineTo(ox + WORLD.w * s, oy + 0.55 * s); ctx.stroke(); ctx.setLineDash([]); }
+  if (view.kind === "settle") {
+    // Distinct source and receiving vessel. The transfer is schematic, not a
+    // quantitative representation of carry-over or mass.
+    ctx.strokeStyle = "#8aa0c4"; ctx.lineWidth = 2;
+    for (const x of [.025,.725]) { ctx.strokeRect(ox+x*s,oy+.035*s,.65*s,.92*s); }
+    ctx.fillStyle = "#33415f"; ctx.textAlign="center"; ctx.textBaseline="top"; ctx.font="600 12px sans-serif";
+    ctx.fillText("Original",ox+.35*s,oy+5); ctx.fillText("Poured off",ox+1.05*s,oy+5);
+  }
   if (view.kind === "vapour") { ctx.fillStyle = "rgba(121,185,238,0.18)"; ctx.fillRect(ox, oy + 0.52 * s, WORLD.w * s, 0.48 * s); }
   if (view.kind === "chroma") {
     ctx.fillStyle = "#f8f5ec"; ctx.fillRect(ox + 0.35 * s, oy + 0.03 * s, 0.7 * s, 0.95 * s); ctx.strokeStyle = "#b9b29c"; ctx.strokeRect(ox + 0.35 * s, oy + 0.03 * s, 0.7 * s, 0.95 * s);
@@ -34,7 +42,7 @@ function drawFrame(ctx, w, h, view, dark) {
   }
 }
 
-export default function ParticleCanvas({ view, getCtl, paused = false, reduced = false, label, testId = "particle-canvas" }) {
+export default function ParticleCanvas({ view, getCtl, paused = false, reduced = false, externallyDriven = false, fit = false, label, testId = "particle-canvas" }) {
   const canvasRef = useRef(null);
   const sizeRef = useRef({ w: 300, h: 214, dpr: 1 });
   const pausedRef = useRef(paused);
@@ -45,7 +53,7 @@ export default function ParticleCanvas({ view, getCtl, paused = false, reduced =
     const ctx = canvas.getContext("2d"); if (!ctx) return undefined;
     const resize = () => {
       const box = canvas.parentElement.getBoundingClientRect();
-      const w = Math.max(80, Math.floor(box.width)); const h = Math.max(60, Math.floor(w * (WORLD.h / WORLD.w)));
+      const w = Math.max(80, Math.floor(box.width)); const h = Math.max(60, Math.floor(fit ? box.height : w * (WORLD.h / WORLD.w)));
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); canvas.style.height = `${h}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); sizeRef.current = { w, h, dpr };
@@ -57,14 +65,14 @@ export default function ParticleCanvas({ view, getCtl, paused = false, reduced =
       const dt = last == null ? 0 : Math.min(0.05, (now - last) / 1000); last = now;
       acc += dt;
       const interval = reduced ? 0.5 : 0; // reduced motion: a calm snapshot every half second instead of a continuous animation
-      if (!pausedRef.current && acc >= interval) { const c = getCtl?.() ?? {}; view.ctl = c; view.step(reduced ? 0.12 : Math.max(dt, acc), c); acc = 0; }
+      if (!externallyDriven && !pausedRef.current && acc >= interval) { const c = getCtl?.() ?? {}; view.ctl = c; let remaining = reduced ? 0.12 : Math.max(dt, acc); while (remaining > 1e-8) { const h = Math.min(.05, remaining); view.step(h, c); remaining -= h; } acc = 0; }
       else if (pausedRef.current) acc = 0;
-      drawFrame(ctx, sizeRef.current.w, sizeRef.current.h, view, false);
+      if (!externallyDriven || !reduced || acc >= .5 || dt === 0) { drawFrame(ctx, sizeRef.current.w, sizeRef.current.h, view, false); if (externallyDriven) acc = 0; }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(raf); ro?.disconnect(); };
-  }, [view, getCtl, reduced]);
+  }, [view, getCtl, reduced, fit, externallyDriven]);
 
   return <canvas ref={canvasRef} className="ms-pcanvas" role="img" aria-label={label} data-testid={testId} />;
 }

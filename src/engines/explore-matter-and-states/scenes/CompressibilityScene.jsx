@@ -9,7 +9,7 @@ import { STATE_COLOR } from "../data/stateContent.js";
 const STATES = ["solid", "liquid", "gas"];
 const OBSERVATION = { solid: "Negligible compression", liquid: "Very small compression", gas: "Significant compression" };
 
-export default function CompressibilityScene({ forceToken }) {
+export default function CompressibilityScene({ forceToken, paused = false }) {
   const [pressed, setPressed] = useState(false);
   const [guessed, setGuessed] = useState(false);
 
@@ -27,7 +27,7 @@ export default function CompressibilityScene({ forceToken }) {
           <div key={state}>
             <p className="mb-1.5 text-sm font-medium" style={{ color: STATE_COLOR[state] }}>{state[0].toUpperCase() + state.slice(1)}</p>
             <div className="relative">
-              <ParticleField mode={state} compressionFactor={pressed ? 1 : 0} />
+              <ParticleField paused={paused} mode={state} compressionFactor={pressed ? 1 : 0} />
             </div>
             {pressed && <p className="mt-1.5 text-xs text-[var(--color-ink-faint)]">{OBSERVATION[state]}</p>}
           </div>

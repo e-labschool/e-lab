@@ -1,3 +1,4 @@
+import {useId} from "react";
 import { wavelengthToPosition, VISIBLE_MIN_NM, VISIBLE_MAX_NM } from "../lib/spectrumMath.js";
 import { wavelengthToCSS } from "../lib/wavelengthColor.js";
 import { classifyRegion } from "../lib/photonMath.js";
@@ -11,7 +12,8 @@ const HEIGHT = 34;
  * Energy Levels itself. A transition outside 380-750nm (UV/IR) has no
  * honest place on this axis, so it is reported in words instead of a
  * fabricated line position. */
-export default function MiniSpectrumStrip({ wavelengthNm }) {
+export default function MiniSpectrumStrip({ wavelengthNm,mode="absorption" }) {
+  const uid=useId().replace(/:/g,"");
   const region = wavelengthNm != null ? classifyRegion(wavelengthNm) : null;
   const inRange = region === "visible";
 
@@ -20,7 +22,7 @@ export default function MiniSpectrumStrip({ wavelengthNm }) {
       <p className="mb-1 text-center text-[9px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">Where this line sits on the spectrum</p>
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="h-auto w-full" role="img" aria-label={inRange ? `Spectral line at ${wavelengthNm?.toFixed(1)} nanometres` : "Transition energy corresponds to a wavelength outside the visible range"}>
         <defs>
-          <linearGradient id="mini-continuum" x1="0" x2="1" y1="0" y2="0">
+          <linearGradient id={uid+"mini-continuum"} x1="0" x2="1" y1="0" y2="0">
             {Array.from({ length: 16 }, (_, i) => {
               const t = i / 15;
               const wl = VISIBLE_MIN_NM + t * (VISIBLE_MAX_NM - VISIBLE_MIN_NM);
@@ -28,14 +30,14 @@ export default function MiniSpectrumStrip({ wavelengthNm }) {
             })}
           </linearGradient>
         </defs>
-        <rect x="0" y="0" width={WIDTH} height={HEIGHT} fill="url(#mini-continuum)" opacity="0.55" />
+        <rect x="0" y="0" width={WIDTH} height={HEIGHT} fill={mode==="emission"?"#050608":`url(#${uid}mini-continuum)`} opacity="0.55" />
         {inRange && (
           <line
             x1={wavelengthToPosition(wavelengthNm) * WIDTH}
             y1="2"
             x2={wavelengthToPosition(wavelengthNm) * WIDTH}
             y2={HEIGHT - 2}
-            stroke="#0A0A0C"
+            stroke={mode==="emission"?wavelengthToCSS(wavelengthNm):"#0A0A0C"}
             strokeWidth="3"
           />
         )}

@@ -1,0 +1,44 @@
+.ie-workspace{display:flex;flex-direction:column;gap:9px;min-width:0;min-height:0;container-type:inline-size}
+.ie-workspace [hidden]{display:none!important}
+.ie-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px;border:1px solid var(--color-line);border-radius:12px;background:var(--color-paper-raised);flex:0 0 auto}
+.ie-view-options{display:flex;flex-wrap:wrap;gap:4px}
+.ie-view-options button,.ie-reset{display:inline-flex;gap:5px;align-items:center;padding:7px 10px;font-size:12px;font-weight:650;border:1px solid var(--color-line-strong,var(--color-line));border-radius:8px;background:var(--color-paper-raised);color:var(--color-ink);white-space:nowrap}
+.ie-view-options button[aria-pressed="true"]{background:var(--color-indigo);border-color:var(--color-indigo);color:#fff}
+.ie-reset{margin-left:auto}
+.ie-view-options button:focus-visible,.ie-reset:focus-visible{outline:2px solid var(--color-indigo);outline-offset:2px}
+.ie-experiment{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,34%);gap:9px;min-width:0;min-height:0;}
+.ie-atom-card{display:flex;flex-direction:column;min-width:0;min-height:400px;overflow:hidden;border-radius:13px;border:1px solid #314664;background:radial-gradient(ellipse,#1c3153,#0b1427 80%);padding:10px}
+.ie-atom-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 9px;flex:0 0 auto}
+.ie-stage-count{font-size:12px;color:#bacfeb}
+.ie-atom-visual{flex:1 1 0;min-height:0}
+.ie-controls{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
+.ie-evidence{display:grid;grid-template-columns:minmax(180px,25%) minmax(0,1fr);gap:9px;min-height:0;min-width:0;}
+.ie-table-slot,.ie-graph-slot{min-height:0;min-width:0}
+.ie-viewport{height:100%}
+.ie-viewport .ie-experiment{flex:1 1 0;min-height:270px}
+.ie-viewport .ie-atom-card{min-height:0}
+.ie-viewport .ie-controls{overflow-y:auto;scrollbar-width:thin}
+.ie-viewport .ie-controls>div{flex:0 0 auto;overflow:visible}
+.ie-viewport .ie-evidence{flex:0 0 clamp(205px,30vh,290px)}
+.ie-viewport[data-view="graph"] .ie-evidence{flex:1 1 0;min-height:310px}
+.ie-viewport[data-view="atom"] .ie-experiment{flex:1 1 0}
+.ie-threshold-meter{padding:8px;border-radius:9px;background:var(--color-paper);border:1px solid var(--color-line);margin-top:8px;display:flex;flex-direction:column;gap:5px}
+.ie-threshold-track{position:relative;height:13px;background:#d5dfef;border:1px solid #8da0be;border-radius:8px;overflow:hidden}
+.ie-threshold-fill{height:100%;border-radius:6px;background:#ca7622;transition:width .12s}
+.ie-threshold-fill[data-enough="true"]{background:#14806b}
+.ie-threshold-mark{position:absolute;left:66.666%;top:0;bottom:0;width:3px;background:#152d55;box-shadow:0 0 0 1px white;}
+.ie-threshold-actions{display:flex;flex-wrap:wrap;gap:5px}
+.ie-threshold-actions button{border-radius:7px;border:1px solid var(--color-line-strong,var(--color-line));padding:5px 8px;color:var(--color-ink);font-size:11px;font-weight:650;background:var(--color-paper-raised)}
+.ie-threshold-actions button:disabled{opacity:.5}
+@container (max-width:760px){
+  .ie-experiment,.ie-evidence{grid-template-columns:minmax(0,1fr)}
+  .ie-viewport .ie-experiment,.ie-viewport .ie-evidence,.ie-viewport[data-view="graph"] .ie-evidence{flex:0 0 auto;min-height:0}
+  .ie-atom-card,.ie-viewport .ie-atom-card{height:clamp(300px,48dvh,500px);min-height:300px}
+  .ie-viewport .ie-controls{overflow:visible}
+  .ie-graph-slot{min-height:290px}
+  .ie-table-slot{max-height:270px;overflow:auto}
+}
+@media(prefers-reduced-motion:reduce){.ie-threshold-fill{transition:none}}
+
+.ie-viewport .ie-graph-slot{overflow:auto;scrollbar-width:thin}
+.ie-viewport{overflow-y:auto;scrollbar-width:thin}
