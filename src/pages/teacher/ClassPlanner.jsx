@@ -56,7 +56,7 @@ export default function ClassPlanner() {
           </button>
           {menu && (
             <div role="menu" className="absolute left-0 right-0 z-30 mt-1 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-1 shadow-lg" data-testid="new-menu">
-              {[["From Lesson Library", "Choose an existing session, class and date", () => navigate("/teacher/class-planner/library"), "new-from-library"], ["By topic", "Tick topics such as “Theories of acids and bases”", () => navigate("/teacher/class-planner/new?by=topic"), "new-by-topic"],
+              {[["From Teaching Decks", "Schedule an existing session for a class and date", () => navigate("/teacher/class-planner/library"), "new-from-library"], ["By topic", "Tick topics such as “Theories of acids and bases”", () => navigate("/teacher/class-planner/new?by=topic"), "new-by-topic"],
                 ["By syllabus", "Tick codes such as R3.1.1 and R3.1.2", () => navigate("/teacher/class-planner/new?by=syllabus"), "new-by-syllabus"],
                 ["Blank lesson", "Start empty and add things yourself", () => setNewOn(today), "new-blank"]].map(([t, d, fn, id]) => (
                 <button key={t} role="menuitem" type="button" data-testid={id} onClick={() => { setMenu(false); fn(); }} className="flex min-h-[56px] w-full flex-col justify-center rounded-lg px-3 text-left hover:bg-black/5"><span className="text-sm font-bold text-[var(--color-ink)]">{t}</span><span className="text-xs text-[var(--color-ink-faint)]">{d}</span></button>))}

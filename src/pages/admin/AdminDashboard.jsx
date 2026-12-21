@@ -1,8 +1,9 @@
 import { Link } from "react-router-dom";
-import { BookOpen, FolderOpen, HelpCircle, Users, Lock, Settings } from "lucide-react";
+import { BookOpen, Presentation, FolderOpen, HelpCircle, Users, Lock, Settings } from "lucide-react";
 
 const CARDS = [
   { to: "/admin/learn-content", label: "Learn Content", description: "Manage learning modules and lessons", icon: BookOpen },
+  { to: "/admin/decks", label: "Teaching Decks", description: "Upload complete teaching sessions and edit presentations", icon: Presentation },
   { to: "/admin/resources", label: "Resources", description: "Upload and manage learning resources", icon: FolderOpen },
   { to: "/admin/question-bank", label: "Question Bank", description: "Manage e-Lab questions", icon: HelpCircle },
   { to: "/admin/users", label: "Users", description: "View and manage platform users", icon: Users },

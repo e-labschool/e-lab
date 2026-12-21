@@ -220,9 +220,9 @@ export default function Teach() {
   return <>
     <Container className="pt-6">
       <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Teaching library view">
-        {[["library","Lesson Library"],["legacy","Existing teaching decks"]].map(([k,label])=><button key={k} type="button" role="tab" aria-selected={mode===k} onClick={()=>setMode(k)} className={`min-h-[44px] rounded-lg border px-4 text-sm font-semibold ${mode===k?"border-[#2647C4] bg-[#eaf1ff] text-[#2647C4]":"border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{label}</button>)}
+        {[["library","Session folders"],["legacy","Editable decks"]].map(([k,label])=><button key={k} type="button" role="tab" aria-selected={mode===k} onClick={()=>setMode(k)} className={`min-h-[44px] rounded-lg border px-4 text-sm font-semibold ${mode===k?"border-[var(--color-indigo)] bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]":"border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{label}</button>)}
       </div>
-      {mode==="library"&&<><h1 className="font-display text-[32px] font-bold tracking-tight">Lesson Library</h1><p className="mt-1 text-[15px] text-[var(--color-ink-soft)]">Choose a session and start teaching immediately.</p><LibraryBrowser /></>}
+      {mode==="library"&&<><h1 className="font-display text-[32px] font-bold tracking-tight">Teaching Decks</h1><p className="mt-1 text-[15px] text-[var(--color-ink-soft)]">Open a session and start teaching. No class or date is required.</p><LibraryBrowser /></>}
     </Container>
     {mode==="legacy"&&<LegacyTeach />}
   </>;

@@ -679,6 +679,9 @@ for (const role of ["student","teacher"]) test(role + " welcome dashboard shares
   await wait(150);
   assert.equal(text("#home-title"),"Welcome, Ebenezer!");
   assert.equal(document.querySelectorAll('[data-testid="portal-header"]').length,1);
+  assert.equal(text('[aria-label="Home"]'),"Home");
+  assert.equal(text('[aria-label="Go back"]'),"");
+  assert.ok($('[aria-label="Go back"] svg'));
   assert.deepEqual([...document.querySelectorAll(".portal-nav a")].map(a=>a.getAttribute("href")),tabs.map(t=>t.to));
   assert.deepEqual([...document.querySelectorAll('[data-testid="welcome-card"]')].map(a=>a.getAttribute("href")),tabs.map(t=>t.to));
   const sameHeader=$(".portal-header");

@@ -2,6 +2,7 @@ import { Suspense, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import Container from "../ui/Container.jsx";
+import "../interactive-shell/simulation-presentation.css";
 import ELabLoader from "../ui/ELabLoader.jsx";
 import LockedContent from "./LockedContent.jsx";
 import SimulationErrorBoundary from "./SimulationErrorBoundary.jsx";
@@ -13,7 +14,7 @@ import { recordRecentUse } from "../../lib/simulationLibraryModel.js";
 
 /**
  * Shows ONE simulation inside the role layout (/student/simulations/:id, /teacher/simulations/:id).  The engine is the
- * normal lazy engine component rendered in the same `compact` embedded mode the Learn pages use, so its own
+ * normal lazy engine component rendered in a height-constrained presentation workspace, so its own
  * InteractiveFrame supplies Fullscreen and Open in New Tab exactly once -- this page adds no duplicate buttons.
  * Access is decided by accessPolicy.checkAccess(); a denial shows LockedContent instead of the engine.
  */
@@ -56,24 +57,26 @@ export default function SimulationViewer({ role, userId, simulationId, entries, 
   const meta = [entry.syllabus?.join(", "), entry.topic].filter(Boolean).join(" · ");
 
   return (
-    <Container className="py-5 md:py-6">
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+    <section className="simulation-portal-workspace" data-testid="simulation-portal-workspace">
+      <div className="simulation-portal-bar flex flex-wrap items-center gap-x-3 gap-y-1">
         {back}
-        <h1 className="font-display text-xl font-semibold tracking-tight text-[var(--color-ink)] md:text-2xl">{entry.label}</h1>
+        <h1 className={allowed ? "sr-only" : "font-display text-base font-semibold tracking-tight text-[var(--color-ink)] md:text-lg"}>{entry.label}</h1>
         {meta && <span className="text-sm text-[var(--color-ink-faint)]">{meta}</span>}
         {badge && <span data-tier-badge={badge} className="rounded-full border border-[var(--color-line)] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[var(--color-ink-soft)]">{tierLabel(badge)}</span>}
       </div>
       {access.allowed ? (
         <SimulationSessionProvider value={`library:${role}:${entry.id}`}>
-          <SimulationErrorBoundary resetKey={entry.id}>
-            <Suspense fallback={<div className="flex min-h-[40vh] items-center justify-center"><ELabLoader /></div>}>
-              <Sim compact />
-            </Suspense>
-          </SimulationErrorBoundary>
+          <div className="simulation-portal-body">
+            <SimulationErrorBoundary resetKey={entry.id}>
+              <Suspense fallback={<div className="flex h-full min-h-[40vh] items-center justify-center"><ELabLoader /></div>}>
+                <Sim compact standalone />
+              </Suspense>
+            </SimulationErrorBoundary>
+          </div>
         </SimulationSessionProvider>
       ) : (
-        <LockedContent entry={entry} reason={access.reason} backTo={basePath} previews={getFeaturedSimulations(entries).filter((e) => e.id !== entry.id)} />
+        <div className="mx-auto w-full max-w-[1440px] overflow-y-auto"><LockedContent entry={entry} reason={access.reason} backTo={basePath} previews={getFeaturedSimulations(entries).filter((e) => e.id !== entry.id)} /></div>
       )}
-    </Container>
+    </section>
   );
 }

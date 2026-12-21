@@ -24,6 +24,9 @@ const SimulationPresentationContext = createContext({
   // "Open in New Tab" / "Full Screen" actions inside its compact header.
   frameRef: null,
   simulationId: null,
+  focusLayout: null,
+  isFocus: false,
+  toggleFocus: null,
 });
 
 export const SimulationPresentationProvider = SimulationPresentationContext.Provider;

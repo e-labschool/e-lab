@@ -3,8 +3,8 @@ import { PH_MIN, PH_MAX, concentrationFromPH, hydroxideFromPH, formatDecimal, fo
 
 const ROWS = Array.from({ length: PH_MAX - PH_MIN + 1 }, (_, i) => PH_MIN + i);
 const ROW_H = 25;
-const TRACK_H = ROW_H * (ROWS.length - 1);
-const PAD = ROW_H / 2;
+const ROW_PCT = 100 / ROWS.length;
+const TRACK_H = ROW_H * ROWS.length;
 
 /**
  * One draggable marker on a ladder of pH rows with the matching [H3O+] (left) and [OH-] (right). Exposed as a real slider
@@ -16,10 +16,12 @@ export default function LinkedScale({ pH, onChange }) {
   const dragging = useRef(false);
   const fromY = useCallback((clientY) => {
     const rect = trackRef.current.getBoundingClientRect();
-    const f = Math.min(1, Math.max(0, (clientY - rect.top - PAD) / TRACK_H));
+    const rowHeight = rect.height / ROWS.length;
+    if (rowHeight <= 0) return;
+    const f = Math.min(1, Math.max(0, (clientY - rect.top - rowHeight / 2) / (rect.height - rowHeight)));
     onChange(PH_MIN + f * (PH_MAX - PH_MIN));
   }, [onChange]);
-  const rowY = (p) => PAD + ((p - PH_MIN) / (PH_MAX - PH_MIN)) * TRACK_H;
+  const rowY = (p) => (p - PH_MIN + 0.5) * ROW_PCT;
   const onKey = (e) => {
     const big = e.shiftKey ? 1 : 0.1; let next = null;
     if (e.key === "ArrowDown" || e.key === "ArrowRight") next = pH + big;
@@ -33,7 +35,7 @@ export default function LinkedScale({ pH, onChange }) {
     <div className="phc-scale">
       <div className="phc-scale-head" aria-hidden="true"><span>[H{"₃"}O{"⁺"}] mol dm{"⁻³"}</span><span>pH</span><span>[OH{"⁻"}] mol dm{"⁻³"}</span></div>
       <div
-        ref={trackRef} className="phc-track" style={{ height: TRACK_H + ROW_H }} tabIndex={0} role="slider" aria-orientation="vertical"
+        ref={trackRef} className="phc-track" style={{ height: `var(--sim-ph-track-height, ${TRACK_H}px)` }} tabIndex={0} role="slider" aria-orientation="vertical"
         aria-label="pH scale" aria-valuemin={PH_MIN} aria-valuemax={PH_MAX} aria-valuenow={Number(pH.toFixed(2))}
         aria-valuetext={`pH ${formatPH(pH)}, hydronium ${formatDecimal(concentrationFromPH(pH))} mol per cubic decimetre`}
         onKeyDown={onKey}
@@ -41,9 +43,9 @@ export default function LinkedScale({ pH, onChange }) {
         onPointerMove={(e) => dragging.current && fromY(e.clientY)}
         onPointerUp={(e) => { dragging.current = false; try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* released */ } }}
       >
-        <div className="phc-band" style={{ top: rowY(pH) - 11 }} aria-hidden="true"><i /></div>
+        <div className="phc-band" style={{ top: `${rowY(pH)}%`, height: `${ROW_PCT}%`, transform: "translateY(-50%)" }} aria-hidden="true"><i /></div>
         {ROWS.map((p) => (
-          <div key={p} className={"phc-row" + (p === nearest ? " is-near" : "")} style={{ top: rowY(p) - ROW_H / 2, height: ROW_H }} aria-hidden="true">
+          <div key={p} className={"phc-row" + (p === nearest ? " is-near" : "")} style={{ top: `${rowY(p) - ROW_PCT / 2}%`, height: `${ROW_PCT}%` }} aria-hidden="true">
             <span className="phc-c"><b>{formatDecimal(concentrationFromPH(p))}</b><small>{formatScientific(concentrationFromPH(p))}</small></span>
             <span className={"phc-p" + (p === 7 ? " is-neutral" : "")}>{p < 0 ? `\u2212${-p}` : p}{p === 7 && <small>neutral</small>}</span>
             <span className="phc-o"><b>{formatDecimal(hydroxideFromPH(p))}</b></span>

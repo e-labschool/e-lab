@@ -48,7 +48,7 @@ export default function LinkedView() {
       {/* LEFT: energy levels */}
       <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-2">
         <p className="mb-1 text-center text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">Energy Levels</p>
-        <div style={{ height: 320 }}>
+        <div style={{ height: "var(--sim-secondary-stage-height, 320px)" }}>
           <EnergyLevelDiagram markerLevel={selected.fromLevel} highlightFrom={selected.fromLevel} highlightTo={selected.toLevel} />
         </div>
         <div className="mt-1 flex flex-wrap justify-center gap-1">

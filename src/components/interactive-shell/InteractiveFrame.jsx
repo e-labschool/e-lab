@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import ModeToggle from "../layout/ModeToggle.jsx";
 import SimulationActions from "./SimulationActions.jsx";
 import { useFullscreen } from "./useFullscreen.js";
@@ -6,6 +6,8 @@ import { getSimulationIdForTitle } from "../../data/simulationRegistry.js";
 import { SimulationPresentationProvider } from "./SimulationPresentation.js";
 import CopyrightNotice from "../layout/CopyrightNotice.jsx";
 import "./simulation-controls.css";
+import "./simulation-presentation.css";
+import { getFocusLayout } from "./presentationLayouts.js";
 
 // The shared wrapper every engine renders inside. Handles chrome common to
 // ALL interactives (title, mode toggle, fullscreen, open-in-new-tab) so
@@ -24,8 +26,7 @@ import "./simulation-controls.css";
 // like the button) — all without unmounting `children`, so simulation
 // state is never reset by entering/exiting.
 //
-// `standalone` is passed only by SimulationStandalonePage (the "Open in
-// New Tab" destination). It and real browser Full Screen are the two ways
+// `standalone` is passed by the dedicated simulation tab and the portal simulation viewer. It and real browser Full Screen are the two ways
 // a student can end up looking at ONE simulation filling ONE screen, and
 // both must behave identically: the whole point of "full screen" is never
 // "make everything bigger", it's "use the whole viewport, fit the entire
@@ -47,8 +48,12 @@ export default function InteractiveFrame({ title, subtitle, children, compact = 
   // resolved from the title. Either way "Open in New Tab" always has its target.
   const simulationId = simulationIdProp ?? getSimulationIdForTitle(title);
   const isViewport = isFullscreen || standalone;
+  const focusLayout = getFocusLayout(simulationId);
+  const [focus, setFocus] = useState(false);
+  const activeFocus = Boolean(focusLayout && isViewport && focus);
+  const presentation = { mode: isFullscreen ? "fullscreen" : standalone ? "standalone" : "embedded", isEmbedded: !isViewport, isViewport, isFullscreen, isStandalone: !isFullscreen && standalone, frameRef, simulationId, focusLayout, isFocus: activeFocus, toggleFocus: () => setFocus(v => !v) };
+  const presentationAttrs = { "data-sim-id": simulationId ?? undefined, "data-presentation-viewport": isViewport ? "true" : "false", "data-presentation-focus": activeFocus ? focusLayout : undefined };
   const showFullHeader = !compact || isViewport;
-  const mode = isFullscreen ? "fullscreen" : standalone ? "standalone" : "embedded";
 
   if (dashboard) {
     // DASHBOARD FRAME: the engine renders <SimulationDashboard>, which owns its
@@ -58,9 +63,9 @@ export default function InteractiveFrame({ title, subtitle, children, compact = 
     // and docs/SIMULATION_DASHBOARD_LAYOUT.md.
     return (
       <SimulationPresentationProvider
-        value={{ mode, isEmbedded: !isViewport, isViewport, isFullscreen, isStandalone: mode === "standalone", frameRef, simulationId }}
+        value={presentation}
       >
-        <div ref={frameRef} className={"sd-frame elab-sim " + (isViewport ? "sd-frame--viewport" : "sd-frame--embedded")} data-sim-title={title}>
+        <div ref={frameRef} {...presentationAttrs} className={"sd-frame elab-sim " + (isViewport ? "sd-frame--viewport" : "sd-frame--embedded")} data-sim-title={title}>
           <div className="sd-frame-body">{children}</div>
           <div className="sd-frame-foot"><CopyrightNotice variant="simulation" /></div>
         </div>
@@ -70,12 +75,13 @@ export default function InteractiveFrame({ title, subtitle, children, compact = 
 
   return (
     <SimulationPresentationProvider
-      value={{ mode, isEmbedded: !isViewport, isViewport, isFullscreen, isStandalone: mode === "standalone", frameRef, simulationId }}
+      value={presentation}
     >
       <div
         ref={frameRef}
+        {...presentationAttrs}
         className={
-          "elab-sim border border-[var(--color-line)] bg-[var(--color-paper)] [&:fullscreen]:border-none [&:fullscreen]:bg-[var(--color-paper)] " +
+          "sim-frame elab-sim border border-[var(--color-line)] bg-[var(--color-paper)] [&:fullscreen]:border-none [&:fullscreen]:bg-[var(--color-paper)] " +
           (isViewport
             ? // VIEWPORT MODE (fullscreen or standalone): fixed-height grid,
               // never taller than the viewport, never scrolling as a whole.
@@ -90,7 +96,7 @@ export default function InteractiveFrame({ title, subtitle, children, compact = 
           <div
             className={
               "flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--color-line)] " +
-              (isViewport ? "px-4 py-2" : "px-5 py-3.5")
+              (isViewport ? "px-3 py-1.5" : "px-5 py-3.5")
             }
           >
             <div>
@@ -116,9 +122,9 @@ export default function InteractiveFrame({ title, subtitle, children, compact = 
           // intrinsic size, which is exactly what caused the previous
           // overflow. `overflow-y-auto` here is a last-resort safety net,
           // not the intended path -- see the file-level comment above.
-          <div className="min-h-0 overflow-y-auto p-2.5 sm:p-3">{children}</div>
+          <div className="sim-frame-content min-h-0 overflow-y-auto p-1.5 sm:p-2">{children}</div>
         ) : (
-          <div className={showFullHeader ? "p-5 md:p-7" : "p-0"}>{children}</div>
+          <div className={"sim-frame-content " + (showFullHeader ? "p-5 md:p-7" : "p-0")}>{children}</div>
         )}
 
         {/* Placed as its own row AFTER the interactive content, never

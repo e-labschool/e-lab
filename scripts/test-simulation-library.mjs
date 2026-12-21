@@ -300,7 +300,7 @@ await test("storage unavailable: the library renders and favourites still toggle
 });
 
 console.log("SimulationViewer / LockedContent");
-const Stub = () => h("div", { "data-engine-stub": "true" }, "engine");
+const Stub = ({ standalone, compact }) => h("div", { "data-engine-stub": "true", "data-viewport-prop": String(standalone), "data-compact-prop": String(compact) }, "engine");
 const stubs = Object.fromEntries(Object.keys(SIMULATION_COMPONENTS).map((id) => [id, Stub]));
 const viewer = (entries, ctx, simulationId = "wave-explorer") => router(h(SimulationViewer, { role: "student", userId: "u1", simulationId, entries, ctx, basePath: "/student/simulations", components: stubs }), `/student/simulations/${simulationId}`);
 const signedIn = (config, extra = {}) => ({ signedIn: true, role: "student", entitlement: null, config, ...extra });
@@ -345,6 +345,14 @@ await test("unknown and coming-soon ids show a friendly message, not a crash", a
 await test("viewer adds no Fullscreen / Open-in-New-Tab buttons of its own (the engine's InteractiveFrame supplies them once)", async () => {
   await mount(viewer(all, signedIn(DEFAULT_ACCESS_CONFIG)));
   assert.equal($$("button").filter((b) => /fullscreen|new tab/i.test(b.textContent + b.getAttribute("aria-label"))).length, 0);
+});
+
+await test("portal reader opens the authorised engine in the full-width height-constrained workspace", async () => {
+  await mount(viewer(all, signedIn(DEFAULT_ACCESS_CONFIG)));
+  const engine = document.querySelector("[data-engine-stub]");
+  assert.equal(engine.dataset.viewportProp, "true");
+  assert.ok(engine.closest(".simulation-portal-body"));
+  assert.ok(engine.closest("[data-testid=simulation-portal-workspace]"));
 });
 
 if (mounted) mounted.root.unmount();

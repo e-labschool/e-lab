@@ -4,7 +4,7 @@ import ProtectedRoute from "../auth/ProtectedRoute.jsx";
 import Wordmark from "./Wordmark.jsx";
 import AccountMenu from "../auth/AccountMenu.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
-import { ArrowLeft, Home } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import DisplaySettingsButton from "./DisplaySettingsButton.jsx";
 import SiteSearch from "./SiteSearch.jsx";
 import { useDisplaySettings } from "../../context/DisplaySettingsContext.jsx";
@@ -25,11 +25,11 @@ function TopTabBar({ tabs, role }) {
       <div className="portal-header-inner">
         <div className="portal-brand">
           <Wordmark to={home} homeLabel="e-Lab home" />
-          <NavLink to={home} end aria-label="Home" title="Home" className={({isActive})=>`portal-home-icon ${isActive ? "is-active" : ""}`}><Home size={17}/></NavLink>
-          <button type="button" onClick={back} disabled={atHome} aria-label="Go back" className="portal-back"><ArrowLeft size={16}/><span>Back</span></button>
+          <NavLink to={home} end aria-label="Home" title="Home" className={({isActive})=>`portal-home-icon ${isActive ? "is-active" : ""}`}>Home</NavLink>
+          <button type="button" onClick={back} disabled={atHome} aria-label="Go back" title="Back" className="portal-back"><ArrowLeft size={16} aria-hidden="true"/></button>
         </div>
         <nav className="portal-nav" aria-label={`${role} navigation`}>
-          {tabs.map((tab) => <NavLink key={tab.to} to={tab.to} end={tab.end} data-tone={tab.tone} className={({isActive})=>`portal-tab portal-tone ${isActive ? "is-active" : ""}`}><tab.icon size={17} aria-hidden="true"/>{tab.label}</NavLink>)}
+          {tabs.map((tab) => <NavLink key={tab.to} to={tab.to} end={tab.end} data-tone={tab.tone} className={({isActive})=>`portal-tab portal-tone ${isActive ? "is-active" : ""}`}><tab.icon size={16} aria-hidden="true"/>{tab.label}</NavLink>)}
         </nav>
         <div className="portal-tools">
           <SiteSearch role={role}/>

@@ -5,7 +5,7 @@ import { adminReturnState } from "../../lib/adminNavigation.jsx";
 import { IMPORT_HELP } from "../../lib/decks/importHelp.js";
 import { listAllMasters, newMaster, adoptBundled, publishMaster, removeMaster, listRemovedStarters, restoreStarters, usingDatabase } from "../../lib/decks/deckService.js";
 
-export default function AdminDecks() {
+export default function AdminDecks({embedded=false} = {}) {
   const nav = useNavigate(); const location=useLocation(); const origin=adminReturnState(location); const [decks, setDecks] = useState(null); const [err, setErr] = useState(null); const [busy, setBusy] = useState(false); const fileRef = useRef(null); const [over, setOver] = useState(false);
   const [removed, setRemoved] = useState(0);
   const load = () => { listRemovedStarters().then((r) => setRemoved(r.length)); return listAllMasters().then(setDecks).catch((e) => setErr(String(e.message ?? e))); };
@@ -24,7 +24,7 @@ export default function AdminDecks() {
   return (
     <div className="mx-auto max-w-5xl" data-testid="admin-decks" onDragOver={(e) => { if (e.dataTransfer?.types?.includes("Files")) { e.preventDefault(); setOver(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); }} onDrop={onDrop}>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-2xl font-semibold text-[var(--color-ink)]">Teaching decks</h1><span className="flex-1" />
+        {embedded ? <h2 className="text-lg font-semibold text-[var(--color-ink)]">Editable presentations</h2> : <h1 className="font-display text-2xl font-semibold text-[var(--color-ink)]">Teaching decks</h1>}<span className="flex-1" />
         <input ref={fileRef} type="file" accept=".pptx" className="hidden" onChange={onFile} data-testid="admin-deck-file" />
         <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} className="flex min-h-[44px] items-center gap-1 rounded-lg border border-[var(--color-line)] px-4 text-sm font-semibold" data-testid="admin-deck-import"><Upload size={16} /> {busy ? "Importing…" : "Import PowerPoint"}</button>
         <button type="button" onClick={async () => { const d = await newMaster(); nav(`/admin/decks/${d.id}`, {state:origin}); }} className="flex min-h-[44px] items-center gap-1 rounded-lg bg-[var(--color-accent,#1d5fd0)] px-4 text-sm font-semibold text-white" data-testid="admin-deck-new"><Plus size={16} /> New deck</button>

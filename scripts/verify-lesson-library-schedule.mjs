@@ -65,7 +65,7 @@ try{
  await page.goto(base+"/teacher/class-planner/"+planId+"/ready");await page.getByTestId("ready-list").waitFor();assert.equal(await page.locator('[data-testid="ready-item"][data-ok="false"]').count(),3);assert.equal(await page.getByTestId("ready-start").isDisabled(),true);
  await page.goto(base+"/teacher/class-planner/"+planId+"/present");await page.getByTestId("present-class").waitFor();assert.equal(await page.getByTestId("pc-next").isDisabled(),true);assert.equal(await page.getByTestId("protected-planner-page").count(),0);
  // Original Teach routes still available.
- await page.goto(base+"/teacher/teach");await page.getByTestId("lesson-library").waitFor();await page.getByRole("tab",{name:"Existing teaching decks"}).click();await page.getByText("Teach Chemistry visually").waitFor();
+ await page.goto(base+"/teacher/teach");await page.getByTestId("lesson-library").waitFor();await page.getByRole("tab",{name:"Editable decks"}).click();await page.getByText("Teach Chemistry visually").waitFor();
  assert.deepEqual(errors,[]);
  console.log("Schedule browser: class/date only, duplicate prevention, remembered choices, planner/class views, private answer exclusion, slide sequence, mobile width, revoked-access handling, and legacy Teach passed.");
 }finally{await browser.close();}

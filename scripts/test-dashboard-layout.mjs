@@ -43,6 +43,14 @@ test("graph column is beside the chamber (flex row), animated, 40 % when shown; 
   assert.match(css, /\.sd-col--graph \{[^}]*transition: flex-basis/);
   assert.match(css, /\.sd-col--chamber \{[^}]*flex: 1 1 0/);
 });
+test("viewport layout allocates extra width to the chamber, retains explicit wide-graph mode and removes hidden panels", () => {
+  const layoutCSS = readFileSync(new URL("../src/components/interactive-shell/simulation-presentation.css", import.meta.url), "utf8");
+  assert.match(layoutCSS, /data-viewport="true"\][^{}]*\.sd-col--controls \{[^}]*clamp\(190px, 20%, 264px\)/);
+  assert.match(layoutCSS, /data-graph-optional="true"\]:not\(\[data-graph-wide="true"\]\)[^}]*clamp\(250px, 32%, 510px\)/);
+  assert.match(layoutCSS, /\.sd-root \.sd-col\[hidden\][^}]*display: none !important/);
+  assert.match(layoutCSS, /container: simviewport \/ size/);
+  assert.match(layoutCSS, /@container simdashboard \(max-height: 470px\)/);
+});
 test("the graph is never stacked below the chamber on wide layouts; only the stacked (narrow) layout does that", () => {
   const wideRules = css.split("\n").filter((l) => /data-layout="wide"/.test(l));
   assert.ok(wideRules.every((l) => !/sd-col--graph/.test(l)));

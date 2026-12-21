@@ -24,6 +24,8 @@ const { createRoot } = await import("react-dom/client");
 const { useRef } = React;
 const SimulationActions = (await import("../src/components/interactive-shell/SimulationActions.jsx")).default;
 const InteractiveFrame = (await import("../src/components/interactive-shell/InteractiveFrame.jsx")).default;
+const SimulationDashboard = (await import("../src/components/simulation/SimulationDashboard.jsx")).default;
+const { FOCUS_LAYOUTS } = await import("../src/components/interactive-shell/presentationLayouts.js");
 const { ModeProvider } = await import("../src/context/ModeContext.jsx");
 const { SIMULATION_REGISTRY, getSimulationIdForTitle } = await import("../src/data/simulationRegistry.js");
 const h = React.createElement;
@@ -169,6 +171,58 @@ await test("an explicit simulationId gives Open in New Tab to an engine whose on
   assert.equal(named(/new tab/i).length, 1);
   await mount(frame({ title: "Some title that is not registered", compact: true }));
   assert.equal(named(/new tab/i).length, 0, "no id -> no target (guarded by the registry test below)");
+});
+console.log("Simulation 2.0: viewport and reversible focus");
+await test("focus is only offered for viewport-capable, explicitly registered layouts", async () => {
+  await mount(frame({ title: "Wave Explorer", compact: true }));
+  assert.equal($('[data-testid="sim-focus"]'), null);
+  await click(named(/^fullscreen$/i)[0]);
+  assert.equal($('[data-sim-id="wave-explorer"]').dataset.presentationViewport, "true");
+  await click($('[data-testid="sim-focus"]'));
+  assert.equal($('[data-sim-id="wave-explorer"]').dataset.presentationFocus, "wave");
+  assert.equal($('[data-testid="sim-focus"]').getAttribute("aria-pressed"), "true");
+  await press("Escape");
+  assert.equal($('[data-sim-id="wave-explorer"]').dataset.presentationViewport, "false");
+  assert.equal($('[data-sim-id="wave-explorer"]').hasAttribute("data-presentation-focus"), false);
+  assert.equal($('[data-testid="sim-focus"]'), null);
+  await mount(frame({ title: "Electron Configuration Explorer", standalone: true }));
+  assert.equal($('[data-testid="sim-focus"]'), null, "no inert or misleading focus button");
+});
+await test("dashboard Focus and Show panels keep the same experiment nodes and values, including graph and controls", async () => {
+  await mount(frame({ title: "Ideal Gas Simulation", standalone: true, dashboard: true }, h(SimulationDashboard, {
+    title: "Ideal Gas",
+    controls: h("input", { type: "range", defaultValue: 28, "data-testid": "user-control" }),
+    chamber: h("input", { type: "text", defaultValue: "experiment", "data-testid": "experiment-state" }),
+    graphShown: true, graph: h("div", { "data-testid": "paired-graph" }, "graph"),
+  })));
+  const control = $('[data-testid="user-control"]'), visual = $('[data-testid="experiment-state"]'), graph = $('[data-testid="paired-graph"]');
+  control.value = "74"; visual.value = "same experiment";
+  await click($('[data-testid="sim-focus"]'));
+  assert.equal($('[data-testid="col-controls"]').hidden, true);
+  assert.ok($('[data-testid="col-controls"]').hasAttribute("inert"));
+  assert.equal($('[data-testid="col-graph"]').getAttribute("aria-hidden"), null, "graph remains visible");
+  assert.equal($('[data-testid="experiment-state"]'), visual);
+  assert.equal($('[data-testid="paired-graph"]'), graph);
+  assert.equal($('[data-testid="sim-focus"]').getAttribute("aria-label"), "Show panels");
+  await click($('[data-testid="sim-focus"]'));
+  assert.equal($('[data-testid="col-controls"]').hidden, false);
+  assert.ok(!$('[data-testid="col-controls"]').hasAttribute("inert"));
+  assert.equal($('[data-testid="user-control"]'), control);
+  assert.equal(control.value, "74");
+  assert.equal(visual.value, "same experiment");
+});
+await test("dashboard with no controls or no live strip doesn't reserve an empty panel/footer", async () => {
+  await mount(frame({ title: "Ideal Gas Simulation", standalone: true, dashboard: true }, h(SimulationDashboard, { title: "Experiment", chamber: h("div", null, "visual") })));
+  assert.equal($('[data-testid="col-controls"]').hidden, true);
+  assert.equal($('[data-testid="sd-bottom"]').hidden, true);
+  assert.equal($('[data-testid="sim-focus"]'), null);
+});
+await test("the spectroscopy evidence tasks can opt out of the shared focus switch", async () => {
+  await mount(frame({ title: "Spectroscopy Simulation Lab", standalone: true, dashboard: true }, h(SimulationDashboard, { title: "Structure Investigation", chamber: h("input"), focusEnabled: false })));
+  assert.equal($('[data-testid="sim-focus"]'), null);
+});
+await test("all explicit focus layouts belong to registered simulations", () => {
+  for (const id of Object.keys(FOCUS_LAYOUTS)) assert.ok(SIMULATION_REGISTRY[id], id);
 });
 await unmount();
 

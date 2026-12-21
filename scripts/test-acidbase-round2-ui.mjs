@@ -69,6 +69,24 @@ test("pH Calculator challenge (AK-07): question is generated, answer checked wit
   await click("Reset"); assert.equal($('[data-testid="phc-question"]').textContent, q1); assert.doesNotMatch($(".phc-score").textContent, /correct/);
 });
 
+test("Resized pH scale: pointer positions stay aligned to the labelled rows", async () => {
+  await mount(PHC);
+  const track = $('[aria-label="pH scale"]');
+  track.setPointerCapture = () => {};
+  track.releasePointerCapture = () => {};
+  for (const height of [425, 680]) {
+    const top = 40;
+    track.getBoundingClientRect = () => ({ top, height });
+    for (const [fraction, expected] of [[0, -1], [0.5, 7], [1, 15]]) {
+      const y = top + height * fraction;
+      track.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientY: y }));
+      track.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientY: y }));
+      await wait();
+      assert.equal(Number(track.getAttribute("aria-valuenow")), expected);
+    }
+  }
+});
+
 test("H+/OH- temperature (AK-15): pKw and the neutral pH follow Kw(T); 25 C is the IB value; heating water stays neutral", async () => {
   await mount(HOH);
   const sl = $('input[aria-label="Temperature in degrees Celsius"]'); assert.ok(sl);

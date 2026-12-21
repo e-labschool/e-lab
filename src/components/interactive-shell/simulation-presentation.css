@@ -1,0 +1,213 @@
+/* Simulation 2.0, phase 1. Frame/viewport geometry only; no physics or access changes.
+   The marked presentation frame is the boundary, NOT the document viewport
+   (the portal can have a two-row header). Preserve intrinsic proportions;
+   scrolling is contained when a small screen cannot fit all content. */
+.simulation-portal-workspace {
+  box-sizing: border-box;
+  width: 100%;
+  height: max(360px, calc(100dvh - var(--portal-header-height, 64px) - 32px));
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px clamp(6px, .8vw, 14px) 4px;
+  gap: 6px;
+}
+.simulation-portal-bar { flex: none; min-width: 0; padding: 2px 4px; }
+.simulation-portal-body { flex: 1 1 0; min-height: 0; min-width: 0; }
+.sim-frame[data-presentation-viewport="true"] {
+  width: 100%; height: 100%; max-height: 100%; min-height: 0; min-width: 0;
+}
+.sim-frame[data-presentation-viewport="true"] > .sim-frame-content {
+  container: simviewport / size;
+  min-height: 0; min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  --sim-legacy-max-width: none;
+  /* A safe minimum for compact/zoomed viewports. If the remainder cannot
+     fit, the content scroller remains available; we never clip controls. */
+  --sim-stage-height: max(240px, calc(100cqh - 150px));
+  --sim-secondary-stage-height: max(180px, calc(58cqh - 30px));
+}
+.sd-frame[data-presentation-viewport="true"] > .sd-frame-body {
+  container: simdashboard / size;
+  min-width: 0; min-height: 0; overscroll-behavior: contain;
+}
+.sim-frame[data-elab-fullscreen], .sd-frame[data-elab-fullscreen] {
+  width: 100vw; height: 100dvh; max-height: 100dvh;
+}
+.sim-action-group [data-testid="sim-focus"][aria-pressed="true"] {
+  background: var(--sim-btn-accent); color: var(--sim-btn-accent-ink);
+  border-color: var(--sim-btn-accent);
+}
+/* The dashboard implementation sets hidden + inert so no invisible keyboard
+   targets remain. An opt-in focus toggle restores the *same mounted* controls. */
+.sd-root .sd-col[hidden], .sd-root .sd-bottom[hidden] { display: none !important; }
+.sd-root[data-viewport="true"] { --sd-gap: 8px; --sd-pad: 6px; border-radius: 10px; }
+.sd-root[data-viewport="true"] .sd-header-actions { flex-wrap: wrap; justify-content: flex-end; }
+.sd-root[data-viewport="true"]:where([data-layout="wide"]:not([data-testid="vsepr-workspace"], [data-testid="hybridisation-workspace"], [data-testid="imf-workspace"], [data-testid="ms-workspace"])) .sd-col--controls {
+  flex-basis: clamp(190px, 20%, 264px);
+}
+.sd-root[data-viewport="true"]:where([data-layout="wide"]:not([data-testid="vsepr-workspace"], [data-testid="hybridisation-workspace"], [data-testid="imf-workspace"], [data-testid="ms-workspace"])) .sd-main[data-graph="shown"][data-graph-optional="true"]:not([data-graph-wide="true"]) .sd-col--graph {
+  flex-basis: clamp(250px, 32%, 510px);
+}
+.sd-root[data-viewport="true"]:where([data-layout="wide"]:not([data-testid="vsepr-workspace"], [data-testid="hybridisation-workspace"], [data-testid="imf-workspace"], [data-testid="ms-workspace"])) .sd-main[data-graph="shown"][data-graph-optional="false"] .sd-col--graph {
+  flex-basis: clamp(230px, 29%, 430px);
+}
+.sd-root[data-viewport="true"]:where([data-layout="wide"]:not([data-testid="vsepr-workspace"], [data-testid="hybridisation-workspace"], [data-testid="imf-workspace"], [data-testid="ms-workspace"]))[data-controls="hidden"] .sd-main[data-graph="shown"]:not([data-graph-wide="true"]) .sd-col--graph {
+  flex-basis: clamp(230px, 31%, 510px);
+}
+/* Keep the deliberately graph-dominant data-comparison mode and essential
+   paired visualisations; on narrow screens switch to the existing stack. */
+.sd-root[data-layout="stacked"][data-viewport="true"] .sd-main > .sd-col {
+  flex-basis: auto;
+}
+.sd-root[data-layout="stacked"][data-viewport="true"] .sd-col--chamber {
+  order: -1; /* the experiment comes first, never a long settings list */
+}
+.sd-root[data-layout="stacked"][data-viewport="true"] .sd-col--controls {
+  margin-right: 0;
+}
+.sd-frame[data-presentation-viewport="true"] .sd-root[data-layout="stacked"] {
+  overflow: auto; overscroll-behavior: contain;
+}
+/* Short projector and zoomed landscape frames still need a usable stage.
+   Scroll the entire dashboard inside its fixed viewport instead of shrinking
+   the experiment to nothing. */
+@container simdashboard (max-height: 470px) {
+  .sd-root[data-viewport="true"][data-layout="wide"] {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    height: 100%;
+  }
+  .sd-root[data-viewport="true"][data-layout="wide"] .sd-main {
+    flex: 1 0 350px;
+    min-height: 350px;
+  }
+  .sd-root[data-viewport="true"][data-layout="wide"] :is(.sd-header, .sd-bottom) { flex: none; }
+}
+/* Narrower secondary panels (never truncate scientific text).
+   The side column remains independently scrollable. In Focus visual,
+   leave the experiment controls and step playback visible; restore notes
+   by clicking Show panels without remounting any components. */
+.sd-frame[data-presentation-viewport="true"] .ec-root[data-layout="wide"] .ec-body {
+  grid-template-columns: clamp(195px, 17%, 248px) minmax(0, 1fr) clamp(235px, 20%, 290px);
+  gap: 8px; padding: 7px 8px;
+}
+.sd-frame[data-presentation-focus="electrochem"] .ec-root[data-layout="wide"] .ec-body {
+  grid-template-columns: clamp(195px, 18%, 248px) minmax(0, 1fr);
+}
+.sd-frame[data-presentation-focus="electrochem"] .ec-right { display: none; }
+.sd-frame[data-presentation-viewport="true"] .ss-frame {
+  grid-template-columns: minmax(0, 1fr) clamp(250px, 25%, 350px);
+}
+.sd-frame[data-presentation-focus="spectroscopy"] .ss-frame {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sd-frame[data-presentation-focus="spectroscopy"] .ss-frame > .ss-panel { display: none; }
+.sd-frame[data-presentation-viewport="true"] [data-testid="spectroscopy-workspace"][data-layout="stacked"] .ss-frame {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* Structure investigation intentionally keeps its evidence + answer panels.
+   Its existing notebook toggle is a better fit than hiding required tasks. */
+.sim-frame[data-presentation-viewport="true"] .sim-wave-stage,
+.sim-frame[data-presentation-viewport="true"] .sim-particle-stage {
+  min-width: 0;
+}
+.sim-frame[data-presentation-focus="wave"] .sim-wave-readouts,
+.sim-frame[data-presentation-focus="orbital"] .sim-orbital-details,
+.sim-frame[data-presentation-focus="particles"] .sim-particle-details { display: none; }
+@container simviewport (min-width: 900px) {
+  .sim-frame[data-presentation-viewport="true"] .sim-wave-grid {
+    grid-template-columns: clamp(190px, 17%, 230px) minmax(0, 1fr) clamp(190px, 18%, 240px);
+    align-items: start;
+  }
+  .sim-frame[data-presentation-focus="wave"] .sim-wave-grid {
+    grid-template-columns: clamp(190px, 17%, 230px) minmax(0, 1fr);
+  }
+  .sim-frame[data-presentation-viewport="true"] .sim-orbital-grid {
+    grid-template-columns: clamp(190px, 17%, 230px) minmax(0, 1fr) clamp(200px, 19%, 250px);
+  }
+  .sim-frame[data-presentation-focus="orbital"] .sim-orbital-grid {
+    grid-template-columns: clamp(190px, 17%, 230px) minmax(0, 1fr);
+  }
+  .sim-frame[data-presentation-focus="particles"] .sim-particle-stage { width: 100%; }
+}
+@container simviewport (max-width: 899px) {
+  .sim-frame[data-presentation-viewport="true"] .sim-wave-grid,
+  .sim-frame[data-presentation-viewport="true"] .sim-orbital-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.sim-frame[data-presentation-viewport="true"] .sim-wave-stage svg {
+  max-height: var(--sim-stage-height); width: 100%;
+}
+/* No fixed-height sticky overlap in the low-height/large-zoom atom and
+   heating-curve views. Both synchronized visuals remain present and scroll
+   inside the simulation, rather than painting over playback controls. */
+.sim-frame[data-presentation-viewport="true"] [data-testid="hc-root"] > .sim-heating-grid {
+  min-height: 0;
+  flex: 1 0 auto;
+}
+.sim-frame[data-presentation-viewport="true"] [data-testid="hc-controls"] { flex: none; position: relative; z-index: 1; }
+@container simviewport (min-height: 650px) and (min-width: 820px) {
+  .sim-frame[data-presentation-viewport="true"] [data-testid="hc-root"][data-layout="wide"] > .sim-heating-grid { flex: 1 1 0; }
+}
+@container simviewport (max-height: 649px) {
+  .sim-frame[data-presentation-viewport="true"] [data-testid="atom-workspace"] [data-testid="atom-side"] > .sticky { position: static; }
+  .sim-frame[data-presentation-viewport="true"] [data-testid="atom-workspace"][data-layout="wide"] { height: auto; min-height: 100%; }
+  .sim-frame[data-presentation-viewport="true"] [data-testid="atom-workspace"][data-layout="wide"] > .grid { flex: none; }
+  .sim-frame[data-presentation-viewport="true"] [data-testid="atom-workspace"][data-layout="wide"] [data-testid="atom-column"] > :first-child { min-height: 300px; }
+}
+/* Keep the app's light/dark theme on the outer workspace and tool contrast.
+   Scientific canvases with their own tested palette retain that palette. */
+.dark .simulation-portal-workspace { background: var(--color-paper); }
+.dark .sim-frame[data-presentation-viewport="true"] { border-color: var(--color-line); background: var(--color-paper); }
+@media (max-width: 600px) {
+  .simulation-portal-workspace { padding: 4px; }
+  .simulation-portal-bar { row-gap: 2px; }
+  .sim-action-group { gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sd-root .sd-col--graph { transition: none; }
+}
+/* Legacy orbital builder has only two panels rather than three. */
+.sim-frame[data-presentation-focus="orbital"] .sim-orbital-builder-grid { grid-template-columns: minmax(0, 1fr); }
+.sim-frame[data-presentation-focus="orbital"] .sim-orbital-builder-grid > :nth-child(2) { display: none; }
+@container simviewport (max-width: 899px) {
+  .sim-frame[data-presentation-viewport="true"] .sim-orbital-builder-grid { grid-template-columns: minmax(0, 1fr); }
+  .sim-frame[data-presentation-viewport="true"] .sim-particle-stage,
+  .sim-frame[data-presentation-viewport="true"] .sim-particle-details { width: 100%; }
+}
+@container simviewport (min-width: 900px) {
+  .sim-frame[data-presentation-viewport="true"] .sim-particle-stage { width: 75%; }
+  .sim-frame[data-presentation-viewport="true"] .sim-particle-details { width: 25%; }
+  .sim-frame[data-presentation-focus="particles"] .sim-particle-stage { width: 100%; }
+  .sim-frame[data-presentation-viewport="true"] [data-testid="cw-root"] .cw-graph { max-height: var(--sim-secondary-stage-height); width: 100%; }
+}
+/* A tightly sized dashboard can be used at 800px or a 150% browser zoom.
+   Avoid a two-row toolbar consuming all usable width; ensure actual labels
+   remain readable without changing the scientific graph scales. */
+.sd-root[data-viewport="true"][data-w="md"] .sd-header {
+  grid-template-columns: minmax(0,1fr) auto;
+  grid-template-areas: "title actions" "tabs tabs";
+}
+.sd-root[data-viewport="true"] .sd-header-tabs { justify-self: stretch; }
+.sd-root[data-viewport="true"] .sd-header-tabs .sd-tabs { flex-wrap: wrap; }
+.sd-root[data-viewport="true"] .sd-bottom { padding: 5px 7px; }
+.sd-root[data-viewport="true"] .sd-panel--grow { min-height: 0; }
+.sim-frame[data-presentation-viewport="true"] .tit-app { max-height: none; }
+.sim-frame[data-presentation-viewport="true"] .tit-main:not(.is-compare) {
+  grid-template-columns: minmax(145px, 22%) minmax(0, 1fr);
+}
+@container simviewport (max-width: 760px) {
+  .sim-frame[data-presentation-viewport="true"] .tit-main:not(.is-compare) { grid-template-columns: minmax(0,1fr); }
+  .sim-frame[data-presentation-viewport="true"] .tit-app { max-height: 200px; }
+}
+/* Keep projector text legible whilst leaving specialised scene colours intact. */
+.dark .simulation-portal-bar { color: var(--color-ink); }
+.dark .sim-frame[data-presentation-viewport="true"] .sim-action-group button:focus-visible {
+  outline-color: var(--sim-btn-focus);
+}
+
+.sim-focus-label { display: none; }
+@media (min-width: 1100px) { .sim-focus-label { display: inline; } }
+.sim-frame[data-presentation-viewport="true"] .sim-particle-stage { --sim-stage-height: max(220px, calc(100cqh - 230px)); }

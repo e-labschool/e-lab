@@ -81,8 +81,7 @@ const AdminUsers = lazyWithChunkRefresh(() => import("./pages/admin/users/AdminU
 const AdminAccess = lazyWithChunkRefresh(() => import("./pages/admin/access/AdminAccess.jsx"), "AdminAccess");
 const AdminSettings = lazyWithChunkRefresh(() => import("./pages/admin/settings/AdminSettings.jsx"), "AdminSettings");
 const AdminBackupRestore = lazyWithChunkRefresh(() => import("./pages/admin/backup/AdminBackupRestore.jsx"), "AdminBackupRestore");
-const AdminDecks = lazyWithChunkRefresh(() => import("./pages/admin/AdminDecks.jsx"), "AdminDecks");
-const AdminLessonLibrary = lazyWithChunkRefresh(() => import("./pages/admin/LessonLibraryAdmin.jsx"), "AdminLessonLibrary");
+const TeachingDecksWorkspace = lazyWithChunkRefresh(() => import("./pages/admin/TeachingDecksWorkspace.jsx"), "TeachingDecksWorkspace");
 const LibraryPresent = lazyWithChunkRefresh(() => import("./pages/teacher/LibraryPresent.jsx"), "LibraryPresent");
 const AdminTeacherResources = lazyWithChunkRefresh(() => import("./pages/admin/TeacherResources.jsx"), "AdminTeacherResources");
 const TeacherResources = lazyWithChunkRefresh(() => import("./pages/teacher/Resources.jsx"), "TeacherResources");
@@ -253,9 +252,9 @@ const router = createBrowserRouter([
       { path: "learn-content/overview", element: <Suspense fallback={pageFallback}><ContentOverview  /></Suspense> },
       { path: "learn-content/new", element: <Suspense fallback={pageFallback}><LessonEditor  /></Suspense> },
       { path: "learn-content/:pageId", element: <Suspense fallback={pageFallback}><LessonEditor  /></Suspense> },
-      { path: "lesson-library", element: <Suspense fallback={pageFallback}><AdminLessonLibrary /></Suspense> },
+      { path: "lesson-library", element: <Suspense fallback={pageFallback}><TeachingDecksWorkspace /></Suspense> },
       { path: "teacher-resources", element: <Suspense fallback={pageFallback}><AdminTeacherResources  /></Suspense> },
-      { path: "decks", element: <Suspense fallback={pageFallback}><AdminDecks  /></Suspense> },
+      { path: "decks", element: <Suspense fallback={pageFallback}><TeachingDecksWorkspace /></Suspense> },
       { path: "decks/:deckId", element: <Suspense fallback={pageFallback}><DeckEditor admin /></Suspense> },
       { path: "resources", element: <Suspense fallback={pageFallback}><AdminResources  /></Suspense> },
       { path: "folders", element: <Suspense fallback={pageFallback}><AdminFolders  /></Suspense> },

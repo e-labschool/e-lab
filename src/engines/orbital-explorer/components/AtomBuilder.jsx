@@ -125,9 +125,9 @@ export default function AtomBuilder({ compact }) {
           the legend/info/diagram arranged around it on wide screens and
           stacked below it on narrower ones, never shrunk to the point of
           uselessness. */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_260px]">
+      <div className="sim-orbital-builder-grid grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div role="group" aria-label={`3D atom view for atomic number ${atomicNumber}, configuration ${configString}. Drag to rotate, scroll to zoom; use the Reset view button to recentre. The orbital legend lists every orbital shown.`}>
-        <ThreeCanvas keyboard ariaLabel={`3D atom view, atomic number ${atomicNumber}, configuration ${configString}`} height={compact ? 420 : "clamp(340px, calc(100vh - 300px), 560px)"} cameraDistance={boundingRadiusFor(maxN) * 2.6} fallbackDescription="This device can't render the 3D atom view." fallbackLabel="Atom viewer">
+        <ThreeCanvas keyboard ariaLabel={`3D atom view, atomic number ${atomicNumber}, configuration ${configString}`} height={`var(--sim-stage-height, ${compact ? "420px" : "clamp(340px, calc(100vh - 300px), 560px)"})`} cameraDistance={boundingRadiusFor(maxN) * 2.6} fallbackDescription="This device can't render the 3D atom view." fallbackLabel="Atom viewer">
           <color attach="background" args={["#070A12"]} />
           <AtomViewer clouds={clouds} maxN={maxN} visibleIds={visibleIds} highlightedId={highlightedId} />
         </ThreeCanvas>

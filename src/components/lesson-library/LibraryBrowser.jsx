@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ChevronDown, ChevronRight, Folder, Search, Play, Eye, Lock, Download, Loader2, BookOpen, CalendarPlus } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useSettings } from "../../context/SettingsContext.jsx";
+import { sessionKey, useSessionState } from "../../lib/sessionState.js";
 import { buildSessions, topicFolders, groupSessionFiles, ROLE_NAMES, CURRICULA, SUBJECTS, compareNatural } from "../../lib/lesson-library/model.js";
 import { listLibraryFiles, downloadLibraryOriginal } from "../../lib/lesson-library/service.js";
 const btn="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-[var(--color-line)] px-3 text-sm font-semibold";
@@ -31,8 +32,8 @@ function ResourceRow({g,onDownload,downloadsEnabled,scheduleMode=false}){
     {!scheduleMode&&!g.sources.some(x=>downloadsEnabled&&x.download_allowed)&&<Lock size={14} className={subtle} aria-label="Download not authorised"/>}
   </div>;
 }
-function SessionCard({session,onDownload,downloadsEnabled,initialOpen,onSchedule}){
-  const [open,setOpen]=useState(initialOpen);
+function SessionCard({session,onDownload,downloadsEnabled,initialOpen,onSchedule,browseKey}){
+  const [open,setOpen]=useSessionState(browseKey,initialOpen,{validate:v=>typeof v==="boolean"});
   const groups=groupSessionFiles(session.files), slides=groups.filter(g=>g.role==="slides"), resources=groups.filter(g=>g.role!=="slides");
   const first=slides.find(g=>g.preview.preview_count>0);
   return <article className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-4 md:p-5">
@@ -58,10 +59,23 @@ function SessionCard({session,onDownload,downloadsEnabled,initialOpen,onSchedule
 }
 export default function LibraryBrowser({onSchedule,initialCurriculum="ib-dp"}){
   const {user}=useAuth(); const {settings}=useSettings();
-  const [curriculum,setCurriculum]=useState(CURRICULA.some(c=>c.id===initialCurriculum)?initialCurriculum:"ib-dp"),[subject,setSubject]=useState("Chemistry"),[query,setQuery]=useState(""),[selected,setSelected]=useState(null),[mode,setMode]=useState("folder");
+  // Only instant teaching remembers its browse position, so finishing a
+  // presentation returns to the same unit/session. Planner browsing is kept
+  // independent and starts with the selected class's curriculum.
+  const browseKey = (...parts) => !onSchedule && user?.id ? sessionKey("teacher",user.id,"teach-library",...parts) : null;
+  const [curriculum,setCurriculum]=useSessionState(browseKey("curriculum"),CURRICULA.some(c=>c.id===initialCurriculum)?initialCurriculum:"ib-dp",{validate:v=>CURRICULA.some(c=>c.id===v)});
+  const [subject,setSubject]=useSessionState(browseKey("subject"),"Chemistry",{validate:v=>SUBJECTS.includes(v)});
+  const [query,setQuery]=useSessionState(browseKey("query"),"",{validate:v=>typeof v==="string"});
+  const [selected,setSelected]=useSessionState(browseKey("folder"),null,{validate:v=>v===null||typeof v==="string"});
+  const [mode,setMode]=useSessionState(browseKey("view"),"folder",{validate:v=>["folder","syllabus","topic"].includes(v)});
+  function changeScope(set,value) { setSelected(null); setQuery(""); set(value); }
+
   const [files,setFiles]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState("");
-  useEffect(()=>{let alive=true;setLoading(true);setFiles([]);setSelected(null);setError("");listLibraryFiles({curriculum,subject}).then(f=>{if(alive)setFiles(f);}).catch(e=>{if(alive)setError(e.message);}).finally(()=>{if(alive)setLoading(false);});return()=>{alive=false;};},[curriculum,subject,user?.id]);
+  useEffect(()=>{let alive=true;setLoading(true);setFiles([]);setError("");listLibraryFiles({curriculum,subject}).then(f=>{if(alive)setFiles(f);}).catch(e=>{if(alive)setError(e.message);}).finally(()=>{if(alive)setLoading(false);});return()=>{alive=false;};},[curriculum,subject,user?.id]);
   const sessions=useMemo(()=>buildSessions(files),[files]); const tree=useMemo(()=>topicFolders(sessions),[sessions]);
+  useEffect(()=>{
+    if(!loading&&!error&&selected&&!sessions.some(s=>s.key===selected||s.key.startsWith(selected+"/")))setSelected(null);
+  },[loading,error,sessions,selected]);
   const q=query.trim().toLowerCase();
   const topics=useMemo(()=>[...new Map(sessions.map(s=>[s.topicPath||s.key,{key:s.topicPath||s.key,name:(s.topicPath||s.key).split("/").at(-1)||"General resources",code:s.code}])).values()].sort((a,b)=>mode==="syllabus"?compareNatural(a.code,b.code)||compareNatural(a.name,b.name):compareNatural(a.name,b.name)),[sessions,mode]);
   const shown=sessions.filter(s=>(q?([s.key,...s.files.map(f=>f.filename)].join(" ").toLowerCase().includes(q)):(!selected||s.key===selected||s.key.startsWith(selected+"/"))));
@@ -69,8 +83,8 @@ export default function LibraryBrowser({onSchedule,initialCurriculum="ib-dp"}){
   return <section className="mt-5 grid gap-5 lg:grid-cols-[290px_minmax(0,1fr)]" data-testid="lesson-library">
     <aside className="self-start rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-4">
       <h2 className="mb-3 text-base font-semibold">Browse lesson folders</h2>
-      <label className="mb-2 block text-xs font-semibold">Curriculum<select className="mt-1 min-h-11 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-paper)] px-2 text-sm" value={curriculum} onChange={e=>setCurriculum(e.target.value)}>{CURRICULA.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
-      <label className="mb-3 block text-xs font-semibold">Subject<select className="mt-1 min-h-11 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-paper)] px-2 text-sm" value={subject} onChange={e=>setSubject(e.target.value)}>{SUBJECTS.map(s=><option key={s}>{s}</option>)}</select></label>
+      <label className="mb-2 block text-xs font-semibold">Curriculum<select className="mt-1 min-h-11 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-paper)] px-2 text-sm" value={curriculum} onChange={e=>changeScope(setCurriculum,e.target.value)}>{CURRICULA.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
+      <label className="mb-3 block text-xs font-semibold">Subject<select className="mt-1 min-h-11 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-paper)] px-2 text-sm" value={subject} onChange={e=>changeScope(setSubject,e.target.value)}>{SUBJECTS.map(s=><option key={s}>{s}</option>)}</select></label>
       <label className="mb-3 flex items-center gap-2 rounded-lg border border-[var(--color-line)] px-2"><Search size={16}/><input className="min-h-11 w-full bg-transparent text-sm outline-none" placeholder="Search topic or session" value={query} onChange={e=>setQuery(e.target.value)}/></label>
       <div className="mb-3 flex rounded-lg border border-[var(--color-line)]" role="group" aria-label="Browse by">{[["folder","By folder"],["syllabus","By syllabus"],["topic","By topic"]].map(([k,l])=><button key={k} aria-pressed={mode===k} onClick={()=>setMode(k)} className={"min-h-10 flex-1 rounded-md px-1 text-[12px] font-semibold "+(mode===k?"bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]":"")}>{l}</button>)}</div>
       <button onClick={()=>{setSelected(null);setQuery("");}} className="mb-2 min-h-10 w-full rounded-md text-left text-sm font-semibold text-[var(--color-indigo)]">All sessions</button>
@@ -82,7 +96,7 @@ export default function LibraryBrowser({onSchedule,initialCurriculum="ib-dp"}){
         <p className={"mb-2 text-xs break-words "+subtle}>{CURRICULA.find(c=>c.id===curriculum)?.label} › {subject}{selected?" › "+selected.replaceAll("/"," › "):""}</p>
         <h2 className="text-xl font-bold">{q?"Search results":selected?.split("/").at(-1)||"All sessions"}</h2>
         <p className={"mb-4 mt-1 text-sm "+subtle}>{shown.length} session{shown.length===1?"":"s"}</p>
-        {shown.length===0?<p className="rounded-xl border border-dashed border-[var(--color-line)] p-6 text-sm text-[var(--color-ink-soft)]">{q?"No matching lesson sessions.":"No published lessons in this selection yet."}</p>:<div className="flex flex-col gap-3">{shown.map((s,i)=><SessionCard key={curriculum+":"+subject+":"+s.key} session={s} initialOpen={i===0} onDownload={download} downloadsEnabled={settings?.allow_resource_downloads!==false} onSchedule={onSchedule?s=>onSchedule({curriculum,subject,session:s}):undefined}/>)}</div>}
+        {shown.length===0?<p className="rounded-xl border border-dashed border-[var(--color-line)] p-6 text-sm text-[var(--color-ink-soft)]">{q?"No matching lesson sessions.":"No published lessons in this selection yet."}</p>:<div className="flex flex-col gap-3">{shown.map((s,i)=><SessionCard key={curriculum+":"+subject+":"+s.key} session={s} initialOpen={i===0} browseKey={browseKey("session",curriculum,subject,s.key)} onDownload={download} downloadsEnabled={settings?.allow_resource_downloads!==false} onSchedule={onSchedule?s=>onSchedule({curriculum,subject,session:s}):undefined}/>)}</div>}
       </>}
     </section>
   </section>;

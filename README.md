@@ -169,3 +169,18 @@ Read [Batch 8: Portal Home and Registration](docs/BATCH8_PORTAL_HOME_AND_SIGNUP.
 for the personalized student and teacher welcome dashboards, consistent portal
 navigation, mandatory curriculum/class registration and verification details.
 This release retains the Batch 1–7 features and deployment requirements.
+
+## Current cumulative release — Batch 9
+
+[Teaching Decks and navigation](docs/BATCH9_TEACHING_DECKS_AND_NAVIGATION.md)
+unifies the admin upload workflow, preserves the native editable deck tools,
+separates instant teaching from class/date scheduling over the same library,
+and refines the shared portal header. All Batch 1–8 deployment prerequisites
+remain applicable.
+
+## Current cumulative release — Simulation 2.0, Phase 1
+
+[Presentation foundations](docs/SIMULATION_2_PHASE_1.md) expand the shared simulation workspace,
+improve responsive screen use, add reversible Focus controls to selected engines,
+and retain the Batch 1–9 features and deployment prerequisites. Fresh browser
+visual QA is a required staging follow-up; no science-engine redesign is included.

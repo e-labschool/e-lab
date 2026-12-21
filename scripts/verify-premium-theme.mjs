@@ -12,7 +12,7 @@ const routes={
  none:["/","/auth?role=teacher&tab=create-account","/teachers"],
  student:["/","/student/learn","/student/learn/lesson-long","/student/solve","/student/simulations","/student/resources","/student/progress","/student/classes","/student/profile"],
  teacher:["/","/teacher/teach","/teacher/class-planner","/teacher/classes","/teacher/question-builder","/teacher/simulations","/teacher/resources","/teacher/profile","/teacher/decks/r3-3-radicals","/teacher/decks/r3-3-radicals/present"],
- admin:["/admin","/admin/learn-content","/admin/learn-content/lesson-long","/admin/lesson-library","/admin/teacher-resources","/admin/decks","/admin/resources","/admin/folders","/admin/question-bank","/admin/question-bank/new","/admin/users","/admin/access","/admin/settings","/admin/simulations","/admin/decks/r3-3-radicals"],
+ admin:["/admin","/admin/learn-content","/admin/learn-content/lesson-long","/admin/lesson-library","/admin/teacher-resources","/admin/decks","/admin/decks?view=editable","/admin/resources","/admin/folders","/admin/question-bank","/admin/question-bank/new","/admin/users","/admin/access","/admin/settings","/admin/simulations","/admin/decks/r3-3-radicals"],
 };
 const results=[];
 async function measure(p){

@@ -22,7 +22,7 @@ export default function ScheduleLibrarySession(){
   return <Container className="py-6 md:py-8">
     <Link to="/teacher/class-planner" className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--color-ink-soft)]"><ChevronLeft size={16}/> Class Planner</Link>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h1 className="font-display text-[30px] font-bold" data-testid="schedule-library-title">Schedule a session</h1><p className="mt-1 text-sm text-[var(--color-ink-soft)]">Choose a lesson from the library, then select its class and date.</p></div>
+      <div><h1 className="font-display text-[30px] font-bold" data-testid="schedule-library-title">Schedule a session</h1><p className="mt-1 text-sm text-[var(--color-ink-soft)]">Choose a session from Teaching Decks, then select its class and date.</p></div>
       <Link to="/teacher/class-planner/new?by=topic" className={plainBtn}>Build a custom lesson</Link>
     </div>
     {error&&<div className="mt-3 flex flex-wrap items-center gap-2 text-sm" role="alert">{error}<button type="button" className={plainBtn} onClick={()=>{setLoading(true);reload();}}>Retry</button></div>}

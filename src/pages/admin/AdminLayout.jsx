@@ -19,9 +19,8 @@ import CopyrightNotice from "../../components/layout/CopyrightNotice.jsx";
 const NAV = [
   { to: "/admin", end: true, label: "Dashboard", icon: LayoutDashboard },
   { to: "/admin/learn-content", label: "Learn Content", icon: BookOpen },
-  { to: "/admin/lesson-library", label: "Lesson Library", icon: FolderTree },
+  { to: "/admin/decks", label: "Teaching Decks", icon: Presentation },
   { to: "/admin/teacher-resources", label: "Teacher resources", icon: FolderOpen },
-  { to: "/admin/decks", label: "Teaching decks", icon: Presentation },
   { to: "/admin/resources", label: "Resources", icon: FolderOpen },
   { to: "/admin/folders", label: "Folders", icon: FolderTree },
   { to: "/admin/simulations", label: "Simulations", icon: FlaskConical },
@@ -33,6 +32,8 @@ const NAV = [
 ];
 
 function SidebarNav({ onNavigate }) {
+  const location = useLocation();
+  const legacyLibrary = location.pathname.startsWith("/admin/lesson-library");
   return (
     <nav className="flex flex-col gap-0.5">
       {NAV.map((item) => (
@@ -43,7 +44,7 @@ function SidebarNav({ onNavigate }) {
           onClick={onNavigate}
           className={({ isActive }) =>
             `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors ${
-              isActive
+              (isActive || (legacyLibrary && item.to === "/admin/decks"))
                 ? "bg-[var(--color-ink)] font-medium text-[var(--color-paper)]"
                 : "text-[var(--color-ink-soft)] hover:bg-[var(--color-line)]/30 hover:text-[var(--color-ink)]"
             }`

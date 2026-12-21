@@ -87,7 +87,7 @@ export default function EnergyLevelsView() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-2" style={{ height: 400 }}>
+        <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-2" style={{ height: "var(--sim-stage-height, 400px)" }}>
           <EnergyLevelDiagram
             markerLevel={subMode === "absorption" ? (sendResult?.outcome === "ionization" ? null : absorptionFrom) : emissionFrom}
             highlightFrom={subMode === "absorption" ? (targetLevel != null ? absorptionFrom : null) : emissionFrom}

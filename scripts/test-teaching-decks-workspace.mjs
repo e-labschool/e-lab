@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+// Real admin workspace and folder browser DOM, using the local test-only
+// Supabase harness. This does not contact production or measure CSS geometry.
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import { register } from "node:module";
+const env = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {url:"http://localhost/",pretendToBeVisual:true});
+for(const name of ["window","document","HTMLElement","HTMLInputElement","HTMLSelectElement","Node","MouseEvent","KeyboardEvent","Event","MutationObserver","getComputedStyle","localStorage","sessionStorage"]){
+  Object.defineProperty(globalThis,name,{value:env.window[name],configurable:true});
+}
+window.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
+globalThis.IS_REACT_ACT_ENVIRONMENT=false;
+window.__mockLatency=0;
+register("./auth-signup-loader-hooks.mjs",import.meta.url);
+globalThis.__authTestSupabase=(await import("./harness/mock-supabase.js")).supabase;
+const React=(await import("react")).default;
+const {createRoot}=await import("react-dom/client");
+const {MemoryRouter,Routes,Route,Link}=await import("react-router-dom");
+const {AuthProvider}=await import("../src/context/AuthContext.jsx");
+const {SettingsProvider}=await import("../src/context/SettingsContext.jsx");
+const {default:ProtectedRoute}=await import("../src/components/auth/ProtectedRoute.jsx");
+const {default:Workspace}=await import("../src/pages/admin/TeachingDecksWorkspace.jsx");
+const {default:LibraryBrowser}=await import("../src/components/lesson-library/LibraryBrowser.jsx");
+const {default:ScheduleLibrarySession}=await import("../src/pages/teacher/ScheduleLibrarySession.jsx");
+const h=React.createElement;
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const until=async(fn,msg)=>{for(let i=0;i<80;i++){if(fn())return;await wait(25);}assert.fail(msg);};
+const findButton=(text,scope=document)=>[...scope.querySelectorAll("button")].find(b=>b.textContent.trim()===text);
+const click=async el=>{assert.ok(el);el.dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true,button:0}));await wait(45);};
+let root;
+const mount=async(role,path,routes)=>{
+  localStorage.setItem("mock-role",role);
+  root=createRoot($("#root"));root.render(h(MemoryRouter,{initialEntries:[path]},h(AuthProvider,null,h(SettingsProvider,null,h(Routes,null,...routes.map(r=>React.cloneElement(r,{element:h(ProtectedRoute,{role},r.props.element)})))))));
+  await wait(100);
+};
+const unmount=()=>{root.unmount();};
+const make=(id,folder,name,role)=>({id,import_id:"batch",curriculum:"ib-dp",subject:"Chemistry",relative_path:folder+"/"+name,filename:name,extension:"pdf",folder_path:folder,session_path:folder,role,level:"SL & HL",syllabus_code:"S1.1",preview_count:2,source_ready:true,download_allowed:false});
+const folder1="Structure 1/S1.1 - Matter/Session 1 - Introduction";
+const folder2="Structure 1/S1.2 - Atoms/Session 2 - Nucleus";
+const db=window.__mockDb.get();
+db.lesson_library_files=[make("slide1",folder1,"PPT-SL&HL - Session 1.pdf","slides"),make("work1",folder1,"WS-SL&HL - Session 1.pdf","worksheet"),make("slide2",folder2,"PPT-SL&HL - Session 2.pdf","slides"),make("work2",folder2,"WS-SL&HL - Session 2.pdf","worksheet")];
+db.lesson_library_imports=[{id:"batch",curriculum:"ib-dp",subject:"Chemistry",label:"Structure 1",expected_files:4,status:"published",access_tier:"free"}];
+db.teacher_classes=[{id:"class-1",user_id:"u-teacher",name:"DP1",section:"A",curriculum_id:"ib-dp",created_at:"2026-01-01"}];
+window.__mockDb.persist();
+
+// Admin default route: folders and ZIP, plus preserved editable deck system.
+const adminRoutes=[h(Route,{key:"d",path:"/admin/decks",element:h(Workspace)}),h(Route,{key:"l",path:"/admin/lesson-library",element:h(Workspace)})];
+await mount("admin","/admin/decks",adminRoutes);
+await until(()=>findButton("Upload folder")&&!findButton("Upload folder").disabled,"folder upload ready");
+assert.ok(findButton("Upload ZIP"));
+assert.ok($('[webkitdirectory]'));
+await until(()=>$("#root").textContent.includes("4/4 ready"),"import batch ready: "+$("#root").textContent);
+await click(findButton("Editable decks"));
+await until(()=> $('[data-testid="admin-deck-import"]')&&!$('[data-testid="admin-deck-import"]').closest("[hidden]"),"editable legacy deck import");
+assert.ok($('[data-testid="admin-deck-new"]'));
+assert.ok($('[data-testid="admin-lesson-library"]').closest("[hidden]"));
+await click(findButton("Session folders"));
+assert.ok(!$('[data-testid="admin-lesson-library"]').closest("[hidden]"));
+assert.ok($('[data-testid="admin-deck-import"]').closest("[hidden]"));
+unmount();
+await mount("admin","/admin/lesson-library",adminRoutes);
+await until(()=>findButton("Upload ZIP")&&!findButton("Upload ZIP").disabled,"old route opens same folder workspace");
+assert.ok($('[data-testid="teaching-decks-workspace"]'));
+unmount();
+console.log("PASS: unified admin folder and ZIP controls, editable import, compatible old URL.");
+
+// Same indexed session in both workflows. Instant Teach links to the protected
+// presenter without a class/date or schedule RPC, and restores last folder.
+const teacherRoutes=[
+  h(Route,{key:"teach",path:"/teacher/teach",element:h(LibraryBrowser)}),
+  h(Route,{key:"present",path:"/teacher/lesson-library/:id/present",element:h(Link,{to:"/teacher/teach"},"Exit test presenter")}),
+  h(Route,{key:"plan",path:"/teacher/class-planner/library",element:h(ScheduleLibrarySession)})
+];
+await mount("teacher","/teacher/teach",teacherRoutes);
+await until(()=>findButton("S1.2 - Atoms"),"folder tree loaded");
+await click(findButton("S1.2 - Atoms"));
+await until(()=>$("#root").textContent.includes("Session 2 - Nucleus"),"session shows");
+assert.ok(!$("#root").textContent.includes("Session 1 - Introduction"));
+assert.equal($$('[data-testid="schedule-session"]').length,0);
+const start=$$('a').find(a=>a.textContent.includes("Start teaching"));
+assert.equal(start?.getAttribute("href"),"/teacher/lesson-library/slide2/present");
+assert.ok(!$("#root").textContent.includes("Select class"));
+await click(start);
+await until(()=>$$("a").some(a=>a.textContent==="Exit test presenter"),"presentation route");
+await click($$("a").find(a=>a.textContent==="Exit test presenter"));
+await until(()=>findButton("S1.2 - Atoms")&&$("#root").textContent.includes("Session 2 - Nucleus"),"saved browse state");
+assert.ok(!$("#root").textContent.includes("Session 1 - Introduction"));
+assert.equal((db.class_plans||[]).length,0);
+unmount();
+console.log("PASS: instant presentation uses the same protected file, no class or date, folder restored on exit.");
+
+await mount("teacher","/teacher/class-planner/library?date=2027-01-05",teacherRoutes);
+await until(()=>$$('[data-testid="schedule-session"]').length===2,"planner shows both sessions independently");
+assert.ok(!$$("a").some(a=>a.textContent.includes("Start teaching")));
+await click(findButton("S1.2 - Atoms"));
+await click($('[data-testid="schedule-session"]'));
+await until(()=> $('[data-testid="schedule-dialog"]'),"class/date schedule dialog");
+assert.ok($("#schedule-class"));
+assert.ok($("#root").textContent.includes("Session 2 - Nucleus"));
+assert.ok($("#root").textContent.includes("2 linked teaching resources"));
+assert.equal($("#schedule-class").value,"class-1");
+assert.equal($("#schedule-date").value,"2027-01-05");
+const scheduleForm=$('[data-testid="schedule-dialog"] form');
+scheduleForm.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));
+await until(()=> $('[data-testid="schedule-success"]'),"session scheduled");
+assert.equal(db.class_plans.length,1);
+assert.equal(db.class_plans[0].class_group,"DP1 · A");
+assert.equal(db.class_plans[0].planned_date,"2027-01-05");
+assert.deepEqual(db.lesson_blocks.map(b=>b.content.open.id).sort(),["slide2","work2"]);
+assert.equal(db.lesson_library_files.length,4,"same resources; no file duplication");
+unmount();
+console.log("PASS: Class Planner opens scheduling for the exact same session and linked resources.");
+console.log("All Teaching Decks workspace integration checks passed.");

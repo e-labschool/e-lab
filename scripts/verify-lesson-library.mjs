@@ -41,9 +41,9 @@ try{
  await page.keyboard.press("ArrowLeft");await page.getByAltText("Page 1 of 2").waitFor();
  assert.equal(requests,3);await page.screenshot({path:out+"/present.png"});
  await page.getByRole("button",{name:"Exit",exact:true}).click();await page.getByTestId("lesson-library").waitFor();
- await page.getByRole("tab",{name:"Existing teaching decks"}).click();await page.getByText("Teach Chemistry visually").waitFor();
+ await page.getByRole("tab",{name:"Editable decks"}).click();await page.getByText("Teach Chemistry visually").waitFor();
  await page.goto(base+"/");await page.evaluate(()=>localStorage.setItem("mock-role","admin"));
- await page.goto(base+"/admin/lesson-library");await page.getByTestId("admin-lesson-library").waitFor();
+ await page.goto(base+"/admin/decks");await page.getByTestId("admin-lesson-library").waitFor();
  await page.getByText("Structure 1/Session 1", {exact:false}).count();await page.getByText("4/4 ready", {exact:false}).waitFor();
  await page.screenshot({path:out+"/admin.png"});
  const z=new JSZip();z.file("Structure 2/S2.1 - Ionic bonding/Session 1 - Ions/PPT-SL&HL - Ions.pdf",bytes);

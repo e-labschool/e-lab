@@ -48,15 +48,18 @@ export default function SimulationDashboard({
   graphShown = false, graphWide = false, onGraphToggle, graphId = "sd-graph",
   settings, settingsLabel = "Settings", onSettingsOpenChange,
   controls, chamber, graph, live, predict, explain,
-  role, ariaLabel, testId = "workspace", id,
+  role, ariaLabel, testId = "workspace", id, focusEnabled = true,
 }) {
   const rootRef = useRef(null);
-  const { isViewport, frameRef, simulationId } = useSimulationPresentation();
+  const { isViewport, frameRef, simulationId, isFocus, focusLayout } = useSimulationPresentation();
   const { layout, header, w, density, scale } = useBoxClass(rootRef);
   const fallbackRef = useRef(null);
   const target = frameRef ?? fallbackRef;
   const { isSupported, toggle } = useFullscreen(target);
   const wide = layout === "wide";
+  const controlsHidden = Boolean(isFocus && focusLayout === "dashboard" && controls);
+  const hasControls = Boolean(controls);
+  const hasGraphToggle = Boolean(onGraphToggle);
 
   return (
     <div
@@ -71,6 +74,7 @@ export default function SimulationDashboard({
       data-w={w}
       data-density={density}
       data-graph={graphShown ? "shown" : "hidden"}
+      data-controls={hasControls ? (controlsHidden ? "hidden" : "shown") : "none"}
       style={{ "--sd-s": scale }}
       data-viewport={isViewport ? "true" : "false"}
       data-embedded={isViewport ? "false" : "true"}
@@ -110,7 +114,7 @@ export default function SimulationDashboard({
               {settings}
             </HeaderPopover>
           )}
-          <SimulationActions targetRef={target} simulationId={simulationId} iconOnly={w !== "xl"} />
+          <SimulationActions targetRef={target} simulationId={simulationId} iconOnly={w !== "xl" || isViewport} allowFocus={focusEnabled && (focusLayout !== "dashboard" || hasControls)} />
         </div>
       </div>
 
@@ -123,15 +127,15 @@ export default function SimulationDashboard({
         </div>
       )}
 
-      <div className="sd-main" data-testid="sd-main" data-graph={graphShown ? "shown" : "hidden"} data-graph-wide={graphWide ? "true" : "false"}>
-        <div className="sd-col sd-col--controls" data-testid="col-controls">{controls}</div>
+      <div className="sd-main" data-testid="sd-main" data-graph={graphShown ? "shown" : "hidden"} data-graph-wide={graphWide ? "true" : "false"} data-graph-optional={hasGraphToggle ? "true" : "false"}>
+        <div className="sd-col sd-col--controls" data-testid="col-controls" hidden={controlsHidden || !hasControls} inert={controlsHidden || !hasControls ? true : undefined}>{controls}</div>
         <div className="sd-col sd-col--chamber" data-testid="col-chamber">{chamber}</div>
         <div className="sd-col sd-col--graph" id={graphId} data-testid="col-graph" aria-hidden={graphShown ? undefined : "true"} inert={graphShown ? undefined : true}>
           {graphShown && graph}
         </div>
       </div>
 
-      <div className="sd-bottom" data-testid="sd-bottom">
+      <div className="sd-bottom" data-testid="sd-bottom" hidden={!live && !predict && !explain}>
         <div className="sd-bottom-row">
           {live}
           {predict}

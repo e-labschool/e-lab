@@ -51,8 +51,8 @@ export default function ParticleModelVisualizer({ compact = false, standalone = 
       </div>
 
       <div className="flex flex-col gap-3 lg:flex-row">
-        <div className="flex flex-col gap-2.5 lg:w-[67%]">
-          <ParticleChamber ref={chamberRef} height={compact ? 340 : 420} fallbackDescription={FALLBACK_DESCRIPTION} label={label}>
+        <div className="sim-particle-stage flex flex-col gap-2.5 lg:w-[67%]">
+          <ParticleChamber ref={chamberRef} height={`var(--sim-stage-height, ${compact ? 340 : 420}px)`} fallbackDescription={FALLBACK_DESCRIPTION} label={label}>
             <ChamberWalls />
             <ParticleSystem state={shownState} running={running} showAttractions={showAttractions} temperature={temperature} reducedMotion={reducedMotion} onStats={onStats} />
           </ParticleChamber>
@@ -90,7 +90,7 @@ export default function ParticleModelVisualizer({ compact = false, standalone = 
           />
         </div>
 
-        <div className="lg:w-[33%]">
+        <div className="sim-particle-details lg:w-[33%]">
           <PropertiesPanel state={shownState} />
         </div>
       </div>

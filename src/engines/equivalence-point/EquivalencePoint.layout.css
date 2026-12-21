@@ -21,3 +21,5 @@
 .eq2-copy { font-size: 11px; }
 @media (max-width: 760px) { .ab-root.eq2 { grid-template-rows: auto auto; } }
 @container (max-width: 760px) { .eq2-grid { grid-template-columns: minmax(0, 1fr); } .eq2-artbox { height: var(--art-h); } .eq2-panel { overflow: visible; } }
+
+.eq2.is-viewport .eq2-art { left: 50%; top: 50%; transform-origin: center; translate: -50% -50%; }

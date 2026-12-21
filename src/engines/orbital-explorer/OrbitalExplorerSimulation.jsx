@@ -85,7 +85,7 @@ export default function OrbitalExplorerSimulation({ compact = false, standalone 
 
   return (
     <InteractiveFrame title="Orbital Explorer" subtitle="Explore atomic orbitals and electron probability distributions" compact={compact} standalone={standalone}>
-      <div className="mx-auto flex w-full flex-col gap-3" style={{ maxWidth: 1180 }}>
+      <div className="mx-auto flex w-full flex-col gap-3" style={{ maxWidth: "var(--sim-legacy-max-width, 1180px)" }}>
         {/* mode tabs */}
         <div className="flex items-center justify-center gap-2">
           <button type="button" onClick={() => setMode("explore")} aria-pressed={mode === "explore"} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${mode === "explore" ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
@@ -117,7 +117,7 @@ export default function OrbitalExplorerSimulation({ compact = false, standalone 
         {mode === "build" && <AtomBuilder compact={compact} />}
 
         {mode === "explore" && (
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-[210px_minmax(0,1fr)_230px]">
+          <div className="sim-orbital-grid grid grid-cols-1 gap-3 lg:grid-cols-[210px_minmax(0,1fr)_230px]">
             {/* LEFT: orbital controls */}
             <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
               <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">Orbital Controls</p>
@@ -177,7 +177,7 @@ export default function OrbitalExplorerSimulation({ compact = false, standalone 
 
             {/* CENTER: 3D viewer */}
             <div className="relative" role="group" aria-label={`3D view of the ${def.n}${ORIENTATION_LABELS[orbitalId] ?? baseOrbital.slice(1)} orbital: ${detectionCount.toLocaleString()} simulated position detections. ${radialNodes} radial node${radialNodes === 1 ? "" : "s"}, ${angularNodes} angular node${angularNodes === 1 ? "" : "s"}. Drag to rotate, scroll to zoom; use the Reset view button to recentre.`}>
-              <ThreeCanvas key={viewKey} keyboard ariaLabel={`3D probability cloud of the ${orbitalId} orbital, ${detectionCount.toLocaleString()} detections. ${SHAPE_TEXT[familyOf(baseOrbital)]}`} height={compact ? 380 : 500} cameraDistance={boundingRadiusFor(def.n) * 1.9} fallbackDescription="This device can't render the 3D orbital view. Try a device with WebGL support." fallbackLabel="Orbital viewer">
+              <ThreeCanvas key={viewKey} keyboard ariaLabel={`3D probability cloud of the ${orbitalId} orbital, ${detectionCount.toLocaleString()} detections. ${SHAPE_TEXT[familyOf(baseOrbital)]}`} height={`var(--sim-stage-height, ${compact ? 380 : 500}px)`} cameraDistance={boundingRadiusFor(def.n) * 1.9} fallbackDescription="This device can't render the 3D orbital view. Try a device with WebGL support." fallbackLabel="Orbital viewer">
                 <color attach="background" args={["#0A0E1A"]} />
                 <NucleusDot />
                 {groupPoints
@@ -188,7 +188,7 @@ export default function OrbitalExplorerSimulation({ compact = false, standalone 
             </div>
 
             {/* RIGHT: detections + orbital info */}
-            <div className="flex flex-col gap-3">
+            <div className="sim-orbital-details flex flex-col gap-3">
               <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">Simulated Detections</p>
                 <p className="mt-0.5 text-[10.5px] text-[var(--color-ink-faint)]">Each point is a simulated position measurement, not a separate electron.</p>

@@ -142,7 +142,7 @@ export default function ChocolateWrappingRate({ compact = false, standalone = fa
 
   return (
     <InteractiveFrame title={"Chocolate Wrapping — Understanding Rate"} compact={compact} standalone={standalone}>
-      <div className="mx-auto w-full cw-root" style={{ maxWidth: 1020 }} data-testid="cw-root">
+      <div className="mx-auto w-full cw-root" style={{ maxWidth: "var(--sim-legacy-max-width, 1020px)" }} data-testid="cw-root">
         <p className="cw-lead">
           Choose a wrapping rule and watch how chocolates and wrappers are used to make wrapped packs. The rate is how many packs are wrapped each second: notice how it changes with time.
         </p>

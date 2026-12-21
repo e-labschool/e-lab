@@ -1,4 +1,5 @@
-import { ExternalLink, Maximize, Minimize } from "lucide-react";
+import { ExternalLink, Maximize, Minimize, Scan, PanelRightOpen } from "lucide-react";
+import { useSimulationPresentation } from "./SimulationPresentation.js";
 import { useFullscreen } from "./useFullscreen.js";
 import "./simulation-controls.css";
 
@@ -32,14 +33,23 @@ const actionButtonCls = "sim-toolbar-btn";
  * primary action button.
  * Labels collapse to icon-only + a native tooltip below the `sm`
  * breakpoint; aria-labels are always present regardless. */
-export default function SimulationActions({ targetRef, simulationId, iconOnly = false }) {
+export default function SimulationActions({ targetRef, simulationId, iconOnly = false, allowFocus = true }) {
+  const { isViewport, focusLayout, isFocus, toggleFocus } = useSimulationPresentation();
   const labelCls = iconOnly ? "hidden" : "hidden sm:inline";
   const { isFullscreen, isSupported, toggle } = useFullscreen(targetRef);
   // `isSupported` is true in every browser: without the element Fullscreen API useFullscreen falls back to a CSS
   // fullscreen (see useFullscreen.js), so the control is never hidden.
 
   return (
-    <div className="flex shrink-0 items-center gap-1.5">
+    <div className="sim-action-group flex shrink-0 flex-wrap items-center gap-1.5">
+      {allowFocus && isViewport && focusLayout && toggleFocus && (
+        <button type="button" className={actionButtonCls} aria-pressed={isFocus}
+          aria-label={isFocus ? "Show panels" : "Focus visual"} title={isFocus ? "Show controls and details" : "Focus on the main visual — restore panels any time"}
+          data-testid="sim-focus" onClick={toggleFocus}>
+          {isFocus ? <PanelRightOpen size={15} aria-hidden="true" /> : <Scan size={15} aria-hidden="true" />}
+          <span className="sim-focus-label">{isFocus ? "Show panels" : "Focus"}</span>
+        </button>
+      )}
       {simulationId && (
         <button
           type="button"

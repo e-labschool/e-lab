@@ -42,3 +42,8 @@
 .dark .phc-chal-msg.is-ok { color: #5eead4; } .dark .phc-chal-msg.is-bad { color: #fca5a5; }
 .phc-work { margin: 0; padding: 6px 10px; border-left: 3px solid #4d60e0; background: rgba(77, 96, 224, .08); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .phc-notes summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--color-ink-soft); } .phc-notes[open] summary { margin-bottom: 4px; }
+
+.phc.is-viewport { max-width: none; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: clamp(10px, 2vw, 26px); }
+@container simviewport (max-width: 760px) { .phc.is-viewport { grid-template-columns: minmax(0,1fr); } .phc.is-viewport .phc-scale { max-width:none; } }
+
+.phc.is-viewport { --sim-ph-track-height: max(425px, calc(100cqh - 58px)); }

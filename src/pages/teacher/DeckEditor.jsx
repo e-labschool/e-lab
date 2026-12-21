@@ -31,7 +31,7 @@ function DeckEditorInner({ deck0, masters, admin, uid }) {
   const nav = useNavigate(); const location = useLocation(); const info = location.state; const [showInfo, setShowInfo] = useState(true);
   const [deck, setDeck] = useState(deck0); const [i, setI] = useState(0); const [picker, setPicker] = useState(false); const [saved, setSaved] = useState(true); const timer = useRef(null);
   const sims = useMemo(() => getLiveSimulations(), []);
-  const back = useAdminBack("/admin/decks");
+  const back = useAdminBack("/admin/decks?view=editable");
   const pending = useRef(null), queue = useRef(Promise.resolve());
   const persist = (d) => (admin ? saveMaster(d) : saveCopy(uid, d));
   function flush() {
@@ -50,7 +50,7 @@ function DeckEditorInner({ deck0, masters, admin, uid }) {
   useRegisterAdminBack(admin ? leave : undefined);
   useEffect(() => () => { if(pending.current)flush().catch(()=>{}); else clearTimeout(timer.current); }, []);
 
-  if (!deck) return <div className="p-10">Deck not found. <Link to={admin ? "/admin/decks" : "/teacher/teach"} className="underline">Back</Link></div>;
+  if (!deck) return <div className="p-10">Deck not found. <Link to={admin ? "/admin/decks?view=editable" : "/teacher/teach"} className="underline">Back</Link></div>;
   const editable = admin || !!deck.custom; const slides = deck.slides; const s = slides[Math.min(i, slides.length - 1)];
   const commit = (next) => { setDeck(next); pending.current=next; setSaved(false); clearTimeout(timer.current); timer.current=setTimeout(()=>flush().catch(()=>{}),500); };
   const setSlides = (arr) => commit({ ...deck, slides: arr });

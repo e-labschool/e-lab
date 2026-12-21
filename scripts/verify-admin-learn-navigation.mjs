@@ -106,7 +106,7 @@ try{
   await page.getByRole("heading",{name:"Second batch",exact:true}).waitFor();
   check(true,"library preview Exit restores the selected import");
   // Teaching decks: immediate Back after edit flushes the pending autosave.
-  await page.goto(BASE+"/admin/decks");
+  await page.goto(BASE+"/admin/decks?view=editable");
   await page.getByTestId("admin-deck-new").click();
   await page.getByTestId("deck-m-title").fill("Admin navigation test deck");
   await click("Back to Teaching decks");

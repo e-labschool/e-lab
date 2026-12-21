@@ -12,7 +12,7 @@ export const STUDENT_TABS = [
 ];
 
 export const TEACHER_TABS = [
-  { to: "/teacher/teach", label: "Teach", icon: Presentation, tone: "teal", art: "teach", text: "Open a ready-to-teach session instantly.", action: "Open Lesson Library" },
+  { to: "/teacher/teach", label: "Teach", icon: Presentation, tone: "teal", art: "teach", text: "Open a ready-to-teach session instantly.", action: "Open Teaching Decks" },
   { to: "/teacher/class-planner", label: "Class Planner", icon: CalendarDays, tone: "teal", art: "planner", text: "Choose a class, date and lesson session.", action: "Schedule a lesson" },
   { to: "/teacher/classes", label: "Classes", icon: Users, tone: "violet", art: "classes", text: "Manage your classes.", action: "View classes" },
   { to: "/teacher/simulations", label: "Simulations", icon: FlaskConical, tone: "indigo", art: "simulations", text: "Bring science to life.", action: "Explore simulations" },

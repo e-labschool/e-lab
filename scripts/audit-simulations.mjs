@@ -29,12 +29,11 @@
 // Outputs <outDir>/audit-results.json (machine readable), <outDir>/audit-summary.md (table) and screenshots
 // <outDir>/shots/<sim>__<mode>__<size>.png (1366x768 and 390x844 only).
 //
-// Env: SIMS=id,id  MODES=standalone,embedded,fullscreen,fullscreen-css  SIZES=1366x768,...  CONC=4  SHOTS=0  DEV=1
+// Env: SIMS=id,id  MODES=portal,standalone,embedded,fullscreen,fullscreen-css  SIZES=1366x768,...  CONC=4  SHOTS=0  DEV=1
 //      (DEV=1 builds with NODE_ENV=development so React dev-only warnings show up in the console log)
 //      BASE=http://host:port  skips the build/preview and audits that server (must use the mock-supabase harness build)
 // Honest limits: headless Chromium only; real OS-level fullscreen, real touch, real browser zoom, other browsers and live
 // Supabase are NOT covered. Escape from NATIVE fullscreen is handled by the browser chrome, which headless does not emulate.
-import { chromium } from "/opt/node-tools/node_modules/playwright/index.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import net from "node:net";
@@ -42,6 +41,11 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+// Prefer a project-local Playwright installation; also support the original
+// managed audit environment. No browser packages are added to the website.
+const { chromium } = await import("playwright").catch(() => import("/opt/node-tools/node_modules/playwright/index.mjs")).catch(() => {
+  throw new Error("Install Playwright locally to run this optional browser audit (npm install --no-save --package-lock=false playwright; npx playwright install chromium).");
+});
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = process.argv[2] || path.join(os.tmpdir(), "elab-audit-simulations");
 fs.mkdirSync(path.join(out, "shots"), { recursive: true });
@@ -49,7 +53,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { SIMULATION_REGISTRY } = await import(pathToFileURL(path.join(root, "src/data/simulationRegistry.js")).href);
 
 const ALL_SIZES = { "1366x768": [1366, 768], "1920x1080": [1920, 1080], "1024x768": [1024, 768], "820x1180": [820, 1180], "390x844": [390, 844], "z125-1092x614": [1092, 614], "z150-910x512": [910, 512] };
-const ALL_MODES = ["standalone", "embedded", "fullscreen", "fullscreen-css"];
+const ALL_MODES = ["portal", "standalone", "embedded", "fullscreen", "fullscreen-css"];
 const ids = (process.env.SIMS ? process.env.SIMS.split(",") : Object.keys(SIMULATION_REGISTRY));
 const modes = process.env.MODES ? process.env.MODES.split(",") : ALL_MODES;
 const sizeKeys = process.env.SIZES ? process.env.SIZES.split(",") : Object.keys(ALL_SIZES);
@@ -72,7 +76,7 @@ if (!base) {
   for (let i = 0; i < 120; i += 1) { try { if ((await fetch(base)).ok) break; } catch { /* not up yet */ } await sleep(500); }
   process.on("exit", () => { try { server.kill(); } catch { /* gone */ } fs.rmSync(dist, { recursive: true, force: true }); });
 }
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || "/opt/pw-browsers/chromium-1243/chrome-linux64/chrome", args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || (fs.existsSync("/opt/pw-browsers/chromium-1243/chrome-linux64/chrome") ? "/opt/pw-browsers/chromium-1243/chrome-linux64/chrome" : undefined), args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 
 // ---------------------------------------------------------------- page instrumentation + seeded Learn lesson
 const IGNORE = [/Supabase is not configured/, /GL Driver Message/, /GPU stall/, /ERR_TUNNEL_CONNECTION_FAILED/, /Failed to load resource/, /net::ERR/, /THREE\.Clock/, /Multiple instances of Three/, /Automatic fallback to software WebGL/, /ReadPixels/, /swiftshader/i, /Download the React DevTools/];
@@ -264,9 +268,9 @@ async function openView(simId, mode, sizeKey) {
   const page = await ctx.newPage(); page.errs = []; page.warns = [];
   page.on("console", (m) => { const t = m.text(); if (IGNORE.some((r) => r.test(t))) return; if (m.type() === "error") page.errs.push(t.slice(0, 220)); else if (m.type() === "warning") page.warns.push(t.slice(0, 220)); });
   page.on("pageerror", (e) => page.errs.push(`pageerror: ${e.message.slice(0, 200)}`));
-  const url = mode === "standalone" ? `${base}/simulation/${simId}` : `${base}/student/learn/lesson-sim`;
+  const url = mode === "portal" ? `${base}/student/simulations/${simId}` : mode === "standalone" ? `${base}/simulation/${simId}` : `${base}/student/learn/lesson-sim`;
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  const scopeSel = mode === "standalone" ? "main" : "div.mt-6.space-y-5";
+  const scopeSel = mode === "portal" ? '[data-testid="simulation-portal-workspace"] .simulation-portal-body [data-presentation-viewport="true"]' : mode === "standalone" ? "main" : "div.mt-6.space-y-5";
   try { await page.waitForSelector(scopeSel, { timeout: 15000 }); } catch { /* reported by inspector */ }
   // wait until the lazy simulation chunk rendered something interactive
   try { await page.waitForFunction((s) => { const r = document.querySelector(s); return r && r.querySelectorAll("button, canvas, svg, input").length > 3; }, scopeSel, { timeout: 15000 }); } catch { /* reported */ }
@@ -311,7 +315,7 @@ function evaluateView(r, mode, sizeKey, view) {
     if (r.hscroll) issues.push(`horizontal page overflow (doc ${r.docSize[0]}px > viewport)`);
     if (mode === "standalone" && w >= 1024 && r.vscroll) issues.push(`page scrolls vertically (${r.docSize[1]}px)`);
     if (mode === "standalone" && w < 1024 && r.vscroll) warnings.push(`page scrolls vertically at ${w}px (${r.docSize[1]}px)`);
-    if (mode === "standalone" && !r.frame.fitsViewport) issues.push(`simulation frame exceeds the viewport (${r.frame.w}x${r.frame.h} at ${r.frame.x},${r.frame.y})`);
+    if ((mode === "standalone" || mode === "portal") && !r.frame.fitsViewport) issues.push(`simulation frame exceeds the viewport (${r.frame.w}x${r.frame.h} at ${r.frame.x},${r.frame.y})`);
   } else {
     if (r.hscroll) issues.push("horizontal page overflow while fullscreen");
     if (!r.frame.fitsViewport) issues.push(`fullscreen element exceeds the viewport (${r.frame.w}x${r.frame.h})`);
@@ -413,6 +417,22 @@ async function auditView(simId, mode, sizeKey) {
       const r = await view.page.evaluate(INSPECT, { scopeSel: view.scopeSel, mode });
       const e = evaluateView(r, mode, sizeKey, view); rec.issues.push(...e.issues); rec.warnings.push(...e.warnings); Object.assign(rec.info, e.info);
       if (SHOTS && (process.env.SHOT_ALL || sizeKey === "1366x768" || sizeKey === "390x844")) await view.page.screenshot({ path: path.join(out, "shots", `${simId}__${mode}__${sizeKey}.png`) });
+      if (mode === "portal") {
+        const focus = view.page.locator(view.scopeSel).locator('[data-testid="sim-focus"]');
+        if (await focus.count()) {
+          await focus.click();
+          await sleep(300);
+          if (await focus.getAttribute("aria-pressed") !== "true") rec.issues.push("Focus visual did not activate");
+          else {
+            const focused = await view.page.evaluate(INSPECT, { scopeSel: view.scopeSel, mode });
+            if (focused.error || focused.controls?.badCount) rec.issues.push("Focus visual: a visible control is unreachable");
+          }
+          await focus.click();
+          await sleep(200);
+          if (await focus.getAttribute("aria-pressed") !== "false") rec.issues.push("Show panels did not restore the workspace");
+          rec.info.focusToggle = true;
+        }
+      }
       // per-simulation functional interactions, once (standalone 1366x768)
       if (mode === "standalone" && sizeKey === "1366x768") sims[simId] = await interact(view);
     }

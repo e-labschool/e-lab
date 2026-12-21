@@ -100,7 +100,7 @@ export default function WaveExplorerSimulation({ compact = false, standalone = f
 
   return (
     <InteractiveFrame title="Wave Explorer" subtitle="Visualise wave properties and their relationships" compact={compact} standalone={standalone}>
-      <div className="mx-auto flex w-full flex-col gap-3" style={{ maxWidth: 1180 }}>
+      <div className="mx-auto flex w-full flex-col gap-3" style={{ maxWidth: "var(--sim-legacy-max-width, 1180px)" }}>
         {/* header row: type tabs + pause/reset */}
         <div className="flex flex-wrap items-center justify-center gap-2">
           <button type="button" aria-pressed={isTransverse} onClick={() => handleWaveTypeChange("transverse")} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${isTransverse ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
@@ -118,7 +118,7 @@ export default function WaveExplorerSimulation({ compact = false, standalone = f
         </div>
 
         {/* main dashboard row: controls | viewer | values */}
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[220px_minmax(0,1fr)_240px]">
+        <div className="sim-wave-grid grid grid-cols-1 gap-3 lg:grid-cols-[220px_minmax(0,1fr)_240px]">
           {/* LEFT: wave controls */}
           <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
             <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">Wave Controls</p>
@@ -168,7 +168,7 @@ export default function WaveExplorerSimulation({ compact = false, standalone = f
           </div>
 
           {/* CENTER: large wave viewer */}
-          <div className="flex flex-col gap-1.5">
+          <div className="sim-wave-stage flex flex-col gap-1.5">
             <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
               <WaveComponent wavelengthNm={wavelengthNm} wavelengthPx={wavelengthPx} amplitudePx={amplitudePx} paused={paused} emphasize={emphasize} cyclesPerSecond={cps} wavelengthLabel={isTransverse ? undefined : formatSoundWavelength(soundLambda)} />
             </div>
@@ -182,7 +182,7 @@ export default function WaveExplorerSimulation({ compact = false, standalone = f
           </div>
 
           {/* RIGHT: real-time values */}
-          <div className="flex flex-col gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
+          <div className="sim-wave-readouts flex flex-col gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">
             <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">{"Wave Values \u2014 Real-time"}</p>
             <div>
               <p className="text-[10px] text-[var(--color-ink-faint)]">{"Wavelength (\u03BB)"}</p>

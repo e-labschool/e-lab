@@ -54,7 +54,7 @@ export default function AtomicSpectraSimulation({ compact = false, standalone = 
 
   return (
     <InteractiveFrame title="Atomic Spectra Lab" subtitle="See how electron energy transitions connect to photon energy, wavelength and atomic line spectra." compact={compact} standalone={standalone}>
-      <div className="mx-auto flex w-full flex-col gap-3" style={{ maxWidth: 900 }}>
+      <div className="mx-auto flex w-full flex-col gap-3" style={{ maxWidth: "var(--sim-legacy-max-width, 900px)" }}>
         <div className="flex flex-wrap items-center justify-center gap-1.5">
           {TOP_VIEWS.map((v) => (
             <button

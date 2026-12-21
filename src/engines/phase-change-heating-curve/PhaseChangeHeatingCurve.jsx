@@ -240,7 +240,7 @@ function Workspace({ curve, mode, state, stateRef, progress, playing, speed, toS
       data-temp={state.temp.toFixed(2)}
       data-playing={playing ? "1" : "0"}
     >
-      <div className={"grid gap-3 " + (wide ? "flex-1" : "shrink-0")} style={wide ? { gridTemplateColumns: "minmax(0, 46fr) minmax(0, 54fr)" } : { gridTemplateColumns: "minmax(0, 1fr)" }}>
+      <div className={"sim-heating-grid grid gap-3 " + (wide ? "flex-1" : "shrink-0")} style={wide ? { gridTemplateColumns: "minmax(0, 46fr) minmax(0, 54fr)" } : { gridTemplateColumns: "minmax(0, 1fr)" }}>
         {particlePanel}
         {graphPanel}
       </div>

@@ -63,9 +63,9 @@ function EquivalencePointBody() {
   const [explore, setExplore] = useState(false);
   useEffect(() => {
     const root = rootRef.current; const box = boxRef.current; if (!root || !box || typeof ResizeObserver === "undefined") return undefined;
-    const measure = () => { const narrow = root.clientWidth < 760; const w = box.clientWidth; const h = box.clientHeight; setScale(clamp(narrow ? w / ART_W : Math.min(w / ART_W, h / ART_H), 0.4, 1.15)); };
+    const measure = () => { const narrow = root.clientWidth < 760; const w = box.clientWidth; const h = box.clientHeight; setScale(clamp(narrow ? w / ART_W : Math.min(w / ART_W, h / ART_H), 0.4, isViewport ? 2.5 : 1.15)); };
     measure(); const ro = new ResizeObserver(measure); ro.observe(root); ro.observe(box); return () => ro.disconnect();
-  }, []);
+  }, [isViewport]);
 
   const s = useMemo(() => chem({ ...cfg, acidVolume: st.acidVolume, baseVolume: st.baseVolume }), [cfg, st.acidVolume, st.baseVolume]);
   const ref = (FLASK_CM3 / 1000) * cfg.cBase * BASES[cfg.baseId].factor;

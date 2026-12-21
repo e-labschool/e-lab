@@ -85,7 +85,7 @@ function Workspace() {
     <div className="ss-theme" data-ss-theme={SPECTROSCOPY_THEME}>
       <SimulationDashboard
         title="Spectroscopy Simulation Lab" subtitle={subtitle} role="region" ariaLabel="Spectroscopy Simulation Lab" testId="spectroscopy-workspace" id="ss-root"
-        onReset={onReset} graphShown={false}
+        onReset={onReset} graphShown={false} focusEnabled={technique !== "structure"}
         tabs={<DashboardTabs ariaLabel="Spectroscopy techniques" idPrefix="ss-tech" value={technique} onChange={a.setTechnique} segmented tabs={TECH_TABS} testId="technique-tabs" />}
         headerExtra={(
           <MiniSwitch

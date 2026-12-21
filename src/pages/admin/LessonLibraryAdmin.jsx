@@ -11,7 +11,7 @@ const btn="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg
 const primary=btn+" !bg-[#2647C4] !border-[#2647C4] text-white";
 const select="min-h-[44px] w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-paper)] px-3 text-sm";
 const panel="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-4";
-export default function LessonLibraryAdmin(){
+export default function LessonLibraryAdmin({embedded=false}){
   const {user}=useAuth(),location=useLocation();
   const key=name=>user?.id?sessionKey("admin",user.id,"lesson-library",name):null;
   const [curriculum,setCurriculum]=useSessionState(key("curriculum"),"ib-dp"),[subject,setSubject]=useSessionState(key("subject"),"Chemistry"),[label,setLabel]=useState("");
@@ -28,7 +28,7 @@ export default function LessonLibraryAdmin(){
     if(!list?.length)return;
     await run(async()=>{setProgress("Checking folder names and file sizes…");const existing=(await listLibraryFiles({curriculum,subject})).map(f=>f.relative_path);
       const result=kind==="zip"?await readZip(list[0],existing):await readFolder(list,existing);
-      setReview(result);setIssues([]);setLabel(kind==="zip"?list[0].name.replace(/\.zip$/i,""):result.accepted[0].relative_path.split("/")[0]);});
+      setReview(result);setIssues([]);setLabel(kind==="zip"?list[0].name.replace(/\.zip$/i,""):(result.accepted[0]?.relative_path.split("/")[0]||"New teaching sessions"));});
   }
   async function upload(){
     if(!review||!label.trim())return;
@@ -40,10 +40,10 @@ export default function LessonLibraryAdmin(){
   const ready=(f)=>f.source_ready&&(f.role==="index"||f.preview_count>0||byId.get(f.preview_owner_id)?.preview_count>0);
   const complete=!!batch&&files.length===batch.expected_files&&files.every(ready);
   function choosePdf(f){pdfRow.current=f;pdf.current?.click();}
-  return <div className="mx-auto max-w-7xl p-5 md:p-8" data-testid="admin-lesson-library">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="font-display text-[28px] font-bold">Lesson Library</h1><p className="mt-1 text-sm text-[var(--color-ink-soft)]">Upload original folders and review protected previews before publishing to Teach.</p></div><Link to="/admin/teacher-resources" className={btn}>Existing teacher resources <ChevronRight size={15}/></Link></div>
+  return <div className={embedded?"w-full":"mx-auto max-w-7xl p-5 md:p-8"} data-testid="admin-lesson-library">
+    {!embedded&&<div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="font-display text-[28px] font-bold">Lesson Library</h1><p className="mt-1 text-sm text-[var(--color-ink-soft)]">Upload original folders and review protected previews before publishing to Teach.</p></div><Link to="/admin/teacher-resources" className={btn}>Existing teacher resources <ChevronRight size={15}/></Link></div>}
     <section className={panel+" mt-5"}>
-      <h2 className="font-semibold">Import lessons</h2>
+      <h2 className="font-semibold">Import teaching sessions</h2><p className="mt-1 text-sm text-[var(--color-ink-soft)]">Upload your complete topic and session folders. Original file and folder names are retained.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-medium">Curriculum<select disabled={busy} className={select+" mt-1"} value={curriculum} onChange={e=>changeScope(setCurriculum,e.target.value)}>{CURRICULA.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
         <label className="text-sm font-medium">Subject<select disabled={busy} className={select+" mt-1"} value={subject} onChange={e=>changeScope(setSubject,e.target.value)}>{SUBJECTS.map(s=><option key={s}>{s}</option>)}</select></label>
@@ -65,7 +65,7 @@ export default function LessonLibraryAdmin(){
         <p className="mt-3 text-sm font-semibold">{review.accepted.length} files · {(review.bytes/1048576).toFixed(1)} MB · exact paths retained</p>
         <div className="mt-2 max-h-64 overflow-auto rounded-lg border border-[var(--color-line)]">{review.accepted.map(f=><div key={f.path_key} className="flex items-start justify-between gap-3 border-b border-[var(--color-line)] p-2.5 text-xs last:border-0"><span className="break-all">{f.relative_path}</span><span className="shrink-0 text-[var(--color-ink-faint)]">{ROLE_NAMES[f.role]}</span></div>)}</div>
         {review.skipped.length>0&&<details className="mt-2 text-sm text-amber-700"><summary>{review.skipped.length} unsupported/system files excluded — review</summary><ul>{review.skipped.map(s=><li key={s.path} className="break-all text-xs">{s.path} — {s.reason}</li>)}</ul></details>}
-        <div className="mt-3 flex gap-2"><button className={primary} disabled={busy||!label.trim()} onClick={upload}>Upload as draft</button><button className={btn} disabled={busy} onClick={()=>setReview(null)}>Cancel</button></div>
+        <div className="mt-3 flex gap-2"><button className={primary} disabled={busy||!label.trim()||!review.accepted.length} onClick={upload}>Upload as draft</button><button className={btn} disabled={busy} onClick={()=>setReview(null)}>Cancel</button></div>
       </div>}
     </section>
     {(busy||loading)&&<p role="status" className="mt-3 flex items-center gap-2 text-sm"><Loader2 size={16} className="animate-spin"/>{progress||"Working…"}</p>}
@@ -77,7 +77,7 @@ export default function LessonLibraryAdmin(){
       {batch&&<section className={panel}>
         <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-bold break-words">{batch.label}</h2><p className="mt-1 text-sm text-[var(--color-ink-soft)]">{files.filter(ready).length}/{batch.expected_files} ready · {batch.status}</p></div><div className="flex flex-wrap gap-2">
           <select aria-label="Access tier" disabled={busy} className="rounded-lg border border-[var(--color-line)] bg-[var(--color-paper)] px-3 text-sm" value={batch.access_tier} onChange={e=>run(async()=>{await setTier(batch.id,e.target.value);await refresh(batch.id);})}><option value="free">Free registered teachers</option><option value="premium">Premium teachers</option></select>
-          {batch.status==="published"?<button className={btn} disabled={busy} onClick={()=>run(async()=>{await publishImport(batch.id,false);await refresh(batch.id);})}>Unpublish</button>:<button className={primary} disabled={busy||!complete||batch.status==="discarding"} onClick={()=>run(async()=>{await publishImport(batch.id);await refresh(batch.id);setNotice("Published to Teach.");})}>Publish import</button>}
+          {batch.status==="published"?<button className={btn} disabled={busy} onClick={()=>run(async()=>{await publishImport(batch.id,false);await refresh(batch.id);})}>Unpublish</button>:<button className={primary} disabled={busy||!complete||batch.status==="discarding"} onClick={()=>run(async()=>{await publishImport(batch.id);await refresh(batch.id);setNotice("Published to Teach and Class Planner.");})}>Publish import</button>}
           <button className={btn} disabled={busy||files.length!==batch.expected_files||files.some(f=>!f.source_ready)} onClick={()=>run(async()=>{const {exportLibraryBackup}=await import("../../lib/lesson-library/backup.js");await exportLibraryBackup(batch.id,setProgress);setNotice("Private library backup prepared. Store it securely.");})}>Backup import</button>
           {["draft","discarding"].includes(batch.status)&&<button className={btn+" text-[var(--color-coral)]"} disabled={busy} onClick={()=>{if(window.confirm("Discard this draft and its uploaded originals and previews? This does not affect other imports."))run(async()=>{try{await discardDraft(batch.id);setNotice("Draft discarded.");}finally{await refresh(null);}});}}>Discard draft</button>}
         </div></div>
