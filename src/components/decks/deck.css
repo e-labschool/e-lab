@@ -1,2 +1,13 @@
-.deck-theme { --deck-ink:#14233a; --deck-soft:#51607a; --deck-line:#cfd7e3; --deck-panel:#eef3fa; --deck-accent:#1d5fd0; --deck-bg:#ffffff; }
-.deck-theme.deck-dark { --deck-ink:#f2f6fc; --deck-soft:#b6c2d6; --deck-line:#3a4d6b; --deck-panel:#22344f; --deck-accent:#6aa5ff; --deck-bg:#14233a; }
+/* Native authored deck controls follow the application theme; the classroom
+ * presentation surface stays dark for projection in either site theme. */
+.deck-theme {
+  --deck-ink:#14233a; --deck-soft:#51607a; --deck-line:#8393a9;
+  --deck-panel:#eef3fa; --deck-accent:#1d5fd0; --deck-action:#1d5fd0;
+  --deck-bg:#ffffff; --deck-danger:#b42318; color:var(--deck-ink);
+}
+.dark .deck-theme, .deck-theme.deck-dark {
+  --deck-ink:#f2f6fc; --deck-soft:#b6c2d6; --deck-line:#697e9b;
+  --deck-panel:#22344f; --deck-accent:#94bcff; --deck-action:#2859bf;
+  --deck-bg:#14233a; --deck-danger:#ff9f99;
+}
+.deck-theme.deck-dark { color-scheme:dark; }

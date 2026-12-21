@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, X } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { isIgcseProfile } from "../../data/signupProfile.js";
+import { isCambridgeProfile } from "../../lib/cambridgeStudent.js";
 import { listPublishedLessonMeta } from "../../lib/learnContentService.js";
-import { getResourcesByStatus } from "../../data/resources-registry.js";
+import { getLiveSimulations } from "../../data/simulationCatalogue.js";
 
 const MAX_RESULTS = 8;
 
@@ -31,13 +33,13 @@ export default function SiteSearch({ role }) {
   const mobileInputRef = useRef(null);
 
   useEffect(() => {
-    if (role !== "student") return;
+    if (role !== "student" || isIgcseProfile(profile) || isCambridgeProfile(profile)) { setLessons([]); return; }
     let active = true;
     listPublishedLessonMeta(profile?.level)
       .then((rows) => { if (active) setLessons(rows); })
       .catch(() => { if (active) setLessons([]); });
     return () => { active = false; };
-  }, [role, profile?.level]);
+  }, [role, profile?.level, profile?.curriculum]);
 
   useEffect(() => {
     function onClickOutside(e) {
@@ -69,14 +71,14 @@ export default function SiteSearch({ role }) {
         }
       }
     }
-    for (const resource of getResourcesByStatus("live")) {
-      if (matches([resource.title, resource.description, resource.id], q)) {
+    for (const resource of getLiveSimulations()) {
+      if (matches([resource.label, resource.description, resource.id, resource.topic, ...(resource.syllabus || [])], q)) {
         results.push({
           key: `resource-${resource.id}`,
-          title: resource.title,
-          type: resource.resourceType ? resource.resourceType[0].toUpperCase() + resource.resourceType.slice(1) : "Resource",
+          title: resource.label,
+          type: "Simulation",
           code: "",
-          to: `/interactives/${resource.id}`,
+          to: `/${role}/simulations/${resource.id}`,
         });
       }
     }
@@ -123,7 +125,7 @@ export default function SiteSearch({ role }) {
     <>
       {/* Desktop: compact inline search field in the top bar */}
       <div ref={desktopRef} className="relative hidden w-52 shrink-0 sm:block lg:w-44 2xl:w-64">
-        <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#8C97B8]" />
+        <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-ink-faint)]" />
         <input
           type="search"
           value={query}
@@ -132,14 +134,14 @@ export default function SiteSearch({ role }) {
           onKeyDown={handleKeyDown}
           placeholder="Search e-Lab..."
           aria-label="Search e-Lab"
-          className="h-9 w-full rounded-md border border-transparent bg-white/10 pl-8 pr-2 text-[13px] text-white placeholder:text-[#8C97B8] focus:border-white/30 focus:bg-white/15 focus:outline-none"
+          className="h-9 w-full rounded-md border border-[var(--color-control-line)] bg-[var(--color-paper)] pl-8 pr-2 text-[13px] text-[var(--color-ink)] placeholder:text-[var(--color-ink-faint)] focus:border-[var(--color-indigo)] focus:bg-[var(--color-paper-raised)] focus:outline-none"
         />
         {dropdown}
       </div>
 
       {/* Mobile: icon that opens a full-width overlay field right below the bar */}
       <div className="relative sm:hidden">
-        <button type="button" onClick={() => setMobileOpen((v) => !v)} aria-label="Search e-Lab" className="flex h-9 w-9 items-center justify-center rounded-md text-[#AAB3CE] hover:bg-white/10 hover:text-white">
+        <button type="button" onClick={() => setMobileOpen((v) => !v)} aria-label="Search e-Lab" className="flex h-9 w-9 items-center justify-center rounded-md text-[var(--color-ink-soft)] hover:bg-[var(--color-indigo-soft)] hover:text-[var(--color-ink)]">
           <Search size={17} />
         </button>
         {mobileOpen && (

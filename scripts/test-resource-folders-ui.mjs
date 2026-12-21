@@ -137,8 +137,15 @@ await t("deep links: legacy category ids open that folder; other-scheme id maps;
   await mount(withWhere(studentApp()), "/student/resources/nonsense", { fake: pre() });
   assert.equal($('[data-testid="where"]').textContent, "/student/resources", "unknown category redirects to the landing page");
 });
-await t("View (eye) uses the signed-URL logic in a new tab; locked resources have no actions; external opens in a new tab", async () => {
+await t("Protected originals cannot be released without admin approval; authorised originals use signed URLs", async () => {
   await mount(withWhere(studentApp()), "/student/resources/study-materials", { fake: pre() });
+  await click($('button[aria-label="View Molecular shapes in a new tab"]'));
+  assert.equal(opened.length,0,"unauthorised original must not open a new tab");
+  assert.match($('[data-testid="resource-action-message"]').textContent,/not authorised for release/);
+  assert.equal($('button[aria-label="Download Molecular shapes"]'),null);
+  await unmount();
+  const allowed = createFakeSupabase({foldersTableMissing:true,folderIdColumnMissing:true,resources:resources().map(r=>r.id==="Molecular shapes"?{...r,download_allowed:true}:r)});
+  await mount(withWhere(studentApp()), "/student/resources/study-materials", { fake: allowed });
   const view = $('button[aria-label="View Molecular shapes in a new tab"]');
   const tab = { opener: "set", closed: false, location: { replace(u) { tab.url = u; } }, close() { tab.closed = true; } };
   dom.window.open = (...a) => { opened.push(a); return tab; };
@@ -185,7 +192,7 @@ await t("nested tree with treeitem semantics; subfolders listed before files; co
   assert.deepEqual(rowTitles(), ["Molecular shapes"]);
   assert.ok(!/Premium/.test(document.body.textContent), "premium folder: no badge/lock while everything is free");
   assert.ok($('button[aria-label="View Molecular shapes in a new tab"]'), "and nothing is blocked");
-  assert.ok($('button[aria-label="Download Molecular shapes"]'), "download is available too");
+  assert.equal($('button[aria-label="Download Molecular shapes"]'), null, "download requires explicit administrator authorisation, even on the free tier");
   // sub-folders come before files in the same list
   await click($('nav[aria-label="Breadcrumb"] button:nth-of-type(1)'));
   await click(byText('[data-testid="folder-row"]', "Study Materials"));

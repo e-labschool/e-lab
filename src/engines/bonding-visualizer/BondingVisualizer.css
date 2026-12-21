@@ -27,7 +27,7 @@
 .bv-chip[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 .bv-chip-sym { grid-row: 1 / span 2; font-size: calc(17px * var(--sd-s)); font-weight: 800; color: var(--sd-navy); min-width: 26px; text-align: center; }
 .bv-chip-name { font-size: var(--sd-fs-sm); font-weight: 600; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bv-chip-z { font-size: 10.5px; color: var(--sd-muted); line-height: 1.1; }
+.bv-chip-z { font-size: 10.5px; color: #303D61; line-height: 1.1; }
 .bv-empty, .bv-lock { margin: 0; font-size: var(--sd-fs-sm); color: var(--sd-muted); }
 .bv-lock { flex: 0 0 auto; padding: 4px 6px; border-radius: 8px; background: #fff6e5; color: #8a5a00; }
 .bv-ghost { position: fixed; z-index: 9999; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #1e2a44; border: 2px solid #fff; box-shadow: 0 4px 14px rgba(20, 34, 107, 0.3); pointer-events: none; }

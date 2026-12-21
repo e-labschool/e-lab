@@ -52,7 +52,7 @@ function StepsBody({ slide, big, present, revealed, onReveal }) {
       <ol className={`space-y-3 ${big} leading-snug text-[var(--deck-ink)]`}>
         {steps.slice(0, n).map((s, i) => <li key={i} className="flex gap-3"><span className="font-bold text-[var(--deck-accent)]">{i + 1}</span><span>{s}</span></li>)}
       </ol>
-      {n < steps.length && <button type="button" onClick={() => set(n + 1)} className="min-h-[48px] self-start rounded-xl bg-[var(--deck-accent)] px-6 text-base font-semibold text-white" data-testid="deck-reveal">Reveal next step</button>}
+      {n < steps.length && <button type="button" onClick={() => set(n + 1)} className="min-h-[48px] self-start rounded-xl bg-[var(--deck-action)] px-6 text-base font-semibold text-white" data-testid="deck-reveal">Reveal next step</button>}
       {n > 1 && <button type="button" onClick={() => set(1)} className="min-h-[44px] self-start rounded-xl border border-[var(--deck-line)] px-4 text-sm text-[var(--deck-soft)]">Hide steps</button>}
       {!present && null}
     </div>

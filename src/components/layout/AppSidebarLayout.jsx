@@ -1,67 +1,77 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import ProtectedRoute from "../auth/ProtectedRoute.jsx";
 import Wordmark from "./Wordmark.jsx";
 import AccountMenu from "../auth/AccountMenu.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Home } from "lucide-react";
 import DisplaySettingsButton from "./DisplaySettingsButton.jsx";
 import SiteSearch from "./SiteSearch.jsx";
 import { useDisplaySettings } from "../../context/DisplaySettingsContext.jsx";
 import CopyrightNotice from "./CopyrightNotice.jsx";
+import "./portal.css";
 
-// Shared by StudentLayout and TeacherLayout.
-//
-// Correction from the previous pass: MAIN navigation (Learn/Assess/
-// Resources/Progress, Teach/Class Planner/Question Builder/Resources)
-// lives in a dark HORIZONTAL TOP TAB BAR, not a side panel. Any side
-// panel a page needs (Learn's curriculum tree, Teach's curriculum tree)
-// is that PAGE's own contextual content, built inside the page itself —
-// this layout has no opinion about it and doesn't render one, since a
-// contextual panel changes per-tab and isn't "global navigation".
-const TAB_BAR_BG = "#0B1220";
-
-function TopTabBar({ tabs, accentHex, role }) {
+// Exactly the same navigation component is mounted on the role's welcome
+// page, lesson pages and all normal portal sections. Full-screen presenter
+// and assessment-session routes intentionally remain distraction-free.
+function TopTabBar({ tabs, role }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const home = `/${role}`;
+  const atHome = location.pathname.replace(/\/$/, "") === home;
+  const back = () => { if ((window.history.state?.idx ?? 0) > 0) navigate(-1); else navigate(home); };
   return (
-    <div className="sticky top-0 z-40 border-b shadow-sm" style={{ backgroundColor: TAB_BAR_BG, borderColor: "#1B2436" }}>
-      <div className="mx-auto flex min-h-16 max-w-[1600px] items-center gap-3 px-4 sm:px-6 lg:px-8">
-        <div className="shrink-0 pr-2 [&_*]:text-white"><Wordmark /></div>
-        <button type="button" onClick={() => navigate(-1)} aria-label="Go back" className="flex shrink-0 items-center gap-1 px-2 text-sm font-semibold text-[#AAB3CE] hover:text-white"><ArrowLeft size={16}/> Back</button>
-        <nav className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
-          {tabs.map((tab) => <NavLink key={tab.to} to={tab.to} end={tab.end} className={({isActive})=>`flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-5 text-[15px] font-semibold transition-colors ${isActive ? "border-current text-white" : "border-transparent text-[#8C97B8] hover:text-white"}`} style={({isActive})=>isActive?{color:"#fff",borderColor:accentHex}:undefined}><tab.icon size={17}/>{tab.label}</NavLink>)}
+    <header className="portal-header" data-testid="portal-header" data-role={role}>
+      <div className="portal-header-inner">
+        <div className="portal-brand">
+          <Wordmark to={home} homeLabel="e-Lab home" />
+          <NavLink to={home} end aria-label="Home" title="Home" className={({isActive})=>`portal-home-icon ${isActive ? "is-active" : ""}`}><Home size={17}/></NavLink>
+          <button type="button" onClick={back} disabled={atHome} aria-label="Go back" className="portal-back"><ArrowLeft size={16}/><span>Back</span></button>
+        </div>
+        <nav className="portal-nav" aria-label={`${role} navigation`}>
+          {tabs.map((tab) => <NavLink key={tab.to} to={tab.to} end={tab.end} data-tone={tab.tone} className={({isActive})=>`portal-tab portal-tone ${isActive ? "is-active" : ""}`}><tab.icon size={17} aria-hidden="true"/>{tab.label}</NavLink>)}
         </nav>
-        <div className="flex shrink-0 items-center gap-2 text-white">
-          <SiteSearch role={role} />
-          <span className="hidden text-xs font-medium capitalize text-[#AAB3CE] sm:inline">{role}</span><DisplaySettingsButton/><ThemeToggle/><AccountMenu/>
+        <div className="portal-tools">
+          <SiteSearch role={role}/>
+          <span className="portal-role portal-tone" data-tone={role === "teacher" ? "teal" : "indigo"}>{role}</span>
+          <DisplaySettingsButton/><ThemeToggle/><AccountMenu/>
         </div>
       </div>
-    </div>
+    </header>
   );
 }
 
-function AppSidebarLayout({ tabs, accentHex, role, subject, programmeId, subjectId }) {
+function AppSidebarLayout({ tabs, role, subject, programmeId, subjectId }) {
   const { settings } = useDisplaySettings();
+  const layoutRef = useRef(null);
+  // A responsive header may occupy two rows. Keep sticky Learn controls
+  // below its actual height rather than behind it during scrolling.
+  useEffect(() => {
+    const layout = layoutRef.current;
+    const header = layout?.querySelector(".portal-header");
+    if (!header) return;
+    const sync = () => {
+      const height = header.getBoundingClientRect().height;
+      if (height > 0) layout.style.setProperty("--portal-header-height", height + "px");
+    };
+    sync();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
+    observer?.observe(header);
+    window.addEventListener("resize", sync);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", sync); };
+  }, []);
   const displayClass = `elab-display-surface elab-text-${settings.textSize} elab-width-${settings.contentWidth} elab-lines-${settings.lineSpacing} elab-contrast-${settings.contrast}`;
   return (
-    <div className="flex min-h-screen flex-col">
-      {/* One compact sticky app bar: brand, Back, role tabs, display/theme/profile. */}
-      <TopTabBar tabs={tabs} accentHex={accentHex} role={role} />
-
-      {/* Every page renders its own content below — including its own
-          contextual side panel, if that page needs one. */}
+    <div ref={layoutRef} className="portal-layout flex min-h-screen flex-col">
+      <TopTabBar tabs={tabs} role={role} />
       <main className={`flex-1 bg-[var(--color-paper)] ${displayClass}`}>
         <Outlet context={{ subject, programmeId, subjectId }} />
       </main>
-
       <CopyrightNotice />
     </div>
   );
 }
 
 export default function ProtectedAppSidebarLayout({ role, ...rest }) {
-  return (
-    <ProtectedRoute role={role}>
-      <AppSidebarLayout role={role} {...rest} />
-    </ProtectedRoute>
-  );
+  return <ProtectedRoute role={role}><AppSidebarLayout role={role} {...rest}/></ProtectedRoute>;
 }

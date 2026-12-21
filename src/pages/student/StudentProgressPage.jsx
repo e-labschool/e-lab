@@ -12,6 +12,7 @@ import { useAuth } from "../../context/AuthContext.jsx";
 
 // One colour per topic, reusing the app's EXISTING accent tokens only —
 // no new colours invented for this page.
+const TOPIC_TEXT = { S1: "var(--color-teal)", S2: "var(--color-indigo)", S3: "var(--color-violet)", R1: "var(--color-amber)", R2: "var(--color-coral)", R3: "var(--color-green)" };
 const TOPIC_HEX = { S1: "#2B7A6E", S2: "#3654D6", S3: "#7A4FB0", R1: "#C96A21", R2: "#B85C4A", R3: "#4B7A3D" };
 const STATUS_TONE = { strong: "teal", revisit: "amber", performing_well: "indigo", priority: "coral", practise: "violet", not_assessed: "neutral", not_started: "neutral" };
 
@@ -68,7 +69,7 @@ export default function StudentProgressPage() {
             onClick={() => setExpanded(t.code === expanded ? null : t.code)}
             className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3 text-center shadow-[0_1px_2px_rgba(20,30,80,0.05)] transition-transform hover:-translate-y-px"
           >
-            <p className="text-xs font-bold" style={{ color: TOPIC_HEX[t.code] }}>{t.code}</p>
+            <p className="text-xs font-bold" style={{ color: TOPIC_TEXT[t.code] }}>{t.code}</p>
             <p className="mt-1 text-lg font-bold text-[var(--color-ink)]">{t.learnedPercent}%</p>
           </button>
         ))}

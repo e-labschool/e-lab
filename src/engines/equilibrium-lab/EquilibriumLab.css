@@ -218,3 +218,5 @@
 .eq-fluct-l { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; font-size: 13px; cursor: pointer; min-height: 24px; }
 .eq-fluct-l input { width: 16px; height: 16px; accent-color: #6b4cf0; }
 .eq-fluct-note { margin: 0; font-size: 12px; flex: 1 1 260px; }
+
+.eq-root[data-theme="dark"] .eq-eqnote { color: #A6F0C1; }

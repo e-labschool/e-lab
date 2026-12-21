@@ -12,7 +12,7 @@
   --ec-glass: rgba(190, 215, 245, 0.28); --ec-glassline: #8aa3c8; --ec-table: #dfe5f7; --ec-wire: #3b4256; --ec-electron: #f97316; --ec-label: #1b2250;
   position: relative; box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: 100%; min-width: 0; height: var(--ec-h); overflow: hidden;
   border: 1px solid var(--ec-line); border-radius: 16px; background: var(--ec-bg); color: var(--ec-ink);
-  --le-card: var(--ec-card); --le-line: var(--ec-line); --le-ink: var(--ec-ink); --le-soft: var(--ec-soft); --le-accent: var(--ec-accent);
+  --le-card: var(--ec-card); --le-line: var(--ec-line); --le-ink: var(--ec-ink); --le-soft: var(--ec-soft); --le-accent: var(--ec-accent); --le-accent-ink: var(--ec-accent-ink);
   font: 14px/1.4 "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 .ec-root[data-theme="dark"] {

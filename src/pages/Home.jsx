@@ -1,9 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import WelcomeHero from "../components/welcome/WelcomeHero.jsx";
 import WelcomeStats from "../components/welcome/WelcomeStats.jsx";
 import WelcomeTabs from "../components/welcome/WelcomeTabs.jsx";
-import SignedInHome from "../components/welcome/SignedInHome.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import FaqSection from "../components/homepage/FaqSection.jsx";
 import ClosingCta from "../components/homepage/ClosingCta.jsx";
@@ -33,8 +32,8 @@ export default function Home() {
     return () => clearTimeout(t);
   }, [hash]);
 
-  // Signed-in students and teachers get "Start learning" / "Start teaching" with a link to each part of their area.
-  if (signedInRole) return <SignedInHome role={signedInRole} profile={profile} />;
+  // The public route redirects to the protected dashboard, sharing the exact portal header.
+  if (signedInRole) return <Navigate to={`/${signedInRole}`} replace />;
 
   return (
     <>

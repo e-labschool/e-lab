@@ -51,6 +51,7 @@ try {
       const tag = `${theme}-${w}x${h}`;
       console.log(`\n== ${tag} ==`);
       await page.fill("#su-name", "Ada Lovelace");
+      await page.fill("#su-school","Greenfield School"); await page.selectOption("#su-country","India"); await page.selectOption("#su-curriculum","ib-dp"); await page.selectOption("#su-grade","DP1"); await page.selectOption("#su-level","HL");
       await page.fill("#su-email", "ada@example.com");
       await page.fill("#su-password", "longenough1");
       await page.fill("#su-confirm", "longenough1");

@@ -21,7 +21,7 @@ import ResetPassword from "./pages/ResetPassword.jsx";
 import NotFound from "./pages/NotFound.jsx";
 
 import StudentLayout from "./pages/student/StudentLayout.jsx";
-import CurriculumSubjectSelect from "./pages/student/CurriculumSubjectSelect.jsx";
+import SignedInHome from "./components/welcome/SignedInHome.jsx";
 import LearnLayout from "./components/learn/LearnLayout.jsx";
 import LearnCmsHome from "./components/learn/LearnCmsHome.jsx";
 import LearnLessonPage from "./components/learn/LearnLessonPage.jsx";
@@ -34,7 +34,7 @@ import ResourcesCategoryPage from "./pages/student/resources/CategoryPage.jsx";
 import TeacherLayout from "./pages/teacher/TeacherLayout.jsx";
 import TeacherTeach from "./pages/teacher/Teach.jsx";
 
-import { RoleIndexRedirect, RoleIndexResume, LearnIndexResume } from "./lib/lastRoute.jsx";
+import { RoleIndexResume, LearnIndexResume } from "./lib/lastRoute.jsx";
 
 
 function lazyWithChunkRefresh(factory, key) {
@@ -151,7 +151,7 @@ const router = createBrowserRouter([
     path: "/student",
     element: <StudentLayout />,
     children: [
-      { index: true, element: <RoleIndexResume role="student" fallbackElement={<CurriculumSubjectSelect />} /> },
+      { index: true, element: <SignedInHome role="student" /> },
       {
         path: "learn",
         element: <LearnLayout />,
@@ -228,7 +228,7 @@ const router = createBrowserRouter([
     path: "/teacher",
     element: <TeacherLayout />,
     children: [
-      { index: true, element: <RoleIndexRedirect role="teacher" fallback="/teacher/teach" /> },
+      { index: true, element: <SignedInHome role="teacher" /> },
       { path: "teach", element: <TeacherTeach /> },
       { path: "decks/:deckId", element: <Suspense fallback={pageFallback}><DeckEditor  /></Suspense> },
       { path: "classes", element: <Suspense fallback={pageFallback}><TeacherClasses  /></Suspense> },

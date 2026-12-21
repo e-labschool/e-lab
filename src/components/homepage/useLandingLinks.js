@@ -22,3 +22,8 @@ export function scrollToId(id) {
   el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   return true;
 }
+
+/** Explicit learner / educator entry; the existing auth form handles role-specific signup. */
+export function roleEntry(role) {
+  return `/auth?role=${role === "teacher" ? "teacher" : "student"}&tab=create-account`;
+}

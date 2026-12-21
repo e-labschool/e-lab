@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams, useNavigate, useLocation, Link } from "react-router-dom";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2, GraduationCap, Presentation } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useSettings } from "../context/SettingsContext.jsx";
 import Container from "../components/ui/Container.jsx";
 import Wordmark from "../components/layout/Wordmark.jsx";
 import CopyrightNotice from "../components/layout/CopyrightNotice.jsx";
 import Button from "../components/ui/Button.jsx";
-import CountrySelect from "../components/ui/CountrySelect.jsx";
 import SignupConfirmation from "../components/auth/SignupConfirmation.jsx";
-import CurriculumField from "../components/auth/CurriculumField.jsx";
 import TeacherProfileFields from "../components/auth/TeacherProfileFields.jsx";
-import { buildTeacherProfileMetadata, validateTeacherProfile } from "../data/teacherProfile.js";
-import { DEFAULT_CURRICULUM_ID, buildCurriculumMetadata, curriculaForRole } from "../data/curricula.js";
+import { buildTeacherProfileMetadata, cleanSchoolName, SCHOOL_NAME_MAX } from "../data/teacherProfile.js";
+import { validateSignupDetails, buildSignupCourse } from "../data/signupProfile.js";
+import { Required, FieldError, SignupCountry, SignupCourseFields, TeacherCourseFields } from "../components/auth/SignupFields.jsx";
+import "../components/auth/signup.css";
 import { classifySignUp, savePending, loadPending, clearPending } from "../lib/signupFlow.js";
 
 const inputClasses =
@@ -65,6 +65,10 @@ export default function AuthPage() {
   // this tab (sessionStorage) so the user is not dropped back on a blank form.
   const [pending, setPending] = useState(() => loadPending());
   const [prefillEmail, setPrefillEmail] = useState("");
+  // Header role/sign-in links may navigate while this same route is mounted.
+  // Respond to an explicitly changed tab query without clearing pending signup.
+  const tabQuery = searchParams.get("tab");
+  useEffect(() => { setTab(tabQuery === "create-account" ? "create-account" : "sign-in"); }, [tabQuery, location.key]);
 
   // Landing here from the confirmation link (?confirmed=1). Supabase's
   // detectSessionInUrl may already have signed the user in from the link's
@@ -99,6 +103,7 @@ export default function AuthPage() {
     setSearchParams((prev) => {
       const params = new URLSearchParams(prev);
       params.set("role", nextRole);
+      params.set("tab", tab);
       return params;
     });
   }
@@ -121,6 +126,26 @@ export default function AuthPage() {
       </>
     );
   }
+
+  if (tab === "create-account") return (
+    <Container className="py-6 md:py-10">
+      <section className="auth-create-shell" data-role={role}>
+        <aside className="auth-create-art" aria-hidden="true"><div><img src="/branding/e-lab-logo-compact.png" alt="" className="h-11 w-auto rounded-md bg-white p-1"/><h2>{role === "teacher" ? "Bring science to life." : "Start your learning journey."}</h2></div></aside>
+        <div className="auth-create-main">
+          <div className="auth-create-header">
+            <div><h1>Create your {role} account</h1><p className="auth-role-context">{role === "teacher" ? "Teacher Account" : "Student Account"}</p></div>
+            <div className="auth-role-switch" aria-label="Account type">
+              <button type="button" aria-pressed={role==="student"} aria-label="Signing up as a student instead?" onClick={()=>switchRole("student")}><GraduationCap size={19}/>Student</button>
+              <button type="button" aria-pressed={role==="teacher"} aria-label="Signing up as a teacher instead?" onClick={()=>switchRole("teacher")}><Presentation size={18}/>Teacher</button>
+            </div>
+          </div>
+          <CreateAccountForm key={role} role={role} onSignedUpPending={handleSignedUpPending}/>
+          <p className="auth-bottom-link">Already have an account? <button type="button" onClick={()=>setTab("sign-in")}>Sign in</button></p>
+        </div>
+      </section>
+      <CopyrightNotice/>
+    </Container>
+  );
 
   return (
     <>
@@ -244,161 +269,75 @@ function SignInForm({ role, next, onSwitchTab, initialEmail = "", notice = null,
 function CreateAccountForm({ role, onSignedUpPending }) {
   const { signUp, fetchProfile, isConfigured } = useAuth();
   const { settings } = useSettings();
-  const registrationOpen = role === "teacher" ? settings.allow_teacher_registration : settings.allow_student_registration;
+  const teacher=role==="teacher";
+  const registrationOpen = teacher ? settings.allow_teacher_registration : settings.allow_student_registration;
   const navigate = useNavigate();
-  const [fields, setFields] = useState({
-    fullName: "", email: "", password: "", confirmPassword: "",
-    school: "", country: "", classGrade: "",
-  });
-  // Curriculum is required; IB Diploma is preselected so nobody is blocked. Students pick one, teachers one or more
-  // (curriculaForRole enforces that even if the role is switched on this page after choosing).
-  const [curricula, setCurricula] = useState([DEFAULT_CURRICULUM_ID]);
-  const [curriculumOther, setCurriculumOther] = useState("");
-  // Teacher-only extra fields (required school name + professional field). Students never see or send them.
-  const [professionalField, setProfessionalField] = useState("");
-  const [professionalOther, setProfessionalOther] = useState("");
-  const [fieldErrors, setFieldErrors] = useState({});
-  const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(false);
-  // Switching role on this page must not leave teacher-only errors behind.
-  useEffect(() => { setFieldErrors({}); }, [role]);
-
-  function set(key, value) {
-    setFields((prev) => ({ ...prev, [key]: value }));
+  const [fields,setFields]=useState({fullName:"",email:"",password:"",confirmPassword:"",school:"",country:"",classGrade:"",level:""});
+  const [curricula,setCurricula]=useState([]);
+  const [professionalField,setProfessionalField]=useState("");
+  const [subject,setSubject]=useState("");
+  const [teachingLevel,setTeachingLevel]=useState("");
+  const [fieldErrors,setFieldErrors]=useState({});
+  const [error,setError]=useState(null);
+  const [loading,setLoading]=useState(false);
+  const clear=key=>setFieldErrors(prev=>({...prev,[key]:undefined}));
+  function set(key,value){ setFields(prev=>({...prev,[key]:value}));clear(key); }
+  function selectCurricula(ids){
+    if(ids[0]!==curricula[0])setFields(prev=>({...prev,classGrade:"",level:""}));
+    setCurricula(ids);
+    setFieldErrors(prev=>({...prev,curriculum:undefined,classGrade:undefined,level:undefined}));
   }
-
   async function handleSubmit(e) {
-    e.preventDefault();
-    setError(null);
-
-    // Teacher-only: school name + professional field are required (inline messages, focus on the first problem).
-    const teacherErrors = role === "teacher" ? validateTeacherProfile({ school: fields.school, professionalField }) : {};
-    setFieldErrors(teacherErrors);
-    const firstBad = teacherErrors.school ? "su-school" : teacherErrors.professionalField ? "su-prof-field" : null;
-    if (firstBad) {
-      document.getElementById(firstBad)?.focus();
-      return;
-    }
-
-    if (fields.password.length < 8) return setError("Password must be at least 8 characters.");
-    if (fields.password !== fields.confirmPassword) return setError("Passwords don't match.");
-    if (curriculaForRole(role, curricula).length === 0) return setError("Choose a curriculum.");
-
+    e.preventDefault();setError(null);
+    const errors=validateSignupDetails(role,fields,curricula,{professionalField,subject,teachingLevel});
+    setFieldErrors(errors);
+    const ids={school:"su-school",professionalField:"su-prof-field",fullName:"su-name",email:"su-email",country:"su-country",curriculum:"su-curriculum",classGrade:"su-grade",level:"su-level",subject:"su-subject",teachingLevel:"su-teaching-level"};
+    const first=Object.keys(errors)[0];
+    if(first){document.getElementById(ids[first])?.focus();return;}
+    if(fields.password.length<8)return setError("Password must be at least 8 characters.");
+    if(fields.password!==fields.confirmPassword)return setError("Passwords don't match.");
     setLoading(true);
     try {
-      // Sent as Supabase auth user metadata (options.data) — your database
-      // trigger reads this from the new auth.users row and creates the
-      // matching profiles row automatically. The client never writes to
-      // profiles directly on sign-up.
-      const metadata = {
-        full_name: fields.fullName,
-        role,
-        school: fields.school,
-        country: fields.country,
-        // Teacher only: school (trimmed; same key the trigger copies into profiles.school) + professional_field(+_other),
-        // which live in user_metadata only. Display data, never used for access. See docs/TEACHER_SIGNUP_FIELDS.md.
-        ...(role === "teacher" ? buildTeacherProfileMetadata({ school: fields.school, professionalField, other: professionalOther }) : {}),
-        // curriculum (text, copied into profiles.curriculum by the existing trigger), curricula (ids) and, with "Other",
-        // curriculum_other. No database migration: see docs/CURRICULA_AND_LOCKS.md.
-        ...buildCurriculumMetadata(role, curricula, curriculumOther),
-        grade_or_class: fields.classGrade,
+      const metadata={
+        full_name:fields.fullName.trim(),role,school:cleanSchoolName(fields.school),country:fields.country,
+        ...(teacher?buildTeacherProfileMetadata({school:fields.school,professionalField}):{}),
+        ...buildSignupCourse(role,curricula,fields,{subject,teachingLevel}),
       };
-
-      const data = await signUp({ email: fields.email.trim(), password: fields.password, metadata });
-      const { user } = data;
-
-      if (classifySignUp(data) === "signed-in") {
-        // Email confirmation is off for this project — a session exists
-        // immediately, and the trigger has already created the profile
-        // row as part of the same signUp transaction.
-        await fetchProfile(user.id);
-        navigate(`/${role}`, { replace: true });
-        return;
+      const data=await signUp({email:fields.email.trim(),password:fields.password,metadata});
+      if(classifySignUp(data)==="signed-in"){
+        await fetchProfile(data.user.id);
+        navigate(`/${role}`,{replace:true});return;
       }
-
-      // No session: either email confirmation is required (new user) or the
-      // address is already registered (Supabase returns an obfuscated user
-      // with empty `identities` instead of an error). Both deliberately show
-      // the SAME "Check your email" screen, so it never reveals whether an
-      // address has an account. The trigger still fires for new users
-      // (attached to auth.users), so the profile row exists by the time they
-      // confirm and log in.
+      // Keep duplicate-address and confirmation-required responses indistinguishable.
       onSignedUpPending(fields.email.trim());
-    } catch (err) {
-      setError(err.message || "Something went wrong creating your account.");
-    } finally {
-      setLoading(false);
-    }
+    }catch(err){setError(err.message||"Something went wrong creating your account.");}
+    finally{setLoading(false);}
   }
-
-  if (!isConfigured) {
-    return <p className="text-sm text-[var(--color-ink-soft)]">Account creation isn't available yet — e-Lab isn't connected to an authentication service.</p>;
-  }
-
-  if (!registrationOpen) {
-    return (
-      <p className="text-sm text-[var(--color-ink-soft)]">
-        {role === "teacher" ? "Teacher" : "Student"} registration is currently unavailable. Please check back later, or sign in if you already have an account.
-      </p>
-    );
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-      <div>
-        <label className={labelClasses} htmlFor="su-name">Full Name <span className="text-[var(--color-coral)]">*</span></label>
-        <input id="su-name" required className={inputClasses} value={fields.fullName} onChange={(e) => set("fullName", e.target.value)} />
-      </div>
-      <div>
-        <label className={labelClasses} htmlFor="su-email">Email <span className="text-[var(--color-coral)]">*</span></label>
-        <input id="su-email" type="email" required autoComplete="email" className={inputClasses} value={fields.email} onChange={(e) => set("email", e.target.value)} />
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className={labelClasses} htmlFor="su-password">Password <span className="text-[var(--color-coral)]">*</span></label>
-          <PasswordInput id="su-password" value={fields.password} onChange={(e) => set("password", e.target.value)} autoComplete="new-password" />
-        </div>
-        <div>
-          <label className={labelClasses} htmlFor="su-confirm">Confirm Password <span className="text-[var(--color-coral)]">*</span></label>
-          <PasswordInput id="su-confirm" value={fields.confirmPassword} onChange={(e) => set("confirmPassword", e.target.value)} autoComplete="new-password" />
-        </div>
-      </div>
-
-      <div className="border-t border-[var(--color-line)] pt-4">
-        {role === "teacher" ? (
-          <TeacherProfileFields
-            idPrefix="su" school={fields.school} professionalField={professionalField} other={professionalOther} errors={fieldErrors}
-            onSchoolChange={(v) => { set("school", v); setFieldErrors((e) => ({ ...e, school: undefined })); }}
-            onProfessionalFieldChange={(v) => { setProfessionalField(v); setFieldErrors((e) => ({ ...e, professionalField: undefined })); }}
-            onOtherChange={setProfessionalOther}
-          />
-        ) : (
-        <div>
-          <label className={labelClasses} htmlFor="su-school">School</label>
-          <input id="su-school" className={inputClasses} value={fields.school} onChange={(e) => set("school", e.target.value)} />
-        </div>
-        )}
-        <div className="mt-3">
-          <label className={labelClasses} htmlFor="su-country">Country</label>
-          <CountrySelect id="su-country" value={fields.country} onChange={(v) => set("country", v)} />
-        </div>
-        <div className="mt-3">
-          <label className={labelClasses} htmlFor="su-grade">Class</label>
-          <select id="su-grade" className={inputClasses} value={fields.classGrade} onChange={(e) => set("classGrade", e.target.value)}>
-            <option value="">Select class</option>
-            <option value="DP1">DP1</option>
-            <option value="DP2">DP2</option>
-          </select>
-        </div>
-        <div className="mt-3">
-          <CurriculumField role={role} idPrefix="su-curriculum" value={curricula} other={curriculumOther} onChange={setCurricula} onOtherChange={setCurriculumOther} />
-        </div>
-      </div>
-
-      {error && <p role="alert" className="text-xs text-[var(--color-coral)]">{error}</p>}
-      <Button type="submit" className="w-full" disabled={loading}>
-        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create Account"}
-      </Button>
-    </form>
+  if(!isConfigured)return <p>Account creation isn't available yet — e-Lab isn't connected to an authentication service.</p>;
+  if(!registrationOpen)return <p>{teacher?"Teacher":"Student"} registration is currently unavailable. Please check back later, or sign in if you already have an account.</p>;
+  const input=(key,id,label,type="text",autoComplete)=>(
+    <div className="auth-field">
+      <label htmlFor={id}>{label} <Required/></label>
+      <input id={id} type={type} required autoComplete={autoComplete} maxLength={key==="school"?SCHOOL_NAME_MAX:undefined} value={fields[key]} placeholder={key==="school"?"Enter your school's name":undefined} onChange={e=>set(key,e.target.value)} className="auth-input" aria-invalid={fieldErrors[key]?true:undefined} aria-describedby={fieldErrors[key]?id+"-error":undefined}/>
+      <FieldError id={id} message={fieldErrors[key]}/>
+    </div>
   );
+  return <form onSubmit={handleSubmit} className="auth-signup-form" noValidate>
+    <div className="auth-form-pair">{input("fullName","su-name","Full name","text","name")}{input("email","su-email","Email address","email","email")}</div>
+    {teacher ? <>
+      <TeacherProfileFields idPrefix="su" school={fields.school} professionalField={professionalField} errors={fieldErrors} onSchoolChange={v=>set("school",v)} onProfessionalFieldChange={v=>{setProfessionalField(v);clear("professionalField");}} onOtherChange={()=>{}} allowOtherDescription={false} labelClass="auth-label" inputPad="px-3 py-3"/>
+      <SignupCountry value={fields.country} onChange={v=>set("country",v)} error={fieldErrors.country}/>
+      <SignupCourseFields role={role} curricula={curricula} onCurricula={selectCurricula} fields={fields} set={set} errors={fieldErrors}/>
+      <TeacherCourseFields subject={subject} onSubject={v=>{setSubject(v);clear("subject");}} teachingLevel={teachingLevel} onTeachingLevel={v=>{setTeachingLevel(v);clear("teachingLevel");}} errors={fieldErrors}/>
+    </>:<>
+      <div className="auth-form-pair">{input("school","su-school","School name","text","organization")}<SignupCountry value={fields.country} onChange={v=>set("country",v)} error={fieldErrors.country}/></div>
+      <SignupCourseFields role={role} curricula={curricula} onCurricula={selectCurricula} fields={fields} set={set} errors={fieldErrors}/>
+    </>}
+    <div className="auth-form-pair">
+      <div className="auth-field"><label htmlFor="su-password">Password <Required/></label><PasswordInput id="su-password" value={fields.password} onChange={e=>set("password",e.target.value)} autoComplete="new-password" placeholder="At least 8 characters"/></div>
+      <div className="auth-field"><label htmlFor="su-confirm">Confirm password <Required/></label><PasswordInput id="su-confirm" value={fields.confirmPassword} onChange={e=>set("confirmPassword",e.target.value)} autoComplete="new-password" placeholder="Re-enter your password"/></div>
+    </div>
+    {error&&<p role="alert" className="auth-field-error">{error}</p>}
+    <Button type="submit" className="w-full" disabled={loading}>{loading?<Loader2 className="h-4 w-4 animate-spin"/>:"Create Account"}</Button>
+  </form>;
 }

@@ -9,6 +9,8 @@ import TeacherProfileFields from "../auth/TeacherProfileFields.jsx";
 import { buildTeacherProfileMetadata, cleanSchoolName, readTeacherProfile, validateTeacherProfile } from "../../data/teacherProfile.js";
 import { DEFAULT_CURRICULUM_ID, buildCurriculumMetadata, curriculaForRole, readCurricula } from "../../data/curricula.js";
 
+import { signupClassOptions, SUBJECT_OPTIONS, TEACHING_LEVELS, schoolError } from "../../data/signupProfile.js";
+
 function initialsFor(name, email) {
   if (name) {
     const parts = name.trim().split(/\s+/);
@@ -39,6 +41,8 @@ export default function ProfileCard({ role }) {
   const [profField, setProfField] = useState("");
   const [profOther, setProfOther] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
+  const [subject, setSubject] = useState("");
+  const [teachingLevel, setTeachingLevel] = useState("");
 
   if (!profile) return null;
 
@@ -48,7 +52,14 @@ export default function ProfileCard({ role }) {
   // Teacher fields as stored: school from profiles.school (fallback user_metadata.school), professional field from user_metadata.
   const teacherInfo = role === "teacher" ? readTeacherProfile({ userMetadata: user?.user_metadata, profileSchool: profile.school }) : null;
 
+  const editClasses = signupClassOptions(curricula[0]);
+  const studentIb = chosen.ids[0] === "ib-dp" || !chosen.ids.length;
+  const editIb = curricula[0] === "ib-dp";
+
   function startEditing() {
+    setError(null);
+    setSubject(user?.user_metadata?.subject_taught || "");
+    setTeachingLevel(user?.user_metadata?.teaching_level || "");
     if (teacherInfo) { setProfField(teacherInfo.fieldKnown ? teacherInfo.fieldId : ""); setProfOther(teacherInfo.other); setFieldErrors({}); }
     setCurricula(chosen.ids.length ? chosen.ids : [DEFAULT_CURRICULUM_ID]);
     setCurriculumOther(chosen.other);
@@ -59,7 +70,9 @@ export default function ProfileCard({ role }) {
   async function handleSave(e) {
     e.preventDefault();
 
-    if (role === "student" && profile.level && form.level !== profile.level) {
+    if (role === "student" && (profile.school || form.school) && schoolError(form.school)) { setError(schoolError(form.school)); return; }
+    if (role === "student" && editClasses.length && (form.grade_or_class || chosen.ids[0] !== curricula[0]) && !editClasses.includes(form.grade_or_class) && !(chosen.ids[0] === curricula[0] && form.grade_or_class === profile.grade_or_class)) { setError("Choose your class / year."); return; }
+    if (role === "student" && editIb && studentIb && profile.level && form.level !== profile.level) {
       const confirmed = window.confirm(
         `Change your course level from ${profile.level} to ${form.level}? Your existing progress will be kept, but the content available to you will change.`
       );
@@ -86,6 +99,8 @@ export default function ProfileCard({ role }) {
         metaUpdate.curriculum_other = cm.curriculum_other ?? "";
       }
       if (role === "teacher") {
+        if (subject && SUBJECT_OPTIONS.includes(subject) && subject !== user?.user_metadata?.subject_taught) metaUpdate.subject_taught = subject;
+        if (teachingLevel && TEACHING_LEVELS.includes(teachingLevel) && teachingLevel !== user?.user_metadata?.teaching_level) metaUpdate.teaching_level = teachingLevel;
         const t = buildTeacherProfileMetadata({ school: form.school, professionalField: profField, other: profOther });
         const otherText = t.professional_field_other ?? "";
         if (t.professional_field !== teacherInfo.fieldId || otherText !== teacherInfo.other) {
@@ -97,7 +112,7 @@ export default function ProfileCard({ role }) {
       await upsertProfile({
         role,
         full_name: form.full_name,
-        school: role === "teacher" ? cleanSchoolName(form.school) : form.school,
+        school: cleanSchoolName(form.school),
         country: form.country,
         curriculum: cm.curriculum,
         grade_or_class: form.grade_or_class,
@@ -132,8 +147,9 @@ export default function ProfileCard({ role }) {
               ...(role === "teacher" ? [["Professional field", teacherInfo.display || <span key="pf" className="text-[var(--color-ink-faint)]">Not provided yet</span>]] : []),
               ["Country", profile.country || "\u2014"],
               ["Curriculum", <CurriculumChips key="cur" ids={chosen.ids} other={chosen.other} legacyText={chosen.legacyText} />],
-              ...(role === "student" ? [["Level", profile.level === "HL" ? "Higher Level (HL)" : profile.level === "SL" ? "Standard Level (SL)" : "Not selected"]] : []),
-              ["Class", profile.grade_or_class || "\u2014"],
+              ...(role === "teacher" ? [["Subject taught", user?.user_metadata?.subject_taught || "Not provided yet"], ["Teaching level", user?.user_metadata?.teaching_level || "Not provided yet"]] : []),
+              ...(role === "student" && studentIb ? [["Level", profile.level === "HL" ? "Higher Level (HL)" : profile.level === "SL" ? "Standard Level (SL)" : "Not selected"]] : []),
+              ...(role === "student" || profile.grade_or_class ? [["Class", profile.grade_or_class || "\u2014"]] : []),
             ].map(([label, value]) => (
               <div key={label} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                 <dt className="shrink-0 text-[var(--color-ink-faint)]">{label}</dt>
@@ -170,16 +186,29 @@ export default function ProfileCard({ role }) {
             <label className={labelClasses} htmlFor="pc-country">Country</label>
             <CountrySelect id="pc-country" value={form.country || ""} onChange={(v) => setForm({ ...form, country: v })} />
           </div>
-          <div>
-            <label className={labelClasses} htmlFor="pc-grade">Class</label>
+          <CurriculumField role={role} idPrefix="pc-curriculum" value={curricula} other={curriculumOther} onChange={(ids) => {
+            if (role === "student" && ids[0] !== curricula[0]) setForm(prev => ({...prev, grade_or_class:"", level: ids[0] === "ib-dp" ? "" : "SL"}));
+            setCurricula(ids);
+          }} onOtherChange={setCurriculumOther} showHelp={false} />
+          {role === "student" && <div>
+            <label className={labelClasses} htmlFor="pc-grade">Class / year</label>
             <select id="pc-grade" className={inputClasses} value={form.grade_or_class || ""} onChange={(e) => setForm({ ...form, grade_or_class: e.target.value })}>
-              <option value="">Select class</option>
-              <option value="DP1">DP1</option>
-              <option value="DP2">DP2</option>
+              <option value="">Select class / year</option>
+              {editClasses.map(c => <option key={c} value={c}>{c}</option>)}
+              {form.grade_or_class && !editClasses.includes(form.grade_or_class) && <option value={form.grade_or_class}>{form.grade_or_class}</option>}
             </select>
-          </div>
-          <CurriculumField role={role} idPrefix="pc-curriculum" value={curricula} other={curriculumOther} onChange={setCurricula} onOtherChange={setCurriculumOther} showHelp={false} />
-          {role === "student" && (
+          </div>}
+          {role === "teacher" && <>
+            {[["pc-subject","Subject taught",subject,setSubject,SUBJECT_OPTIONS],["pc-teaching-level","Teaching level",teachingLevel,setTeachingLevel,TEACHING_LEVELS]].map(([id,label,value,set,options]) => <div key={id}>
+              <label className={labelClasses} htmlFor={id}>{label}</label>
+              <select id={id} className={inputClasses} value={value} onChange={e=>set(e.target.value)}>
+                <option value="">Select {label.toLowerCase()}</option>
+                {options.map(o=><option key={o} value={o}>{o}</option>)}
+                {value && !options.includes(value) && <option value={value}>{value}</option>}
+              </select>
+            </div>)}
+          </>}
+          {role === "student" && editIb && (
             <div>
               <label className={labelClasses} htmlFor="pc-level">Course Level</label>
               <select

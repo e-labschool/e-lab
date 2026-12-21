@@ -24,7 +24,7 @@ export default function DeckCards({ code = null, heading = true, onEmpty }) {
               <div className="mt-3 flex gap-2">
                 <Link to={`/teacher/decks/${d.id}/present`} className="flex min-h-[44px] items-center gap-1 rounded-lg bg-[var(--color-accent,#1d5fd0)] px-4 text-sm font-semibold text-white"><Play size={15} /> Present</Link>
                 <Link to={`/teacher/decks/${d.id}`} className="flex min-h-[44px] items-center gap-1 rounded-lg border border-[var(--color-line)] px-4 text-sm"><Pencil size={15} /> Edit</Link>
-                <button type="button" className="min-h-[44px] rounded-lg px-3 text-sm text-red-700" onClick={async () => { await deleteCopy(uid, d.id); load(); }}>Delete copy</button>
+                <button type="button" className="min-h-[44px] rounded-lg px-3 text-sm text-[var(--color-coral)]" onClick={async () => { await deleteCopy(uid, d.id); load(); }}>Delete copy</button>
               </div>
             </div>))}
         </div></>)}

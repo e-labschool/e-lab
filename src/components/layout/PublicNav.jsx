@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, Menu, X } from "lucide-react";
+import { ChevronDown, GraduationCap, Menu, Presentation, X } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import AccountMenu from "../auth/AccountMenu.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
-import { scrollToId } from "../homepage/useLandingLinks.js";
+import { roleEntry, scrollToId } from "../homepage/useLandingLinks.js";
 
 // Public-site navigation + auth entry (rendered by Header on every public page).  Links: Simulations, Learn, For
 // teachers, About, Log in, Create free account.  Signed-in students / teachers get their own area's Simulations / Learn
@@ -22,7 +22,7 @@ function useNavItems() {
     { label: "Teach", to: "/teacher/teach" }, { label: "Class planner", to: "/teacher/class-planner" },
     { label: "Question builder", to: "/teacher/question-builder" }, { label: "Simulations", to: "/teacher/simulations" },
   ];
-  return [{ label: "For teachers", to: "/teachers" }, { label: "For students", to: "/#how-it-works" }];
+  return [{ label: "Explore", to: "/#how-it-works" }, { label: "Simulations", to: "/#demo" }];
 }
 
 // Curricula menu: IB is live; the others are shown but not clickable ("Coming soon") while IB launches first.
@@ -61,8 +61,9 @@ function AuthControls({ onNavigate, stacked = false }) {
   if (user) return <AccountMenu />;
   return (
     <div className={stacked ? "flex flex-col gap-2" : "flex items-center gap-2"}>
-      <Link to="/auth" onClick={onNavigate} className="rounded-md border border-[var(--color-ink)]/50 px-3.5 py-1.5 text-center text-sm font-semibold text-[var(--color-ink)] hover:border-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-indigo)]">Log in</Link>
-      <Link to="/auth?tab=create-account" onClick={onNavigate} className="rounded-md bg-[#12172A] px-3.5 py-1.5 text-center text-sm font-semibold text-white hover:bg-[#1F2747] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-indigo)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-paper)] dark:border dark:border-white/25">Sign up</Link>
+      <Link to="/auth" onClick={onNavigate} className="landing-action landing-signin landing-nav-action">Sign in</Link>
+      <Link to={roleEntry("student")} onClick={onNavigate} className="landing-action landing-student landing-nav-action"><GraduationCap size={17} aria-hidden="true" /> I’m a student</Link>
+      <Link to={roleEntry("teacher")} onClick={onNavigate} className="landing-action landing-teacher landing-nav-action"><Presentation size={17} aria-hidden="true" /> I’m a teacher</Link>
     </div>
   );
 }
@@ -86,22 +87,22 @@ export default function PublicNav() {
 
   return (
     <>
-      <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
-        <CurriculaMenu />
+      <nav aria-label="Main" className="hidden items-center gap-0.5 xl:flex">
         {items.map((it) => it.to.includes("#")
           ? <Link key={it.label} to={it.to} onClick={(e) => onItemClick(e, it.to)} className={linkCls}>{it.label}</Link>
           : <NavLink key={it.label} to={it.to} className={linkCls}>{it.label}</NavLink>)}
+        <CurriculaMenu />
       </nav>
       <div className="flex items-center gap-2">
         <ThemeToggle />
-        <div className="hidden md:block"><AuthControls /></div>
+        <div className="hidden xl:block"><AuthControls /></div>
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="public-mobile-menu" aria-label={open ? "Close menu" : "Open menu"}
-          className="rounded-md p-2 text-[var(--color-ink)] hover:bg-[var(--color-line)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-indigo)] md:hidden">
+          className="rounded-md p-2 text-[var(--color-ink)] hover:bg-[var(--color-line)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-indigo)] xl:hidden">
           {open ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
         </button>
       </div>
       {open && (
-        <div id="public-mobile-menu" className="absolute inset-x-0 top-full border-b border-[var(--color-line)] bg-[var(--color-paper)] px-4 py-3 shadow-lg md:hidden">
+        <div id="public-mobile-menu" className="absolute inset-x-0 top-full border-b border-[var(--color-line)] bg-[var(--color-paper)] px-4 py-3 shadow-lg xl:hidden">
           <nav aria-label="Main (mobile)" className="flex flex-col">
             <CurriculaMenu stacked onNavigate={() => setOpen(false)} />
             {items.map((it) => <Link key={it.label} to={it.to} onClick={(e) => onItemClick(e, it.to)} className={`${linkCls} py-2.5`}>{it.label}</Link>)}

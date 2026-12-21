@@ -12,14 +12,14 @@ import { Link } from "react-router-dom";
 // or unconditionally via `onDark` when this Wordmark sits inside a
 // permanently-dark surface (e.g. the app's dark sidebar) regardless of
 // the light/dark theme toggle — those are two independent concerns.
-export default function Wordmark({ className = "", withTagline = false, onDark = false }) {
+export default function Wordmark({ className = "", withTagline = false, onDark = false, to = "/", homeLabel }) {
   return (
-    <Link to="/" className={`group inline-flex flex-col leading-none ${className}`}>
+    <Link to={to} aria-label={homeLabel} className={`group inline-flex flex-col leading-none ${className}`}>
       <span className={`inline-flex items-center rounded-md ${onDark ? "bg-white px-2 py-1" : "dark:bg-white dark:px-2 dark:py-1"}`}>
         <img
-          src="/branding/e-lab-logo.png"
+          src="/branding/e-lab-logo-compact.png"
           alt="e-Lab"
-          className="hidden h-8 w-auto object-contain sm:block"
+          className="hidden h-10 w-auto object-contain sm:block"
         />
         <img
           src="/branding/e-lab-icon.png"

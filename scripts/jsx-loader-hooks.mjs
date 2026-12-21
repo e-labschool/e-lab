@@ -50,6 +50,7 @@ export async function load(url, context, nextLoad) {
     `;
     return { format: "module", source, shortCircuit: true };
   }
+  if (url.endsWith(".css")) return { format: "module", source: "", shortCircuit: true };
   if (url.endsWith(".jsx")) {
     const { transformWithOxc } = await import("vite");
     const source = await readFile(fileURLToPath(url), "utf8");

@@ -147,7 +147,7 @@ export default function ClassPlanWorkspace() {
             <button type="button" className={btn} onClick={() => setDialog("copy")} data-testid="open-copy"><Copy size={15} /> Copy to another class</button>
             <button type="button" className={btn} onClick={() => setDialog("move")}><CalendarDays size={15} /> Move to another date</button>
             <button type="button" className={btn} onClick={async () => { await archiveClassPlan(planId); navigate("/teacher/class-planner"); }}><Archive size={15} /> Archive</button>
-            <button type="button" className={`${btn} text-red-700`} data-testid="delete-lesson" onClick={() => setDialog("delete")}><Trash2 size={15} /> Delete</button>
+            <button type="button" className={`${btn} text-[var(--color-coral)]`} data-testid="delete-lesson" onClick={() => setDialog("delete")}><Trash2 size={15} /> Delete</button>
             {flash && <span className="ml-2 inline-flex items-center gap-1 text-sm font-semibold text-[#085041]" role="status" data-testid="flash"><Check size={15} /> {flash}</span>}
           </div>
         </div>

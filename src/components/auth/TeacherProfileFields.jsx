@@ -12,7 +12,7 @@ const baseInput =
 export default function TeacherProfileFields({
   idPrefix, school, professionalField, other = "", errors = {},
   onSchoolChange, onProfessionalFieldChange, onOtherChange,
-  labelClass = "mb-1.5 block text-xs font-medium text-[var(--color-ink-soft)]", inputPad = "px-3 py-2.5",
+  labelClass = "mb-1.5 block text-xs font-medium text-[var(--color-ink-soft)]", inputPad = "px-3 py-2.5", allowOtherDescription = true,
 }) {
   const schoolId = `${idPrefix}-school`, fieldId = `${idPrefix}-prof-field`, otherId = `${idPrefix}-prof-other`;
   const cls = (bad) => `${baseInput} ${inputPad} ${bad ? "border-[var(--color-coral)]" : "border-[var(--color-line)]"}`;
@@ -23,7 +23,7 @@ export default function TeacherProfileFields({
       <div>
         <label className={labelClass} htmlFor={schoolId}>School name {star}</label>
         <input
-          id={schoolId} name="school" autoComplete="organization" maxLength={SCHOOL_NAME_MAX} aria-required="true"
+          id={schoolId} name="school" autoComplete="organization" maxLength={SCHOOL_NAME_MAX} aria-required="true" required={idPrefix === "su"}
           aria-invalid={errors.school ? "true" : undefined} aria-describedby={errors.school ? `${schoolId}-error` : undefined}
           className={cls(errors.school)} value={school} onChange={(e) => onSchoolChange(e.target.value)}
         />
@@ -32,7 +32,7 @@ export default function TeacherProfileFields({
       <div>
         <label className={labelClass} htmlFor={fieldId}>Professional field {star}</label>
         <select
-          id={fieldId} aria-required="true"
+          id={fieldId} aria-required="true" required={idPrefix === "su"}
           aria-invalid={errors.professionalField ? "true" : undefined} aria-describedby={errors.professionalField ? `${fieldId}-error` : undefined}
           className={cls(errors.professionalField)} value={professionalField} onChange={(e) => onProfessionalFieldChange(e.target.value)}
         >
@@ -41,7 +41,7 @@ export default function TeacherProfileFields({
         </select>
         {err(`${fieldId}-error`, errors.professionalField)}
       </div>
-      {professionalField === OTHER_PROFESSIONAL_FIELD_ID && (
+      {allowOtherDescription && professionalField === OTHER_PROFESSIONAL_FIELD_ID && (
         <div>
           <label className={labelClass} htmlFor={otherId}>Describe your role <span className="font-normal text-[var(--color-ink-faint)]">(optional)</span></label>
           <input id={otherId} maxLength={PROFESSIONAL_OTHER_MAX} className={cls(false)} value={other} onChange={(e) => onOtherChange(e.target.value)} placeholder="e.g. Examiner, Curriculum developer" />

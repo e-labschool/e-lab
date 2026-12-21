@@ -109,11 +109,21 @@ async function mountProfile(role, userMetadata, profileRow) {
 }
 async function unmount() { root.unmount(); await wait(); }
 
+async function fillRequiredDetails() {
+  const choices = [["su-school","Greenfield School"],["su-country","India"],["su-curriculum","ib-dp"],["su-prof-field","chemistry-teacher"],["su-subject","Chemistry"],["su-teaching-level","High school"]];
+  for (const [id, value] of choices) {
+    const el = $("#"+id);
+    if (el && !el.value) await setValue(el,value);
+  }
+  if ($("#su-grade") && !$("#su-grade").value) await setValue($("#su-grade"),$("#su-grade").options[1].value);
+  if ($("#su-level") && !$("#su-level").value) await setValue($("#su-level"),"HL");
+}
 async function fillAndSubmit({ email = "ada@example.com", password = "longenough1", confirm = password } = {}) {
   await setValue($("#su-name"), "Ada Lovelace");
   await setValue($("#su-email"), email);
   await setValue($("#su-password"), password);
   await setValue($("#su-confirm"), confirm);
+  await fillRequiredDetails();
   $("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   await wait(60);
 }
@@ -340,88 +350,81 @@ test("plain /auth shows no confirmed notice", async () => {
 
 // ---- curriculum on the sign-up form ------------------------------------------
 const checkedIds = () => [...document.querySelectorAll('[data-testid="curriculum-field"] input:checked')].map((i) => i.dataset.curriculum);
-test("student sign-up: ONE curriculum (radio group), IB Diploma preselected, required wording and planned content stated", async () => {
-  await mount("/auth?tab=create-account");
-  const field = $('[data-testid="curriculum-field"]');
-  assert.ok(field && field.dataset.role === "student");
-  const inputs = [...field.querySelectorAll("input[type=radio]")];
-  assert.deepEqual(inputs.map((i) => i.dataset.curriculum), CUR.PLATFORM_CURRICULA.map((c) => c.id), "one radio per configured curriculum");
-  assert.equal(field.querySelectorAll("input[type=checkbox]").length, 0);
-  assert.deepEqual(checkedIds(), ["ib-dp"]);
-  assert.match(text('[data-testid="curriculum-help"]'), /Required\. IB Diploma \(DP\) is preselected so nobody is blocked/);
-  assert.match(text('[data-testid="curriculum-field"]'), /Content planned/);
-  await click($('input[data-curriculum="cambridge-igcse"]'));
-  assert.deepEqual(checkedIds(), ["cambridge-igcse"], "radio: choosing another replaces the choice");
+test("student registration: explicit curriculum and dependent class, no default selection", async () => {
+  await mount();
+  assert.deepEqual([...$("#su-curriculum").options].map(o=>o.value), ["","ib-dp","cambridge-igcse","cambridge-as-a-level"]);
+  assert.equal($("#su-curriculum").value,"");
+  assert.equal($("#su-grade").disabled,true);
+  assert.ok($("#su-curriculum").required && $("#su-school").required);
+  await setValue($("#su-curriculum"), "ib-dp");
+  assert.deepEqual([...$("#su-grade").options].map(o=>o.value),["","DP1","DP2"]);
+  await setValue($("#su-grade"),"DP2");
+  await setValue($("#su-level"),"HL");
+  await setValue($("#su-curriculum"),"cambridge-igcse");
+  assert.equal($("#su-grade").value,"");
+  assert.equal($("#su-level"),null);
+  assert.deepEqual([...$("#su-grade").options].map(o=>o.value),["","Grade 9","Grade 10"]);
+  await setValue($("#su-grade"),"Grade 10");
+  await setValue($("#su-curriculum"),"cambridge-as-a-level");
+  assert.deepEqual([...$("#su-grade").options].map(o=>o.value),["","AS Level","A Level"]);
+  assert.equal($("#su-grade").value,"");
+  await setValue($("#su-curriculum"),"ib-dp");
+  assert.equal($("#su-level").value,"","old IB level reset");
   await unmount();
 });
-test("student sign-up submits curriculum metadata (default IB DP keeps the legacy profile text)", async () => {
-  await mount("/auth?tab=create-account");
-  await fillAndSubmit();
-  const d = calls.signUp[0].options.data;
-  assert.deepEqual(d.curricula, ["ib-dp"]);
-  assert.equal(d.curriculum, "IB Diploma Programme", "same string the profiles trigger stored before");
-  assert.equal(d.role, "student"); assert.equal("curriculum_other" in d, false);
-  assert.ok($('[data-testid="signup-confirmation"]'), "confirmation flow unchanged");
+test("student registration: school, country, curriculum, class and IB level required", async () => {
+  await mount();
+  await fillBasics(); await submit();
+  assert.equal(calls.signUp.length,0);
+  for(const id of ["su-school","su-country","su-curriculum"])assert.ok($("#"+id+"-error"),id);
+  await setValue($("#su-school"),"school");
+  await setValue($("#su-country"),"India"); await setValue($("#su-curriculum"),"ib-dp");
+  await submit();
+  assert.match(text("#su-school-error"),/actual school name/);
+  assert.ok($("#su-grade-error") && $("#su-level-error"));
+  await setValue($("#su-school"),"Greenfield School");
+  await fillAndSubmit(); assert.equal(calls.signUp.length,1);
+  assert.equal(calls.signUp[0].options.data.grade_or_class,"DP1");
+  assert.equal(calls.signUp[0].options.data.level,"HL");
+  assert.equal(calls.signUp[0].options.data.curriculum,"IB Diploma Programme");
   await unmount();
 });
-test("student picks Cambridge IGCSE: metadata carries the id and the readable text", async () => {
-  await mount("/auth?tab=create-account");
-  await click($('input[data-curriculum="cambridge-igcse"]'));
-  await fillAndSubmit();
-  assert.deepEqual(calls.signUp[0].options.data.curricula, ["cambridge-igcse"]);
-  assert.equal(calls.signUp[0].options.data.curriculum, "Cambridge IGCSE");
-  await unmount();
-});
-test("teacher sign-up: one OR MORE (checkboxes), IB DP preselected, last box cannot be unticked, role redirect unchanged", async () => {
+for (const [id,grade,profileName] of [["cambridge-igcse","Grade 10","Cambridge IGCSE"],["cambridge-as-a-level","A Level","Cambridge AS & A Level"]]) {
+  test("student registration stores " + grade, async () => {
+    await mount();
+    await setValue($("#su-curriculum"),id); await setValue($("#su-grade"),grade);
+    await fillAndSubmit();
+    const d=calls.signUp[0].options.data;
+    assert.deepEqual(d.curricula,[id]); assert.equal(d.curriculum,profileName);
+    assert.equal(d.grade_or_class,grade);
+    assert.ok($('[data-testid="signup-confirmation"]'));
+    await unmount();
+  });
+}
+test("teacher registration retains multi-curriculum selection and required subject and teaching level", async () => {
   await mount("/auth?tab=create-account&role=teacher");
-  const field = $('[data-testid="curriculum-field"]');
-  assert.equal(field.dataset.role, "teacher");
-  assert.equal(field.querySelectorAll("input[type=radio]").length, 0);
-  assert.deepEqual(checkedIds(), ["ib-dp"]);
-  await click($('input[data-curriculum="ib-dp"]'));
-  assert.deepEqual(checkedIds(), ["ib-dp"], "cannot end up with nothing selected");
+  await setValue($("#su-curriculum"),"ib-dp");
   await click($('input[data-curriculum="cambridge-igcse"]'));
   await click($('input[data-curriculum="cambridge-as-a-level"]'));
-  assert.deepEqual(checkedIds(), ["ib-dp", "cambridge-igcse", "cambridge-as-a-level"]);
+  await fillBasics(); await submit();
+  assert.ok($("#su-subject-error") && $("#su-teaching-level-error"));
+  assert.equal(calls.signUp.length,0);
   script.signUp = async () => ({ data: { user: { id: "u1", identities: [{}] }, session: { access_token: "t" } }, error: null });
-  await setValue($("#su-school"), "Greenfield School");
-  await setValue($("#su-prof-field"), "chemistry-teacher");
   await fillAndSubmit();
   const d = calls.signUp[0].options.data;
-  assert.deepEqual(d.curricula, ["ib-dp", "cambridge-igcse", "cambridge-as-a-level"]);
-  assert.equal(d.curriculum, "IB Diploma Programme, Cambridge IGCSE, Cambridge AS & A Level");
-  assert.equal(d.role, "teacher");
-  assert.ok($('[data-testid="teacher-home"]'), "teacher lands on /teacher");
-  assert.equal(d.school, "Greenfield School"); assert.equal(d.professional_field, "chemistry-teacher");
+  assert.deepEqual(d.curricula, ["ib-dp","cambridge-igcse","cambridge-as-a-level"]);
+  assert.equal(d.subject_taught,"Chemistry"); assert.equal(d.teaching_level,"High school");
+  assert.equal(d.role,"teacher"); assert.ok($('[data-testid="teacher-home"]'));
   await unmount();
 });
-test("'Other' shows an optional free-text name; it is trimmed into curriculum_other; blank is allowed", async () => {
-  await mount("/auth?tab=create-account");
-  assert.equal($("#su-curriculum-other-name"), null);
-  await click($('input[data-curriculum="other"]'));
-  assert.ok($("#su-curriculum-other-name"));
-  await fillAndSubmit();
-  assert.deepEqual(calls.signUp[0].options.data.curricula, ["other"]);
-  assert.equal("curriculum_other" in calls.signUp[0].options.data, false, "blank name is simply omitted");
-  await unmount();
-  sessionStorage.clear(); // the first submit left the "check your email" screen pending
-  await mount("/auth?tab=create-account");
-  await click($('input[data-curriculum="other"]'));
-  await setValue($("#su-curriculum-other-name"), "  Swiss   Matura ");
-  await fillAndSubmit();
-  assert.equal(calls.signUp[0].options.data.curriculum_other, "Swiss Matura");
-  assert.equal(calls.signUp[0].options.data.curriculum, "Other (Swiss Matura)");
-  await unmount();
-});
-test("switching role on the page after choosing several still submits ONE curriculum for a student", async () => {
+test("switching teacher to student resets registration choices", async () => {
   await mount("/auth?tab=create-account&role=teacher");
+  await setValue($("#su-curriculum"),"ib-dp");
   await click($('input[data-curriculum="cambridge-igcse"]'));
-  assert.deepEqual(checkedIds(), ["ib-dp", "cambridge-igcse"]);
-  await click(button("Signing up as a student instead?"));
-  assert.equal($('[data-testid="curriculum-field"]').dataset.role, "student");
-  assert.deepEqual(checkedIds(), ["ib-dp"], "radio group shows a single choice");
-  await fillAndSubmit();
-  assert.deepEqual(calls.signUp[0].options.data.curricula, ["ib-dp"]);
+  await click($('[aria-label="Signing up as a student instead?"]'));
+  assert.equal($("#su-curriculum").value,"");
+  assert.equal($("#su-prof-field"),null);
+  await fillAndSubmit(); assert.deepEqual(calls.signUp[0].options.data.curricula,["ib-dp"]);
   await unmount();
 });
 test("curricula helpers: metadata/readback round-trip, ids validated", () => {
@@ -513,8 +516,8 @@ test("teacher sign-up form: required, accessible school + professional field; st
   await unmount();
   await mount("/auth?tab=create-account");
   assert.equal($("#su-prof-field"), null, "student: no professional field");
-  assert.equal($("#su-school").getAttribute("aria-required"), null, "student school stays optional");
-  assert.equal(text('label[for="su-school"]'), "School");
+  assert.equal($("#su-school").required, true, "student school is mandatory");
+  assert.match(text('label[for="su-school"]'), /School name/);
   await unmount();
 });
 test("teacher: empty submit blocks sign-up with inline messages, aria wiring and focus on the first bad field", async () => {
@@ -531,7 +534,7 @@ test("teacher: empty submit blocks sign-up with inline messages, aria wiring and
   assert.equal($("#su-school-error"), null, "error clears as the user fixes it"); assert.ok($("#su-prof-field-error"));
   await submit();
   assert.equal(calls.signUp.length, 0); assert.ok(document.activeElement === $("#su-prof-field"), "focus moves to the dropdown");
-  await setValue($("#su-prof-field"), "science-teacher"); await submit();
+  await setValue($("#su-prof-field"), "science-teacher"); await fillAndSubmit();
   assert.equal(calls.signUp.length, 1, "valid -> signs up"); assert.ok($('[data-testid="signup-confirmation"]'), "Check your email flow intact");
   await unmount();
 });
@@ -556,35 +559,29 @@ test("teacher payload: trimmed school, professional_field id, existing keys kept
   assert.deepEqual(Object.keys(d).filter((k) => /premium|plan|tier|admin|entitle/i.test(k)), [], "no access-related keys");
   await unmount();
 });
-test("teacher 'Other' professional field: optional trimmed free text, blank allowed, hidden again when another option is chosen", async () => {
+test("teacher Other remains a dropdown selection with no extra text entry", async () => {
   await mount("/auth?tab=create-account&role=teacher");
-  await setValue($("#su-school"), "Greenfield School"); await setValue($("#su-prof-field"), "other");
-  assert.ok($("#su-prof-other")); assert.equal($("#su-prof-other").maxLength, TP.PROFESSIONAL_OTHER_MAX);
-  await setValue($("#su-prof-other"), "  Exam   marker "); await fillAndSubmit();
-  assert.equal(calls.signUp[0].options.data.professional_field, "other"); assert.equal(calls.signUp[0].options.data.professional_field_other, "Exam marker");
-  await unmount(); sessionStorage.clear();
-  await mount("/auth?tab=create-account&role=teacher");
-  await setValue($("#su-school"), "Greenfield School"); await setValue($("#su-prof-field"), "other"); await fillAndSubmit();
-  assert.equal(calls.signUp.length, 1, "blank Other text is accepted"); assert.equal("professional_field_other" in calls.signUp[0].options.data, false);
-  await unmount(); sessionStorage.clear();
-  await mount("/auth?tab=create-account&role=teacher");
-  await setValue($("#su-school"), "Greenfield School"); await setValue($("#su-prof-field"), "other"); await setValue($("#su-prof-other"), "Examiner");
-  await setValue($("#su-prof-field"), "tutor"); assert.equal($("#su-prof-other"), null); await fillAndSubmit();
-  assert.equal("professional_field_other" in calls.signUp[0].options.data, false, "stale Other text is not sent");
+  await setValue($("#su-prof-field"),"other");
+  assert.equal($("#su-prof-other"),null);
+  await fillAndSubmit();
+  assert.equal(calls.signUp[0].options.data.professional_field,"other");
+  assert.equal("professional_field_other" in calls.signUp[0].options.data,false);
   await unmount();
 });
-test("student payload has NO teacher-only keys; student sign-up works with a blank school", async () => {
-  await mount("/auth?tab=create-account"); await fillAndSubmit();
-  const d = calls.signUp[0].options.data;
-  assert.equal(d.role, "student"); assert.equal(d.school, ""); assert.equal("professional_field" in d, false); assert.equal("professional_field_other" in d, false);
+test("student payload contains mandatory school but no teacher-only data", async () => {
+  await mount();
+  await fillAndSubmit();
+  const d=calls.signUp[0].options.data;
+  assert.equal(d.school,"Greenfield School");
+  for(const key of ["professional_field","professional_field_other","subject_taught","teaching_level"]) assert.equal(key in d,false);
   await unmount();
 });
-test("teacher validation runs first; a switch to student clears teacher errors and needs neither field", async () => {
+test("teacher validation clears on role switch, student still needs valid details", async () => {
   await mount("/auth?tab=create-account&role=teacher");
   await fillBasics(); await submit(); assert.ok($("#su-school-error"));
-  await click(button("Signing up as a student instead?"));
-  assert.equal($("#su-school-error"), null); assert.equal($("#su-prof-field"), null);
-  await submit(); assert.equal(calls.signUp.length, 1); assert.equal(calls.signUp[0].options.data.role, "student");
+  await click($('[aria-label="Signing up as a student instead?"]'));
+  assert.equal($("#su-school-error"),null); assert.equal($("#su-prof-field"),null);
+  await fillAndSubmit(); assert.equal(calls.signUp[0].options.data.role,"student");
   await unmount();
 });
 test("password rules still apply to teachers once the fields are valid", async () => {
@@ -647,6 +644,59 @@ test("teacher stored professional_field no longer in the list: shown as plain te
   await unmount();
 });
 
+test("IGCSE profile edit retains class choices and hides IB study level", async () => {
+  await mountProfile("student", {curricula:["cambridge-igcse"]}, {curriculum:"Cambridge IGCSE", grade_or_class:"Grade 9", school:"Greenfield School"});
+  assert.equal(rowValue("Class"),"Grade 9"); assert.equal(rowValue("Level"),null);
+  await click(button("Edit Profile"));
+  assert.deepEqual([...$("#pc-grade").options].map(o=>o.value),["","Grade 9","Grade 10"]);
+  assert.equal($("#pc-level"),null);
+  await setValue($("#pc-grade"),"Grade 10"); await submit();
+  assert.equal(calls.profileUpdate[0].grade_or_class,"Grade 10");
+  await unmount();
+});
+// Actual protected layout and welcome screen, with mock Supabase.
+const { ThemeProvider } = await import("../src/context/ThemeContext.jsx");
+const { DisplaySettingsProvider } = await import("../src/context/DisplaySettingsContext.jsx");
+const { default: PortalLayout } = await import("../src/components/layout/AppSidebarLayout.jsx");
+const { default: SignedInHome } = await import("../src/components/welcome/SignedInHome.jsx");
+const { portalTabs } = await import("../src/data/portalNavigation.js");
+for (const role of ["student","teacher"]) test(role + " welcome dashboard shares header and logo/home returns from every tab", async () => {
+  globalThis.__profileRow={id:"u1",full_name:"Ebenezer Paul",role,status:"active",level:"HL",curriculum:"IB Diploma Programme",grade_or_class:"DP2"};
+  installSupabase({user:{id:"u1",email:"example@example.com",user_metadata:{subject_taught:"Chemistry"}},access_token:"t"});
+  document.getElementById("root").innerHTML="";
+  root=createRoot(document.getElementById("root"));
+  const h=React.createElement;
+  const tabs=portalTabs(role);
+  root.render(h(MemoryRouter,{initialEntries:["/"+role]},
+    h(ThemeProvider,null,h(SettingsProvider,null,h(AuthProvider,null,h(DisplaySettingsProvider,null,
+      h(Routes,null,
+        h(Route,{path:"/"+role,element:h(PortalLayout,{role,tabs})},
+          h(Route,{index:true,element:h(SignedInHome,{role})}),
+          ...tabs.map(tab=>h(Route,{key:tab.to,path:tab.to.slice(role.length+2)+"/*",element:h("div",{"data-section":tab.label},tab.label)}))
+        )
+      )
+    ))))));
+  await wait(150);
+  assert.equal(text("#home-title"),"Welcome, Ebenezer!");
+  assert.equal(document.querySelectorAll('[data-testid="portal-header"]').length,1);
+  assert.deepEqual([...document.querySelectorAll(".portal-nav a")].map(a=>a.getAttribute("href")),tabs.map(t=>t.to));
+  assert.deepEqual([...document.querySelectorAll('[data-testid="welcome-card"]')].map(a=>a.getAttribute("href")),tabs.map(t=>t.to));
+  const sameHeader=$(".portal-header");
+  for (let i=0;i<tabs.length;i++) {
+    const tab=tabs[i];
+    await click($(`.portal-nav a[href="${tab.to}"]`));
+    assert.equal($(".portal-header"),sameHeader,"header stays mounted");
+    assert.equal($(".portal-tab.is-active").getAttribute("href"),tab.to);
+    assert.ok($(`[data-section="${tab.label}"]`));
+    await click(i%2?$('[aria-label="e-Lab home"]'):$('[aria-label="Home"]'));
+    assert.equal(text("#home-title"),"Welcome, Ebenezer!");
+  }
+  await click($('[aria-label="Switch to dark mode"]'));
+  assert.ok(document.documentElement.classList.contains("dark"));
+  await click($('[aria-label="Switch to light mode"]'));
+  assert.ok(!document.documentElement.classList.contains("dark"));
+  await unmount();
+});
 for (const { name, fn } of tests) {
   sessionStorage.clear();
   try { await fn(); console.log(`  PASS  ${name}`); passed++; }

@@ -116,10 +116,10 @@ await test("every live simulation has a thumbnail file under public/ (< 60 KB); 
   }
   assert.ok(cat.SIMULATION_CATALOGUE.filter((e) => !cat.isLive(e)).every((e) => e.thumbnail === null));
 });
-await test("featured set: VSEPR, Heating Curve, Hybridisation now; Electron Configuration is not featured", () => {
+await test("featured set: Voltaic Cell, VSEPR, Heating Curve, Hybridisation now; Electron Configuration is not featured", () => {
   const f = cat.getFeaturedSimulations();
   assert.equal(cat.FEATURE_WHEN_READY, false, "FEATURE_WHEN_READY is off until the rebuilds land (flip it, then update this test)");
-  assert.deepEqual(f.map((e) => e.id), ["vsepr-explorer-3d", "phase-change-heating-curve", "hybridisation-explorer"]);
+  assert.deepEqual(f.map((e) => e.id), ["voltaic-cell", "vsepr-explorer-3d", "phase-change-heating-curve", "hybridisation-explorer"]);
   assert.ok(!f.some((e) => e.id === "electron-configuration"));
   assert.equal(cat.getCatalogueEntry("electron-configuration").featured, false);
   // the owner's four 'when ready' sims stay fully live and openable, just not featured yet

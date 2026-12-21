@@ -1,5 +1,5 @@
 // jsdom tests for the "Draw a structure" answer box and its read-only viewer:  node scripts/test-molecule-ui.mjs
-import fs from "node:fs"; import { JSDOM } from "jsdom"; import { register } from "node:module";
+import { JSDOM } from "jsdom"; import { register } from "node:module";
 const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: "http://localhost/", pretendToBeVisual: true });
 for (const k of ["window", "document", "HTMLElement", "HTMLInputElement", "Node", "MouseEvent", "Event", "MutationObserver", "getComputedStyle"]) { try { globalThis[k] = dom.window[k]; } catch { Object.defineProperty(globalThis, k, { value: dom.window[k], configurable: true }); } }
 globalThis.IS_REACT_ACT_ENVIRONMENT = false;
@@ -38,7 +38,11 @@ await dragTo(320, 120, 360, 160); ok(document.querySelector('[data-testid="mol-i
 const note = document.querySelector('[data-testid="mol-note"]'); Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value").set.call(note, "ethanol"); note.dispatchEvent(new dom.window.Event("input", { bubbles: true })); await wait();
 ok(value.note === "ethanol" && value.atoms.length > 0, "typed name is kept alongside the drawing");
 // viewer
-const eth = JSON.parse(fs.readFileSync("/home/claude/s12/e-lab_NEW_QUESTIONS_DRAW_15_import.json"))[0].correctAnswerData.structure;
+// Self-contained ethanol fixture; the original external developer file is not part of the project.
+let eth = M.emptyMolecule();
+for (const [el,x] of [["C",200],["C",240],["O",280]]) eth=M.addAtom(eth,el,x,200);
+eth=M.bondAtoms(eth,eth.atoms[0].id,eth.atoms[1].id);
+eth=M.bondAtoms(eth,eth.atoms[1].id,eth.atoms[2].id);
 const html = renderToStaticMarkup(React.createElement(MoleculeView, { molecule: eth }));
 ok(html.includes("<svg") && html.includes(">OH<"), "viewer draws ethanol with an OH label");
 ok(renderToStaticMarkup(React.createElement(MoleculeView, { molecule: { atoms: [], bonds: [] } })) === "" && renderToStaticMarkup(React.createElement(MoleculeView, { molecule: "junk" })) === "", "viewer shows nothing for an empty or invalid drawing");

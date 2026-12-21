@@ -22,6 +22,9 @@ dom.window.matchMedia = () => ({ get matches() { return dom.window.__reduced ===
 globalThis.IS_REACT_ACT_ENVIRONMENT = false;
 register("./jsx-loader-hooks.mjs", import.meta.url);
 register("./image-viewer-loader-hooks.mjs", import.meta.url);
+// This unit suite tests engine configuration after authorization. The gate is
+// independently exercised by verify-security-batch4.mjs with real route trees.
+register("./harness/authorized-simulation-test-loader.mjs", import.meta.url);
 
 const React = (await import("react")).default;
 const { createRoot } = await import("react-dom/client");

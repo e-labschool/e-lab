@@ -5,7 +5,7 @@
 // Viewports: 320x640, 390x844, 1366x768, 1920x1080; light + dark. Screenshots are written for human review.
 // Honest limits: mocked network (no real signUp, trigger, RLS or email); Chromium only; only geometry, contrast of the error
 // text, labels/ARIA, focus and the request payloads are asserted - visual polish is judged from the screenshots.
-import { chromium } from "/opt/node-tools/node_modules/playwright/index.mjs";
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "/opt/node-tools/node_modules/playwright/index.mjs");
 import fs from "node:fs";
 import net from "node:net";
 import { spawn } from "node:child_process";
@@ -124,13 +124,14 @@ try {
       await geometry(page, `${tag} errors`); await shot("1-errors");
       await page.fill("#su-school", "   Greenfield   International School  ");
       await page.selectOption("#su-prof-field", "other");
-      check(await page.isVisible("#su-prof-other"), `${tag}: Other reveals the optional free-text field`);
-      await page.fill("#su-prof-other", "Examiner");
+      check(await page.locator("#su-prof-other").count() === 0, `${tag}: Other is a dropdown choice without additional typing`);
+      await page.selectOption("#su-country","India"); await page.selectOption("#su-curriculum","ib-dp");
+      await page.selectOption("#su-subject","Chemistry"); await page.selectOption("#su-teaching-level","High school");
       await geometry(page, `${tag} filled`); await shot("2-filled");
       await page.click('button[type="submit"]');
       await page.waitForSelector('[data-testid="signup-confirmation"]');
       const d = db.signUps[0]?.data ?? {};
-      check(d.school === "Greenfield International School" && d.professional_field === "other" && d.professional_field_other === "Examiner", `${tag}: payload ${JSON.stringify({ s: d.school, f: d.professional_field, o: d.professional_field_other })}`);
+      check(d.school === "Greenfield International School" && d.professional_field === "other" && !("professional_field_other" in d) && d.subject_taught === "Chemistry" && d.teaching_level === "High school", `${tag}: payload ${JSON.stringify({ s: d.school, f: d.professional_field, o: d.professional_field_other })}`);
       check(d.role === "teacher" && Array.isArray(d.curricula) && d.curriculum === "IB Diploma Programme", `${tag}: role + curriculum metadata unchanged`);
       check(await page.textContent("h1") === "Check your email", `${tag}: 'Check your email' flow intact`);
     });
@@ -138,12 +139,14 @@ try {
     await session({ w, h, theme, name: "signup-student", signedIn: false }, async ({ page, db, tag, shot }) => {
       await goto(page, "/auth?tab=create-account&role=student", theme);
       await page.waitForSelector("#su-school");
-      check(await page.locator("#su-prof-field").count() === 0 && (await page.textContent('label[for="su-school"]')).trim() === "School", `${tag}: student form has no teacher fields; School stays optional`);
+      check(await page.locator("#su-prof-field").count() === 0 && await page.locator("#su-school").evaluate(e=>e.required), `${tag}: student form has no teacher fields; School is mandatory`);
       await geometry(page, `${tag} form`);
       await page.fill("#su-name", "Stu Dent"); await page.fill("#su-email", "stu@example.com"); await page.fill("#su-password", "longenough1"); await page.fill("#su-confirm", "longenough1");
+      await page.fill("#su-school","Greenfield School"); await page.selectOption("#su-country","India");
+      await page.selectOption("#su-curriculum","cambridge-igcse"); await page.selectOption("#su-grade","Grade 10");
       await page.click('button[type="submit"]'); await page.waitForSelector('[data-testid="signup-confirmation"]');
       const d = db.signUps[0]?.data ?? {};
-      check(d.role === "student" && !("professional_field" in d) && d.school === "", `${tag}: student payload has no teacher keys`);
+      check(d.role === "student" && !("professional_field" in d) && d.school === "Greenfield School" && d.grade_or_class === "Grade 10", `${tag}: student payload has no teacher keys`);
       if (w === 1366 || w === 320) await shot("0-student");
     });
     // ---------------------------------------------------------------- teacher profile

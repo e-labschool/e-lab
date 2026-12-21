@@ -10,8 +10,8 @@ import { CIE_LEVELS, loadCieLevel, saveCieLevel } from "../../lib/cambridgeStude
 // Learn for AS & A Level students: the 9701 topics for their level, each sub-topic with the simulations that fit it.
 // Lessons for 9701 are not written yet, and the page says so plainly instead of hiding the gap.
 export default function CambridgeLearnHome() {
-  const { user } = useAuth();
-  const [level, setLevel] = useState(() => loadCieLevel(user?.id)); const [open, setOpen] = useState({});
+  const { user, profile } = useAuth();
+  const [level, setLevel] = useState(() => loadCieLevel(user?.id, profile)); const [open, setOpen] = useState({});
   const topics = useMemo(() => CIE_TOPICS.filter((t) => t.level === level), [level]);
   const pick = (l) => { setLevel(l); saveCieLevel(user?.id, l); setOpen({}); };
   return (

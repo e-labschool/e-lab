@@ -30,15 +30,15 @@
   /* ---- Brand accents (shared both modes) ---- */
   --color-indigo: #3654D6;
   --color-indigo-soft: #EAEDFB;
-  --color-amber: #C96A21;
+  --color-amber: #9B4A14;
   --color-amber-soft: #FBF0E4;
-  --color-teal: #2B7A6E;
+  --color-teal: #226B60;
   --color-teal-soft: #E7F3F0;
   --color-violet: #7A4FB0;
   --color-violet-soft: #F0EAF8;
-  --color-green: #4B7A3D;
+  --color-green: #416B35;
   --color-green-soft: #EDF3E9;
-  --color-coral: #B85C4A;
+  --color-coral: #A34231;
   --color-coral-soft: #F8ECE9;
 
   /* ---- Student Learn lesson title ----
@@ -89,14 +89,14 @@
 
 /* ---- Dark mode overrides ---- */
 .dark {
-  --color-paper: #0C0F14;
-  --color-paper-raised: #12161D;
+  --color-paper: #10141C;
+  --color-paper-raised: #18212D;
   --color-ink: #EDEEF0;
   --color-ink-soft: #A6ACB8;
-  --color-ink-faint: #8189A0; /* lightened from #666D7A — was 3.69:1 vs dark paper, now 5.5:1 */
-  --color-line: #262B34;
+  --color-ink-faint: #A0ABC0; /* lightened from #666D7A — was 3.69:1 vs dark paper, now 5.5:1 */
+  --color-line: #374254;
 
-  --color-indigo: #6C86EE;
+  --color-indigo: #91A8FF;
   --color-indigo-soft: #1B2140;
   --color-amber: #E2872F;
   --color-amber-soft: #2E2113;
@@ -208,13 +208,13 @@ body {
   --color-line: #DCE1F0;
   --color-indigo: #3654D6;
   --color-indigo-soft: #EAEDFB;
-  --color-amber: #C96A21;
+  --color-amber: #9B4A14;
   --color-amber-soft: #FBF0E4;
-  --color-teal: #2B7A6E;
+  --color-teal: #226B60;
   --color-teal-soft: #E7F3F0;
   --color-violet: #7A4FB0;
   --color-violet-soft: #F0EAF8;
-  --color-coral: #B85C4A;
+  --color-coral: #A34231;
   --color-coral-soft: #F8ECE9;
   color-scheme: light;
   color: #12161C;
@@ -317,3 +317,124 @@ body {
 
 /* Compact lists (src/components/admin/CompactRow.jsx): while a row is being dragged, the "insert here" hover zones must not steal the drop. */
 [data-compact-list]:has([data-dragging]) [data-insert-slot] * { pointer-events: none !important; }
+
+/* Premium public entry: use semantic surfaces, keeping the original brand
+   assets and the existing protected simulation / auth routes. */
+:root {
+  --landing-heading: #0B254C;
+  --landing-blue: #1257D5;
+  --landing-blue-fill: #1454D2;
+  --landing-blue-hover: #1046B5;
+  --landing-teacher-fill: #E0F3EE;
+  --landing-teacher-ink: #075D54;
+  --landing-teacher-border: #85BEB4;
+  --landing-hero-bg: #F8FAFD;
+  --landing-glow: #E4EEFD;
+  --landing-student-card: #F2F6FE;
+  --landing-teacher-card: #EDF8F5;
+  --landing-demo-outline: #D2E0F5;
+  --landing-demo-shadow: 0 15px 34px -15px #284D852F;
+  --color-control-line: #8993AC;
+  --color-action-indigo: #2647C4;
+  --color-action-teal: #17685E;
+  --color-action-amber: #9A4814;
+  --color-action-green: #39652F;
+  --color-action-violet: #654095;
+  --color-action-coral: #A44232;
+}
+.dark {
+  --landing-heading: #F2F6FF;
+  --landing-blue: #A6BDFF;
+  --landing-blue-fill: #3559D5;
+  --landing-blue-hover: #2C4EC5;
+  --landing-teacher-fill: #183E37;
+  --landing-teacher-ink: #A2E9D9;
+  --landing-teacher-border: #4A9486;
+  --landing-hero-bg: #101721;
+  --landing-glow: #1D2F4F;
+  --landing-student-card: #17243B;
+  --landing-teacher-card: #142D29;
+  --landing-demo-outline: #354B71;
+  --landing-demo-shadow: 0 16px 32px -12px #0008;
+  --color-control-line: #68758A;
+  --color-action-indigo: #3559D5;
+  --color-action-teal: #20776A;
+  --color-action-amber: #A6531B;
+  --color-action-green: #47763B;
+  --color-action-violet: #7954AB;
+  --color-action-coral: #AB493A;
+}
+/* Locally white scientific/document surfaces must remain light even under
+   .dark; these overrides do not recolour slides, images or atoms. */
+.light-surface {
+  --color-control-line: #8993AC;
+  --color-action-indigo: #2647C4;
+  --color-action-teal: #17685E;
+  --color-action-amber: #9A4814;
+  --color-action-green: #39652F;
+  --color-action-violet: #654095;
+  --color-action-coral: #A44232;
+}
+.landing-hero { background: radial-gradient(ellipse at 83% 34%, var(--landing-glow), transparent 60%), var(--landing-hero-bg); }
+.landing-benefits { background: var(--color-paper-raised); }
+.landing-action {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  min-height: 48px; padding: .75rem 1.25rem; border-radius: 11px;
+  border: 1px solid transparent; font-size: 1rem; font-weight: 650;
+  line-height: 1.2; text-align: center; transition: background-color .15s, border-color .15s, box-shadow .15s, transform .15s;
+}
+.landing-nav-action { min-height: 40px; padding: .55rem .85rem; font-size: .875rem; white-space: nowrap; }
+.landing-student { color: #fff; background: var(--landing-blue-fill); border-color: var(--landing-blue-fill); box-shadow: 0 5px 12px -5px #174EBC80; }
+.landing-student:hover { background: var(--landing-blue-hover); border-color: var(--landing-blue-hover); }
+.landing-teacher { color: var(--landing-teacher-ink); background: var(--landing-teacher-fill); border-color: var(--landing-teacher-border); }
+.landing-teacher:hover { border-color: var(--landing-teacher-ink); box-shadow: 0 3px 12px -7px currentColor; }
+.landing-signin { color: var(--landing-heading); background: var(--color-paper-raised); border-color: var(--color-control-line); }
+.landing-signin:hover { background: var(--color-indigo-soft); border-color: var(--landing-blue); }
+.landing-action:focus-visible, .landing-audience:focus-visible { outline: 2px solid var(--landing-blue); outline-offset: 3px; }
+.landing-action:active { transform: translateY(1px); }
+.landing-demo { outline: 8px solid var(--landing-demo-outline); box-shadow: var(--landing-demo-shadow); margin: 8px; }
+.landing-audience {
+  display: flex; align-items: flex-start; gap: .9rem; padding: 1.25rem;
+  border: 1px solid var(--landing-demo-outline); border-radius: 15px;
+  background: var(--landing-student-card); transition: border-color .15s, box-shadow .15s;
+}
+.landing-audience-teacher { background: var(--landing-teacher-card); border-color: var(--landing-teacher-border); }
+.landing-audience-icon { flex-shrink: 0; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 11px; background: var(--color-indigo-soft); color: var(--landing-blue); }
+.landing-audience-teacher .landing-audience-icon { background: var(--landing-teacher-fill); color: var(--landing-teacher-ink); }
+.landing-audience:hover { border-color: var(--landing-blue); box-shadow: var(--landing-demo-shadow); }
+.landing-audience-teacher:hover { border-color: var(--landing-teacher-ink); }
+.landing-audience-arrow { color: var(--color-ink-soft); align-self: center; }
+
+/* Palette-aware control borders, distinct from subtle decorative lines.
+   Target controls only, never graphs/illustrations/document borders. */
+:where(button, a, input, select, textarea, summary, [role="button"], [role="tab"])[class~="border-[var(--color-line)]"]:not(:disabled):not([aria-disabled="true"]) {
+  border-color: var(--color-control-line);
+}
+:where(button, a, input, select, textarea, summary, [role="button"], [role="tab"]):focus-visible {
+  outline: 2px solid var(--color-indigo);
+  outline-offset: 2px;
+}
+/* Old filled controls used a theme-adaptive text accent as the fill while
+   hard-coding white letters. Map just the explicit solid-fill + white-text
+   combination onto accessible action colours, including old editor tools.
+   Do not apply it to intentional scientific light/dark presentation stages. */
+:is([class~="bg-[var(--color-indigo)]"],[class~="!bg-[var(--color-indigo)]"]):is([class~="text-white"],[class~="!text-white"]) { background-color: var(--color-action-indigo); color: #fff; }
+[class~="!bg-[var(--color-indigo)]"]:is([class~="text-white"],[class~="!text-white"]) { background-color: var(--color-action-indigo) !important; }
+:is([class~="bg-[var(--color-teal)]"],[class~="!bg-[var(--color-teal)]"]):is([class~="text-white"],[class~="!text-white"]) { background-color: var(--color-action-teal); color: #fff; }
+[class~="!bg-[var(--color-teal)]"]:is([class~="text-white"],[class~="!text-white"]) { background-color: var(--color-action-teal) !important; }
+:is([class~="bg-[var(--color-amber)]"],[class~="!bg-[var(--color-amber)]"]):is([class~="text-white"],[class~="!text-white"]) { background-color: var(--color-action-amber); color: #fff; }
+[class~="!bg-[var(--color-amber)]"]:is([class~="text-white"],[class~="!text-white"]) { background-color: var(--color-action-amber) !important; }
+:is([class~="bg-[var(--color-green)]"],[class~="!bg-[var(--color-green)]"]):is([class~="text-white"],[class~="!text-white"]) { background-color: var(--color-action-green); color: #fff; }
+[class~="!bg-[var(--color-green)]"]:is([class~="text-white"],[class~="!text-white"]) { background-color: var(--color-action-green) !important; }
+:is([class~="bg-[var(--color-violet)]"],[class~="!bg-[var(--color-violet)]"]):is([class~="text-white"],[class~="!text-white"]) { background-color: var(--color-action-violet); color: #fff; }
+[class~="!bg-[var(--color-violet)]"]:is([class~="text-white"],[class~="!text-white"]) { background-color: var(--color-action-violet) !important; }
+:is([class~="bg-[var(--color-coral)]"],[class~="!bg-[var(--color-coral)]"]):is([class~="text-white"],[class~="!text-white"]) { background-color: var(--color-action-coral); color: #fff; }
+[class~="!bg-[var(--color-coral)]"]:is([class~="text-white"],[class~="!text-white"]) { background-color: var(--color-action-coral) !important; }
+:is([class~="bg-[var(--color-ink)]"],[class~="!bg-[var(--color-ink)]"]):is([class~="text-white"],[class~="!text-white"]) { background-color: var(--color-action-indigo); color: #fff; }
+[class~="!bg-[var(--color-ink)]"]:is([class~="text-white"],[class~="!text-white"]) { background-color: var(--color-action-indigo) !important; }
+
+/* Ensure deep solid controls remain recognisable on the dark app surface. */
+.dark :where(button,a)[class~="bg-[#12172A]"][class~="text-white"],
+.dark :where(button,a)[class~="bg-[#2647C4]"][class~="text-white"] { border-color: #7187DB; }
+.dark :where(button,a)[class~="bg-[var(--color-end-unit-finish)]"][class~="text-white"] { color: #101A10; }
+.dark :where(button,a)[class~="bg-[var(--color-end-unit-finish)]"][class~="text-white"]:hover { color: #101A10; }

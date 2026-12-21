@@ -34,7 +34,7 @@ export default function WelcomeTabs() {
   const sim = useMemo(() => pick(getLiveSimulations()), []);
   const concept = useMemo(() => pick(getAllConcepts()), []);
   const q = useMemo(() => pick(SAMPLE_QUESTIONS), []);
-  const join = "/auth?tab=create-account";
+  const join = `/auth?role=${role}&tab=create-account`;
   const tab = (id, label) => (
     <button type="button" role="tab" aria-selected={role === id} onClick={() => setRole(id)} data-role-tab={id}
       className={`rounded-full px-6 py-2.5 text-sm font-semibold transition-colors ${role === id ? "bg-[var(--color-indigo)] text-white shadow" : "text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]"}`}>{label}</button>
@@ -48,7 +48,7 @@ export default function WelcomeTabs() {
 
         {role === "student" ? (
           <div className="mt-6" data-panel="student">
-            <Row n="1" tone="indigo" title="Try a simulation" text="Change the variables, watch the particles respond and see the graph move. No sign-up needed." to="/student/simulations" cta="Open simulations">
+            <Row n="1" tone="indigo" title="Try a simulation" text="Change the variables, watch the particles respond and see the graph move. Sign in to start experimenting." to="/student/simulations" cta="Open simulations">
               <SimulationThumb id={sim.id} src={sim.thumbnail} label={sim.label} className="max-h-[300px] rounded-lg" />
               <p className="mt-3 text-sm font-semibold text-[var(--color-ink)]">{sim.label}</p>
             </Row>
@@ -67,10 +67,10 @@ export default function WelcomeTabs() {
           </div>
         ) : (
           <div className="mt-6" data-panel="teacher">
-            <Row n="1" tone="indigo" title="Plan your lessons" text="Pick the syllabus statements, see matching simulations and resources, and build a lesson in minutes." to="/teacher/class-planner" cta="Open the planner">
+            <Row n="1" tone="indigo" title="Open a ready-to-teach lesson or plan ahead" text="Open the Lesson Library to teach instantly, or schedule a session using Class Planner." to="/teacher/teach" cta="Open Teach">
               <img src="/landing/teacher-simulations.webp" alt="Teacher simulation library" loading="lazy" className="w-full rounded-lg" />
             </Row>
-            <Row n="2" tone="amber" title="Build question papers" text="Choose topics, level and marks, then export a ready paper with its mark scheme." to="/teacher" cta="Open the question builder" flip>
+            <Row n="2" tone="amber" title="Build question papers" text="Choose topics, level and marks, then export a ready paper with its mark scheme." to="/teacher/question-builder" cta="Open the question builder" flip>
               <img src="/landing/assess.webp" alt="Question builder" loading="lazy" className="w-full rounded-lg" />
             </Row>
             <Row n="3" tone="teal" title="Use simulations in class" text="Project a simulation, or set one as homework. Every simulation shows live readings." to="/teacher/simulations" cta="Browse simulations">

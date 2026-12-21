@@ -86,6 +86,7 @@
     "verify:resource-actions": "node scripts/verify-resource-view-download.mjs",
     "test:access-policy": "node scripts/test-access-policy.mjs",
     "test:simulation-library": "node scripts/test-simulation-library.mjs",
+    "verify:premium-theme": "node scripts/verify-premium-theme.mjs",
     "verify:platform": "node scripts/verify-platform-simulations.mjs",
     "capture:thumbs": "node scripts/capture-sim-thumbs.mjs",
     "test:heating-cooling": "node scripts/test-heating-cooling-curve.mjs",

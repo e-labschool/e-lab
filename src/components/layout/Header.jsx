@@ -8,8 +8,8 @@ import PublicNav from "./PublicNav.jsx";
 // not nested under Shell — see router.jsx.  Navigation, theme toggle and the auth entry live in PublicNav.
 export default function Header() {
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--color-line)] bg-[var(--color-paper)]/90 backdrop-blur">
-      <Container className="relative flex h-16 items-center justify-between gap-4">
+    <header className="sticky top-0 z-40 border-b border-[var(--color-line)] bg-[var(--color-paper-raised)]/95 backdrop-blur">
+      <Container className="relative flex h-[72px] items-center justify-between gap-4">
         <Wordmark />
         <PublicNav />
       </Container>

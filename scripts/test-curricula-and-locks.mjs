@@ -193,7 +193,7 @@ await test("the Access-level dropdowns are gone; one lock toggle per live simula
   const locks = $$("[data-lock-toggle]");
   assert.equal(locks.length, live.length);
   assert.ok(locks.every((b) => b.getAttribute("aria-pressed") === "false" && !b.disabled));
-  assert.match(norm($('[data-testid="lock-help"]').textContent), /Locks only take effect when Premium is switched on .* right now everything is free for everyone/);
+  assert.match(norm($('[data-testid="lock-help"]').textContent), /Locks only take effect when Premium is switched on .* registered users can open free catalogue simulations/);
   assert.match(norm($("[data-banner='all-free']").textContent), /Everything is currently free for everyone/);
   assert.ok(/Premium lock/.test($("[data-sim-table]").getAttribute("aria-label")), "CHANGED: compact list (was a table with a thead)");
 });

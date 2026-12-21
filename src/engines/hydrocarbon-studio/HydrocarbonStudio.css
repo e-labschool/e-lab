@@ -58,7 +58,7 @@
 .hc-seg { display: inline-flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--hc-line); border-radius: 10px; overflow: hidden; background: var(--hc-card); }
 .hc-segbtn { min-height: 32px; padding: 3px 12px; border: 0; border-right: 1px solid var(--hc-line); background: transparent; color: var(--hc-ink); font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; }
 .hc-segbtn:last-child { border-right: 0; }
-.hc-segbtn.is-on { background: var(--hc-accent); color: #fff; }
+.hc-segbtn.is-on { background: #08766E; color: #fff; }
 .hc-chip { min-height: 32px; padding: 3px 12px; border: 1px solid var(--hc-line); border-radius: 999px; background: var(--hc-card); color: var(--hc-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .hc-chip.is-on { background: var(--hc-accent); border-color: var(--hc-accent); color: #fff; }
 .hc-lbl { display: grid; gap: 3px; font-size: 12px; font-weight: 700; color: var(--hc-soft); }

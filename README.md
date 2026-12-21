@@ -158,3 +158,14 @@ See `docs/LESSON_LIBRARY_BATCH1.md`, `docs/LESSON_LIBRARY_BATCH2.md`, `docs/LESS
 ## Deployment notes: Batch 5
 
 For the current protected Learn and Question Bank media delivery release, read [docs/SECURITY_BATCH5_PRIVATE_MEDIA.md](docs/SECURITY_BATCH5_PRIVATE_MEDIA.md) before deploying. Private-bucket activation requires staging validation.
+
+## Final cumulative release — premium UI and accessibility
+
+See [docs/BATCH7_PREMIUM_UI_AND_THEME.md](docs/BATCH7_PREMIUM_UI_AND_THEME.md) for the approved landing-page implementation, theme updates, visual regression scope, and release checks. [Batch 6](docs/BATCH6_ADMIN_NAVIGATION.md) documents the admin Learn Back and deletion fixes. All earlier database and private-media deployment requirements remain in force.
+
+## Current cumulative release — Batch 8
+
+Read [Batch 8: Portal Home and Registration](docs/BATCH8_PORTAL_HOME_AND_SIGNUP.md)
+for the personalized student and teacher welcome dashboards, consistent portal
+navigation, mandatory curriculum/class registration and verification details.
+This release retains the Batch 1–7 features and deployment requirements.

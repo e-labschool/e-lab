@@ -40,7 +40,7 @@ export default function AdminDecks() {
         <p className="mt-2 text-[var(--color-ink-soft)]">Any other note text stays as the teacher-only note. After importing you can also add a simulation or change anything in the editor.</p>
       </details>
       {!usingDatabase() && <p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">No database connection: decks are kept in this browser only.</p>}
-      {err && <p className="mt-2 text-sm text-red-700">{err}</p>}
+      {err && <p className="mt-2 text-sm text-[var(--color-coral)]">{err}</p>}
       <div className="mt-4 divide-y divide-[var(--color-line)] rounded-xl border border-[var(--color-line)]" data-testid="admin-deck-list">
         {(decks ?? []).map((d) => (
           <div key={d.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
@@ -49,7 +49,7 @@ export default function AdminDecks() {
             <span className={`rounded-md px-2 py-0.5 text-xs ${d.status === "published" ? "bg-emerald-100 text-emerald-900" : "bg-slate-100 text-slate-700"}`}>{d.status === "published" ? "Published" : "Draft"}</span>
             <button type="button" onClick={() => edit(d)} className="flex min-h-[44px] items-center gap-1 rounded-lg border border-[var(--color-line)] px-3 text-sm" data-testid={`admin-deck-edit-${d.id}`}><Pencil size={15} /> Edit</button>
             {!d.bundled && <button type="button" onClick={async () => { await publishMaster(d, d.status !== "published"); load(); }} className="flex min-h-[44px] items-center gap-1 rounded-lg border border-[var(--color-line)] px-3 text-sm">{d.status === "published" ? <><EyeOff size={15} /> Unpublish</> : <><Eye size={15} /> Publish</>}</button>}
-            <button type="button" onClick={async () => { if (window.confirm(d.bundled ? `Remove the starter deck "${d.title}"? You can bring starter decks back later.` : `Delete "${d.title}"? Teachers' copies are kept.`)) { try { await removeMaster(d); setErr(null); } catch (e) { setErr(`Could not delete: ${e.message ?? e}${d.bundled ? " (run classes_and_removals_incremental.sql in Supabase first)" : ""}`); } load(); } }} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-lg text-red-700" aria-label={`Delete ${d.title}`} data-testid={`admin-deck-delete-${d.id}`}><Trash2 size={16} /></button>
+            <button type="button" onClick={async () => { if (window.confirm(d.bundled ? `Remove the starter deck "${d.title}"? You can bring starter decks back later.` : `Delete "${d.title}"? Teachers' copies are kept.`)) { try { await removeMaster(d); setErr(null); } catch (e) { setErr(`Could not delete: ${e.message ?? e}${d.bundled ? " (run classes_and_removals_incremental.sql in Supabase first)" : ""}`); } load(); } }} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-lg text-[var(--color-coral)]" aria-label={`Delete ${d.title}`} data-testid={`admin-deck-delete-${d.id}`}><Trash2 size={16} /></button>
           </div>))}
         {decks && decks.length === 0 && <div className="p-6 text-sm text-[var(--color-ink-soft)]">No decks yet.</div>}
         {removed > 0 && <div className="p-3 text-sm"><button type="button" className="underline" onClick={async () => { await restoreStarters(); load(); }} data-testid="restore-starters">Bring back {removed} removed starter deck{removed === 1 ? "" : "s"}</button></div>}
