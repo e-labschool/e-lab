@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { supabase } from "../supabaseClient.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { DEFAULT_ACCESS_CONFIG } from "./accessPolicy.js";
 import { fetchAccessConfig, fetchSimulationOverrides } from "./accessConfigService.js";
@@ -21,6 +22,20 @@ const AccessConfigContext = createContext({
 });
 
 export function AccessConfigProvider({ children }) {
+  const auth=useAuth({optional:true});
+  const userId=auth?.user?.id,role=auth?.profile?.role,status=auth?.profile?.status;
+  const [entitlementState,setEntitlementState]=useState(null);
+  useEffect(()=>{let live=true;
+    const refresh=async()=>{if(!userId||!supabase||status!=="active")return;
+      if(role==="admin"){if(live)setEntitlementState({userId,entitlement:{plan:"premium"}});return;}
+      try{const {data,error}=await supabase.from("user_access").select("plan,starts_at,expires_at").eq("user_id",userId).maybeSingle();
+        if(live)setEntitlementState({userId,entitlement:error||!data?null:{plan:data.plan,startsAt:data.starts_at,expiresAt:data.expires_at}});
+      }catch{if(live)setEntitlementState({userId,entitlement:null});}
+    };refresh();
+    const timer=setInterval(refresh,60000);window.addEventListener("focus",refresh);
+    return()=>{live=false;clearInterval(timer);window.removeEventListener("focus",refresh);};
+  },[userId,role,status]);
+  const entitlement=status==="active"&&entitlementState&&entitlementState.userId===userId?entitlementState.entitlement:null;
   const [state, setState] = useState({ config: DEFAULT_ACCESS_CONFIG, source: "default", overrides: {}, overridesAvailable: false, loading: true });
 
   const load = useCallback(async () => {
@@ -34,21 +49,22 @@ export function AccessConfigProvider({ children }) {
       if (cancelled) return;
       setState({ config: cfg.config, source: cfg.source, overrides: ov.overrides, overridesAvailable: ov.available, loading: false });
     }).catch(() => { if (!cancelled) setState((s) => ({ ...s, loading: false })); });
-    return () => { cancelled = true; };
-  }, []);
+    const timer=setInterval(load,60000);
+    window.addEventListener("focus",load);
+    return () => { cancelled = true;clearInterval(timer);window.removeEventListener("focus",load); };
+  }, [load]);
 
   const catalogue = useMemo(() => applyAccessOverrides(SIMULATION_CATALOGUE, state.overrides), [state.overrides]);
-  const value = useMemo(() => ({ ...state, catalogue, refresh: load }), [state, catalogue, load]);
+  const value = useMemo(() => ({ ...state, catalogue, entitlement, entitlementLoading:Boolean(userId&&status==="active"&&entitlementState?.userId!==userId), refresh: load }), [state, catalogue, load, entitlement, userId, status, entitlementState]);
   return <AccessConfigContext.Provider value={value}>{children}</AccessConfigContext.Provider>;
 }
 
 /** { config, source, overrides, overridesAvailable, catalogue, loading, refresh } */
 export const useAccessConfig = () => useContext(AccessConfigContext);
 
-/** The `ctx` argument accessPolicy.checkAccess() wants for the current visitor.  `entitlement` stays null until a
- *  server-side entitlement source exists (see docs/PLATFORM_ACCESS_MODEL.md) -- it must never come from user metadata. */
+/** UI access context. Entitlements come from the existing RLS-protected user_access table, never from user metadata. */
 export function useAccessContext() {
-  const { config } = useAccessConfig();
-  const { user, profile } = useAuth();
-  return useMemo(() => ({ signedIn: Boolean(user), role: profile?.role, entitlement: null, config }), [user, profile?.role, config]);
+  const { config,entitlement,loading,entitlementLoading,source,overridesAvailable } = useAccessConfig();
+  const auth=useAuth({optional:true}), user=auth?.user,profile=auth?.profile;
+  return useMemo(() => ({ signedIn: Boolean(user&&profile?.status==="active"), role: profile?.role, entitlement, config, verified:source==="database"&&(!config.premiumEnabled||overridesAvailable), loading:loading||entitlementLoading }), [user, profile?.role, profile?.status, entitlement,config,loading,entitlementLoading,source,overridesAvailable]);
 }

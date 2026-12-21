@@ -1,3 +1,4 @@
+import SimulationAccessGate from "../components/simulation-library/SimulationAccessGate.jsx";
 import { Suspense, useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import { SIMULATION_REGISTRY } from "../data/simulationRegistry.js";
@@ -88,7 +89,7 @@ export default function SimulationStandalonePage() {
             compact viewport layout Full Screen uses. */}
         <SimulationSessionProvider value={`standalone:${simulationId}`}>
           <Suspense fallback={<div className="flex h-full items-center justify-center"><ELabLoader /></div>}>
-            <Sim standalone />
+            <SimulationAccessGate simulationId={simulationId}><Sim standalone /></SimulationAccessGate>
           </Suspense>
         </SimulationSessionProvider>
       </main>

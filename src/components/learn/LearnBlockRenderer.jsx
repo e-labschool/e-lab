@@ -1,3 +1,5 @@
+import { ProtectedVideo } from "../image-viewer/ProtectedMedia.jsx";
+import SimulationAccessGate from "../simulation-library/SimulationAccessGate.jsx";
 import { useState, useEffect, Suspense } from "react";
 import { Lightbulb, BookMarked, AlertTriangle, Globe2, Beaker, Columns2, Link2, ArrowRight } from "lucide-react";
 import { sanitizeHtml, renderChemMarkup, MOLECULE_PRESETS, getWorkedExampleItems, getWorkedExampleQuestionItems } from "../../data/learnBlockRegistry.jsx";
@@ -83,7 +85,7 @@ export default function LearnBlockRenderer({ block, inCell = false }) {
         <figure>
           <div className={`aspect-video overflow-hidden rounded-md bg-black ${widthClass} ${alignClass}`}>
             {isDirectVideo ? (
-              <video src={url} controls preload="metadata" className="h-full w-full object-contain" aria-label={c.caption || "Lesson video"} />
+              <ProtectedVideo src={url} controls preload="metadata" className="h-full w-full object-contain" aria-label={c.caption || "Lesson video"} />
             ) : (
               <iframe src={embedUrl} title={c.caption || "Lesson video"} className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen sandbox="allow-scripts allow-same-origin allow-presentation" />
             )}
@@ -108,7 +110,7 @@ export default function LearnBlockRenderer({ block, inCell = false }) {
       return (
         <SimulationSessionProvider value={`${block.page_id ?? "lesson"}:${block.id ?? c.simulationId}`}>
           <Suspense fallback={<div className="flex justify-center py-8"><ELabLoader /></div>}>
-            <Sim compact config={c.simulationConfig} />
+            <SimulationAccessGate simulationId={c.simulationId}><Sim compact config={c.simulationConfig} /></SimulationAccessGate>
           </Suspense>
         </SimulationSessionProvider>
       );

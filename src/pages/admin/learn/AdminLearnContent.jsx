@@ -1,53 +1,87 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { ChevronDown, ChevronRight, Plus, Loader2, FileText, Pencil } from "lucide-react";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { useNavigate, useLocation, useNavigationType, useSearchParams } from "react-router-dom";
+import { ChevronDown, ChevronRight, Plus, Loader2, FileText, Pencil, Trash2 } from "lucide-react";
 import { getLearnCmsCurriculumTree } from "../../../data/learnCmsCurriculum.js";
 import { listLessonsForTopic, reorderLessons } from "../../../lib/learnContentService.js";
 import { useAuth } from "../../../context/AuthContext.jsx";
 import { loadLearnDraft } from "../../../lib/learnAdminDraft.js";
 import { CompactList, CompactRow } from "../../../components/admin/CompactRow.jsx";
+import { useSessionState, sessionKey, readSession, writeSession } from "../../../lib/sessionState.js";
+import { adminReturnState } from "../../../lib/adminNavigation.jsx";
+import DeleteLearnLessonDialog from "../../../components/admin/DeleteLearnLessonDialog.jsx";
 import Button from "../../../components/ui/Button.jsx";
 
 export default function AdminLearnContent() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [openTopics, setOpenTopics] = useState(new Set());
-  const [selectedTopic, setSelectedTopic] = useState(null);
+  const location = useLocation();
+  const navType = useNavigationType();
+  const [params, setParams] = useSearchParams();
+  const tree = useMemo(() => getLearnCmsCurriculumTree(), []);
+  const memoryKey = user?.id ? sessionKey("admin", user.id, "learn-list") : null;
+  const [remembered, setRemembered] = useSessionState(memoryKey, { topic: null, flow: "SL", open: [] });
+  const requestedTopic = params.get("topic") || remembered.topic;
+  const selectedTopic = tree.some(s => s.topics.some(t => t.subtopics.some(x => x.id === requestedTopic))) ? requestedTopic : null;
+  const flowLevel = (params.get("flow") || remembered.flow) === "HL" ? "HL" : "SL";
+  const selectedParent = tree.flatMap(s => s.topics).find(t => t.subtopics.some(x => x.id === selectedTopic))?.id;
+  const openTopics = new Set(remembered.open || []);
+  useEffect(() => {
+    if (selectedParent) setRemembered(prev => ({ ...prev, topic: selectedTopic, flow: flowLevel, open: [...new Set([...(prev.open || []), selectedParent])] }));
+  }, [selectedParent, selectedTopic, flowLevel]);
   const [welcomeLesson, setWelcomeLesson] = useState(undefined);
   const [reordering, setReordering] = useState(false);
-  const [flowLevel, setFlowLevel] = useState("SL");
-
-  // Resumes the lesson the admin was actively editing before a temporary
-  // trip to another Admin tab — fires once, only from the list view
-  // itself (never overrides an explicit deep link to a specific lesson,
-  // since this component only renders for the bare /admin/learn-content
-  // route in the first place).
-  useEffect(() => {
-    if (!user?.id) return;
-    const draft = loadLearnDraft(user.id);
-    if (draft?.pageId) navigate(`/admin/learn-content/${draft.pageId}`, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
-
   const [lessons, setLessons] = useState(null);
-  const tree = getLearnCmsCurriculumTree();
+  const [loadError, setLoadError] = useState("");
+  const [deleting, setDeleting] = useState(null);
+  const [notice, setNotice] = useState("");
+  const root = useRef(null);
+  const scrollKey = memoryKey && sessionKey(memoryKey, selectedTopic, flowLevel, "scroll");
+  function setSelection(topic, flow) {
+    setLoadError(""); setNotice("");
+    setLessons(null);
+    setRemembered(prev => ({ ...prev, topic, flow }));
+    const q = new URLSearchParams(params);
+    if (topic) q.set("topic", topic); else q.delete("topic");
+    q.set("flow", flow);
+    setParams(q, { replace: true, state: { adminReturned: true } });
+  }
+  const setSelectedTopic = topic => { if (topic !== selectedTopic) setSelection(topic, flowLevel); };
+  const setFlowLevel = flow => { if (flow !== flowLevel) setSelection(selectedTopic, flow); };
+  // Bare sidebar navigation can resume an in-progress draft, but a real
+  // browser Back, filtered deep link or explicit return must show the list.
+  useEffect(() => {
+    if (!user?.id || navType !== "PUSH" || location.state?.adminReturned || params.has("topic") || params.has("flow")) return;
+    const draft = loadLearnDraft(user.id);
+    if (draft?.pageId) navigate(`/admin/learn-content/${draft.pageId}`, { replace: true, state: { adminReturn: `/admin/learn-content?topic=${encodeURIComponent(draft.formDraft?.parentTopic || selectedTopic || "")}&flow=${flowLevel}` } });
+  }, [user?.id]);
+  function openPage(to) {
+    if (scrollKey) writeSession(scrollKey, root.current?.closest("main")?.scrollTop || 0);
+    navigate(to, { state: adminReturnState(location) });
+  }
 
   useEffect(() => { listLessonsForTopic("__welcome__").then(rows => setWelcomeLesson(rows[0] || null)).catch(() => setWelcomeLesson(null)); }, []);
 
   useEffect(() => {
     if (!selectedTopic) return;
-    setLessons(null);
-    listLessonsForTopic(selectedTopic, flowLevel).then((rows) => {
-      const visible = flowLevel === "SL" ? rows.filter((lesson) => String(lesson.level || "SL/HL").toUpperCase() !== "HL") : rows;
-      setLessons(visible);
-    }).catch(() => setLessons([]));
+    let live = true;
+    setLessons(null); setLoadError("");
+    listLessonsForTopic(selectedTopic, flowLevel).then(rows => {
+      if (!live) return;
+      setLessons(flowLevel === "SL" ? rows.filter(lesson => String(lesson.level || "SL/HL").toUpperCase() !== "HL") : rows);
+    }).catch(err => { if (live) { setLoadError(err.message || "Could not load lessons."); setLessons([]); } });
+    return () => { live = false; };
   }, [selectedTopic, flowLevel]);
-
+  useEffect(() => {
+    if (lessons === null || !scrollKey) return;
+    const main = root.current?.closest("main");
+    const y = readSession(scrollKey, 0);
+    if (main && Number.isFinite(y)) main.scrollTop = y;
+  }, [lessons === null, scrollKey]);
   function toggleTopic(topicId) {
-    setOpenTopics((prev) => {
-      const next = new Set(prev);
+    setRemembered(prev => {
+      const next = new Set(prev.open || []);
       if (next.has(topicId)) next.delete(topicId); else next.add(topicId);
-      return next;
+      return { ...prev, open: [...next] };
     });
   }
 
@@ -75,16 +109,19 @@ export default function AdminLearnContent() {
   const selectedMeta = selectedTopic && findTopicLabel(tree, selectedTopic);
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-10">
+    <div ref={root} className="mx-auto max-w-6xl px-6 py-10">
+      {deleting && <DeleteLearnLessonDialog lesson={deleting} onClose={() => setDeleting(null)} onDeleted={id => { setLessons(prev => prev?.filter(l => l.id !== id) ?? []); setDeleting(null); setNotice("Lesson deleted."); }} />}
+      {notice && <p role="status" className="mb-3 text-sm text-[var(--color-teal)]">{notice}</p>}
+      {loadError && <p role="alert" className="mb-3 text-sm text-[var(--color-coral)]">{loadError}</p>}
       <h1 className="font-display text-2xl font-semibold text-[var(--color-ink)]">Learn Content</h1>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Create and publish Student Learn lessons — changes go live immediately, no deployment needed.</p>
-      <button type="button" onClick={() => navigate("/admin/learn-content/overview")} className="mt-3 inline-flex min-h-9 items-center rounded-md border border-[var(--color-line)] px-3 text-xs font-semibold text-[var(--color-indigo)] hover:bg-[var(--color-indigo-soft)]">Content overview, search and review</button>
+      <button type="button" onClick={() => openPage("/admin/learn-content/overview")} className="mt-3 inline-flex min-h-9 items-center rounded-md border border-[var(--color-line)] px-3 text-xs font-semibold text-[var(--color-indigo)] hover:bg-[var(--color-indigo-soft)]">Content overview, search and review</button>
 
       <div className="mt-6 grid gap-6 md:grid-cols-[280px_1fr]">
         <nav className="space-y-3">
           <div className="mb-4 rounded-md border border-[var(--color-line)] p-2">
             <p className="px-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-faint)]">Student Learn landing</p>
-            <button type="button" onClick={() => welcomeLesson ? navigate(`/admin/learn-content/${welcomeLesson.id}`) : navigate(`/admin/learn-content/new?parentTopic=__welcome__`)} className="mt-1 w-full rounded-md px-2 py-2 text-left text-sm font-semibold text-[var(--color-indigo)] hover:bg-[var(--color-indigo-soft)]">Welcome Page</button>
+            <button type="button" onClick={() => welcomeLesson ? openPage(`/admin/learn-content/${welcomeLesson.id}`) : openPage(`/admin/learn-content/new?parentTopic=__welcome__`)} className="mt-1 w-full rounded-md px-2 py-2 text-left text-sm font-semibold text-[var(--color-indigo)] hover:bg-[var(--color-indigo-soft)]">Welcome Page</button>
             <p className="px-2 pb-1 text-[11px] text-[var(--color-ink-faint)]">Add your welcome message here. Students see a “Let’s learn!” button automatically.</p>
           </div>
           {tree.map((section) => (
@@ -102,7 +139,7 @@ export default function AdminLearnContent() {
                         <button
                           key={subtopic.id}
                           type="button"
-                          onClick={() => setSelectedTopic(subtopic.id)}
+                          onClick={() => setSelectedTopic(subtopic.id)} disabled={reordering || !!deleting}
                           className={`block w-full rounded-md px-2 py-1.5 text-left text-xs ${selectedTopic === subtopic.id ? "bg-[var(--color-indigo-soft)] font-medium text-[var(--color-indigo)]" : "text-[var(--color-ink-faint)] hover:bg-[var(--color-line)]/30"}`}
                         >
                           <span className="mr-1.5 font-mono font-semibold text-[var(--color-ink)]">{subtopic.code}</span>{subtopic.label}
@@ -129,12 +166,12 @@ export default function AdminLearnContent() {
                       ["SL", "SL flow"],
                       ["HL", "HL flow"],
                     ].map(([value, label]) => (
-                      <button key={value} type="button" onClick={() => setFlowLevel(value)} className={`rounded px-3 py-1.5 text-xs font-semibold ${flowLevel === value ? "bg-[var(--color-indigo)] text-white" : "text-[var(--color-ink-soft)] hover:bg-[var(--color-line)]/30"}`}>{label}</button>
+                      <button key={value} type="button" onClick={() => setFlowLevel(value)} disabled={reordering || !!deleting} className={`rounded px-3 py-1.5 text-xs font-semibold ${flowLevel === value ? "bg-[var(--color-indigo)] text-white" : "text-[var(--color-ink-soft)] hover:bg-[var(--color-line)]/30"}`}>{label}</button>
                     ))}
                   </div>
                   <p className="mt-1 text-[11px] text-[var(--color-ink-faint)]">SL flow contains shared/SL content only. HL flow contains all SL content plus HL-only lessons and can be ordered independently.</p>
                 </div>
-                <Button size="sm" onClick={() => navigate(`/admin/learn-content/new?parentTopic=${selectedTopic}`)}><Plus size={14} /> Create Lesson</Button>
+                <Button size="sm" onClick={() => openPage(`/admin/learn-content/new?parentTopic=${encodeURIComponent(selectedTopic)}`)}><Plus size={14} /> Create Lesson</Button>
               </div>
 
               {lessons === null ? (
@@ -143,7 +180,7 @@ export default function AdminLearnContent() {
                 <div className="mt-8 flex flex-col items-center gap-2 rounded-md border border-dashed border-[var(--color-line)] py-10 text-center">
                   <FileText size={20} className="text-[var(--color-ink-faint)]" />
                   <p className="text-sm text-[var(--color-ink-faint)]">No lessons yet.</p>
-                  <Button size="sm" variant="secondary" onClick={() => navigate(`/admin/learn-content/new?parentTopic=${selectedTopic}`)}><Plus size={14} /> Create Lesson</Button>
+                  <Button size="sm" variant="secondary" onClick={() => openPage(`/admin/learn-content/new?parentTopic=${encodeURIComponent(selectedTopic)}`)}><Plus size={14} /> Create Lesson</Button>
                 </div>
               ) : (
                 <div className="mt-4 overflow-hidden rounded-md border border-[var(--color-line)]">
@@ -159,9 +196,9 @@ export default function AdminLearnContent() {
                           index={index}
                           chip={{ label: (lesson.syllabus_codes && lesson.syllabus_codes[0]) || lesson.lesson_code || `#${index + 1}`, tone: lesson.level === "HL" ? "violet" : "indigo" }}
                           title={lesson.title}
-                          onActivate={() => navigate(`/admin/learn-content/${lesson.id}`)}
+                          onActivate={() => openPage(`/admin/learn-content/${lesson.id}`)}
                           badges={[{ label: lesson.level === "HL" ? "HL only" : "SL + HL", tone: lesson.level === "HL" ? "violet" : "neutral" }, { label: lesson.status, tone: lesson.status === "published" ? "teal" : "neutral" }]}
-                          actions={[{ key: "edit", label: `Edit ${lesson.title}`, icon: Pencil, tone: "primary", onClick: () => navigate(`/admin/learn-content/${lesson.id}`) }]}
+                          actions={[{ key: "edit", label: `Edit ${lesson.title}`, icon: Pencil, tone: "primary", onClick: () => openPage(`/admin/learn-content/${lesson.id}`) }, { key: "delete", label: `Delete ${lesson.title}`, icon: Trash2, tone: "danger", disabled: reordering, onClick: () => setDeleting(lesson) }]}
                         />
                       ))}
                     </CompactList>

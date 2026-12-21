@@ -151,3 +151,10 @@ automatically.
 e-Lab is an independent educational platform and is not affiliated with or endorsed by
 the International Baccalaureate Organization, Cambridge Assessment International
 Education, or any curriculum publisher.
+
+## Cumulative Lesson Library release — Batches 1–4
+See `docs/LESSON_LIBRARY_BATCH1.md`, `docs/LESSON_LIBRARY_BATCH2.md`, `docs/LESSON_LIBRARY_BATCH3.md`, and `docs/SECURITY_BATCH4.md` in order. The final security migration changes legacy raw-file access to explicit admin authorisation, so complete the staging/resource inventory before production deployment. No live database changes are made by unpacking this source.
+
+## Deployment notes: Batch 5
+
+For the current protected Learn and Question Bank media delivery release, read [docs/SECURITY_BATCH5_PRIVATE_MEDIA.md](docs/SECURITY_BATCH5_PRIVATE_MEDIA.md) before deploying. Private-bucket activation requires staging validation.

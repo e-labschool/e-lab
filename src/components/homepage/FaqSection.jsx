@@ -5,7 +5,7 @@ import Container from "../ui/Container.jsx";
 // Every answer states only what is true today.  If access rules change (e.g. Premium is switched on), review this list.
 export const FAQ_ITEMS = [
   { q: "Is e-Lab free?", a: "Yes. Everything on e-Lab is currently free to use." },
-  { q: "Do I need an account?", a: "No account is needed to try the live demo on this page or to open a simulation from a link. A free account is needed for lessons, practice challenges and saved progress." },
+  { q: "Do I need an account?", a: "A free account is required to run simulations, access lessons, complete practice challenges and save progress. You can browse the public overview without signing in." },
   { q: "Which IB syllabus is covered?", a: "e-Lab currently features IB Diploma Chemistry (SL and HL), organised by the first-assessment-2025 syllabus. Coverage is still growing, so not every syllabus point has a lesson or simulation yet." },
   { q: "Can my whole class use it?", a: "Yes. Each student signs up with their own free account, and teachers can use a free teacher account to plan classes, present simulations and build question papers." },
   { q: "Is e-Lab connected to the IB?", a: "No. e-Lab is an independent educational platform and is not affiliated with or endorsed by the International Baccalaureate Organization." },

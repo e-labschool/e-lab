@@ -1,3 +1,6 @@
+import { useEffect } from "react";
+import { useProtectedMedia } from "./useProtectedMedia.js";
+import { managedMediaRef, mediaRefs } from "../../lib/protectedMediaRefs.js";
 import { useImageLightbox } from "./ImageLightbox.jsx";
 import { resolveOriginalImageSrc } from "./imageViewerCore.js";
 
@@ -10,15 +13,19 @@ import { resolveOriginalImageSrc } from "./imageViewerCore.js";
  *
  * Clicks are stopped from bubbling and default-prevented so an image inside
  * a <label> (MCQ option) never selects the option. */
-export default function ZoomableImage({ src, alt = "", originalSrc, caption, onClick, onKeyDown, ...rest }) {
+export default function ZoomableImage({ src, alt = "", originalSrc, caption, onClick, onKeyDown, onError, srcSet, ...rest }) {
   const lightbox = useImageLightbox();
-  if (!lightbox || !src) return <img src={src} alt={alt} onClick={onClick} onKeyDown={onKeyDown} {...rest} />;
+  const view = useProtectedMedia(src);
+  useEffect(() => { if (view.managed && view.error) onError?.(); }, [view.managed, view.error, onError]);
+  if (!lightbox || !view.src) return <img src={view.src} srcSet={view.managed || mediaRefs(srcSet).length ? undefined : srcSet} alt={alt} onClick={onClick} onKeyDown={onKeyDown} onError={onError} aria-busy={view.loading || undefined} {...rest} />;
 
-  const open = (el) => lightbox.open({ src, originalSrc: originalSrc || resolveOriginalImageSrc(src), alt, caption, trigger: el });
+  const open = (el) => lightbox.open({ src: view.src, originalSrc: view.managed || managedMediaRef(originalSrc) ? view.src : originalSrc || resolveOriginalImageSrc(view.src), alt, caption, trigger: el });
   return (
     <img
       {...rest}
-      src={src}
+      src={view.src}
+      srcSet={view.managed || mediaRefs(srcSet).length ? undefined : srcSet}
+      onError={onError}
       alt={alt}
       role="button"
       tabIndex={0}

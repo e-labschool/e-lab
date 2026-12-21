@@ -156,8 +156,9 @@ export async function uploadQuestionImage(questionId, file) {
   const ext = file.name.split(".").pop();
   const safeName = `${Date.now()}.${ext}`;
   const path = `questions/${questionId}/${safeName}`;
-  const { error } = await supabase.storage.from("question-media").upload(path, file, { upsert: false });
+  const { error } = await supabase.storage.from("question-media").upload(path, file, { upsert: false, contentType: file.type, cacheControl: "0" });
   if (error) throw error;
+  // Persistent locator only; protected-media delivers bytes after Batch 5 cutover.
   const { data } = supabase.storage.from("question-media").getPublicUrl(path);
   return data.publicUrl;
 }

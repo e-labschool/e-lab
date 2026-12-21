@@ -15,34 +15,19 @@
 // wrappers so every existing caller keeps working unchanged.
 import { LEARN_MEDIA_BUCKET } from "./constants.js";
 
-function buildMediaUrlRegex(bucket) {
-  return new RegExp(`/storage/v1/object/public/${bucket}/([^"'\\s)\\\\]+)`, "g");
-}
+import { mediaRefs } from "../protectedMediaRefs.js";
 
-function scan(value, referencedBy, foundMap, re) {
+function scan(value, referencedBy, foundMap, bucket) {
   if (value == null) return;
   if (typeof value === "string") {
-    re.lastIndex = 0;
-    let match;
-    while ((match = re.exec(value))) {
-      let path = match[1];
-      try {
-        path = decodeURIComponent(path);
-      } catch {
-        // leave as-is if it isn't validly percent-encoded
-      }
-      if (!foundMap.has(path)) foundMap.set(path, new Set());
-      foundMap.get(path).add(referencedBy);
+    for (const ref of mediaRefs(value)) {
+      if (ref.bucket !== bucket || !ref.name) continue;
+      if (!foundMap.has(ref.name)) foundMap.set(ref.name, new Set());
+      foundMap.get(ref.name).add(referencedBy);
     }
     return;
   }
-  if (Array.isArray(value)) {
-    for (const item of value) scan(item, referencedBy, foundMap, re);
-    return;
-  }
-  if (typeof value === "object") {
-    for (const item of Object.values(value)) scan(item, referencedBy, foundMap, re);
-  }
+  if (typeof value === "object") for (const item of Object.values(value)) scan(item, referencedBy, foundMap, bucket);
 }
 
 /**
@@ -54,10 +39,9 @@ function scan(value, referencedBy, foundMap, re) {
  */
 export function collectBucketReferences(rows, fields, bucket, labelPrefix, into) {
   const foundMap = into ?? new Map();
-  const re = buildMediaUrlRegex(bucket);
   for (const row of rows) {
     for (const field of fields) {
-      scan(row[field], `${labelPrefix}:${row.id}`, foundMap, re);
+      scan(row[field], `${labelPrefix}:${row.id}`, foundMap, bucket);
     }
   }
   return foundMap;

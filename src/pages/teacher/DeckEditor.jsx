@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import { ArrowLeft, Play, RotateCcw } from "lucide-react";
+import { adminReturnState, useAdminBack, useRegisterAdminBack } from "../../lib/adminNavigation.jsx";
 import { useDeckUserId } from "../../lib/decks/useDeckUser.js";
 import { getDeck, customise, saveCopy, resetCopy, hasNewerMaster, listMasters, saveMaster, publishMaster, adoptBundled } from "../../lib/decks/deckService.js";
 import { getLearnTree } from "../../lib/learn-tree.js";
@@ -27,14 +28,31 @@ const base = (admin) => (admin ? "/admin/decks" : "/teacher/decks");
 const TREE_CODES = () => getLearnTree().sections.flatMap((sec) => sec.topics.flatMap((t) => t.subtopics.map((x) => ({ code: x.code, label: `${x.code} ${x.label}` }))));
 
 function DeckEditorInner({ deck0, masters, admin, uid }) {
-  const nav = useNavigate(); const info = useLocation().state; const [showInfo, setShowInfo] = useState(true);
+  const nav = useNavigate(); const location = useLocation(); const info = location.state; const [showInfo, setShowInfo] = useState(true);
   const [deck, setDeck] = useState(deck0); const [i, setI] = useState(0); const [picker, setPicker] = useState(false); const [saved, setSaved] = useState(true); const timer = useRef(null);
   const sims = useMemo(() => getLiveSimulations(), []);
+  const back = useAdminBack("/admin/decks");
+  const pending = useRef(null), queue = useRef(Promise.resolve());
+  const persist = (d) => (admin ? saveMaster(d) : saveCopy(uid, d));
+  function flush() {
+    clearTimeout(timer.current); timer.current=null;
+    if (!pending.current) return queue.current;
+    const next=pending.current; pending.current=null;
+    const job=queue.current.catch(()=>{}).then(()=>persist(next));
+    queue.current=job;
+    job.then(()=>{if(!pending.current && queue.current===job)setSaved(true);}).catch(()=>{if(queue.current===job&&!pending.current)pending.current=next;setSaved(false);});
+    return job;
+  }
+  const leave = async () => {
+    try { await flush(); if(admin) back(); else nav("/teacher/teach"); }
+    catch(e){window.alert("Could not save the latest deck changes. Please try again.");}
+  };
+  useRegisterAdminBack(admin ? leave : undefined);
+  useEffect(() => () => { if(pending.current)flush().catch(()=>{}); else clearTimeout(timer.current); }, []);
+
   if (!deck) return <div className="p-10">Deck not found. <Link to={admin ? "/admin/decks" : "/teacher/teach"} className="underline">Back</Link></div>;
   const editable = admin || !!deck.custom; const slides = deck.slides; const s = slides[Math.min(i, slides.length - 1)];
-  const persist = (d) => (admin ? saveMaster(d) : saveCopy(uid, d));
-  const commit = (next) => { setDeck(next); setSaved(false); clearTimeout(timer.current); timer.current = setTimeout(() => { persist(next).then(() => setSaved(true)).catch(() => setSaved(false)); }, 500); };
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const commit = (next) => { setDeck(next); pending.current=next; setSaved(false); clearTimeout(timer.current); timer.current=setTimeout(()=>flush().catch(()=>{}),500); };
   const setSlides = (arr) => commit({ ...deck, slides: arr });
   const patch = (p) => setSlides(slides.map((x, k) => (k === i ? { ...x, ...p } : x)));
   const add = (type) => { const arr = [...slides.slice(0, i + 1), newSlide(type), ...slides.slice(i + 1)]; setSlides(arr); setI(i + 1); setPicker(false); };
@@ -43,7 +61,7 @@ function DeckEditorInner({ deck0, masters, admin, uid }) {
   return (
     <div className="deck-theme flex h-[calc(100dvh-120px)] min-h-[520px] flex-col overflow-hidden rounded-xl border border-[var(--deck-line)] bg-[var(--deck-bg)]" data-testid="deck-editor">
       <header className="flex flex-wrap items-center gap-3 border-b border-[var(--deck-line)] px-3 py-2">
-        <Link to={admin ? "/admin/decks" : "/teacher/teach"} className="grid h-11 w-11 place-items-center rounded-lg border border-[var(--deck-line)]" aria-label="Back to Teach"><ArrowLeft size={18} /></Link>
+        <button type="button" onClick={leave} className="grid h-11 w-11 place-items-center rounded-lg border border-[var(--deck-line)]" aria-label={admin ? "Back to Teaching decks" : "Back to Teach"}><ArrowLeft size={18} /></button>
         <h1 className="font-display text-lg font-semibold text-[var(--deck-ink)]">{deck.title}</h1>
         <span className="rounded-md bg-[var(--deck-panel)] px-2 py-0.5 text-xs text-[var(--deck-soft)]">{admin ? (deck.status === "published" ? "Published" : "Draft") : editable ? "My copy" : "Ready-made deck"}</span>
         {!admin && editable && hasNewerMaster(deck, masters) && <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs text-amber-900">A newer version of the original is available</span>}
@@ -51,7 +69,7 @@ function DeckEditorInner({ deck0, masters, admin, uid }) {
         {editable && <span className="text-xs text-[var(--deck-soft)]">{saved ? "Saved" : "Saving…"}</span>}
         {editable && !admin && <button type="button" onClick={async () => { const f = await resetCopy(uid, deck.id); if (f) { setDeck(f); setI(0); } }} className="flex min-h-[44px] items-center gap-1 rounded-lg border border-[var(--deck-line)] px-3 text-sm" data-testid="deck-reset"><RotateCcw size={15} /> Reset to original</button>}
         {!editable && <button type="button" onClick={onCustomise} className="min-h-[44px] rounded-lg border border-[var(--deck-accent)] px-4 text-sm font-semibold text-[var(--deck-accent)]" data-testid="deck-customise">Customise</button>}
-        <Link to={`${base(admin)}/${deck.id}/present`} className="flex min-h-[44px] items-center gap-1 rounded-lg bg-[var(--deck-accent)] px-4 text-sm font-semibold text-white" data-testid="deck-present-btn"><Play size={15} /> Present</Link>
+        <button type="button" onClick={async()=>{try{await flush();nav(`${base(admin)}/${deck.id}/present`,admin?{state:adminReturnState(location)}:undefined);}catch{window.alert("Save failed. Please try again before presenting.");}}} className="flex min-h-[44px] items-center gap-1 rounded-lg bg-[var(--deck-accent)] px-4 text-sm font-semibold text-white" data-testid="deck-present-btn"><Play size={15} /> Present</button>
       </header>
       {admin && info?.imported && showInfo && (
         <div className="flex items-start gap-3 border-b border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950" data-testid="deck-import-banner">
@@ -84,8 +102,8 @@ function DeckEditorInner({ deck0, masters, admin, uid }) {
                     <div>Shown under<div className="mt-1 flex flex-wrap gap-1" data-testid="deck-m-places">{(deck.placements ?? []).map((p) => <button key={p.syllabus + p.code} type="button" onClick={() => commit({ ...deck, placements: deck.placements.filter((x) => x !== p) })} className="min-h-[36px] rounded-md bg-[var(--deck-panel)] px-2 text-xs" title="Remove">{p.code} ×</button>)}</div>
                       <select className={`${field} mt-1`} value="" onChange={(e) => { const code = e.target.value; if (code && !(deck.placements ?? []).some((p) => p.code === code)) commit({ ...deck, placements: [...(deck.placements ?? []), { syllabus: "ib-dp", code }] }); }} data-testid="deck-m-add-place"><option value="">Add a sub-topic…</option>{TREE_CODES().map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></div>
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" className="min-h-[44px] rounded-lg bg-[var(--deck-accent)] px-3 text-sm font-semibold text-white" onClick={async () => { const d = await publishMaster({ ...deck }, deck.status !== "published"); setDeck(d); }} data-testid="deck-m-publish">{deck.status === "published" ? "Unpublish" : "Publish"}</button>
-                      {deck.status === "published" && <button type="button" className="min-h-[44px] rounded-lg border border-[var(--deck-line)] px-3 text-sm" onClick={async () => { const d = await publishMaster({ ...deck }, true); setDeck(d); }} data-testid="deck-m-release" title="Teachers with their own copy see 'newer original available'">Release update (v{deck.version})</button>}
+                      <button type="button" className="min-h-[44px] rounded-lg bg-[var(--deck-accent)] px-3 text-sm font-semibold text-white" onClick={async () => { await flush(); const d = await publishMaster({ ...deck }, deck.status !== "published"); setDeck(d); }} data-testid="deck-m-publish">{deck.status === "published" ? "Unpublish" : "Publish"}</button>
+                      {deck.status === "published" && <button type="button" className="min-h-[44px] rounded-lg border border-[var(--deck-line)] px-3 text-sm" onClick={async () => { await flush(); const d = await publishMaster({ ...deck }, true); setDeck(d); }} data-testid="deck-m-release" title="Teachers with their own copy see 'newer original available'">Release update (v{deck.version})</button>}
                     </div>
                   </div>
                 )}

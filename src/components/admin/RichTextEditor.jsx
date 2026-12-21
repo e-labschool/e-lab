@@ -1,3 +1,5 @@
+import { prepareEditorMediaHtml, editorSnapshotHtml } from "../../lib/editorMediaRefs.js";
+import { useEditorProtectedMedia } from "../image-viewer/useEditorProtectedMedia.js";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Bold, Italic, Underline, Strikethrough, Superscript, Subscript, Highlighter,
@@ -121,11 +123,12 @@ function richTextPaste(event) {
   if (!html) return;
   event.preventDefault();
   const mathResolved = resolveMathAnnotationsInHtml(html);
-  document.execCommand("insertHTML", false, sanitizeHtml(mathResolved));
+  document.execCommand("insertHTML", false, prepareEditorMediaHtml(sanitizeHtml(mathResolved)));
 }
 
 export function RichTextEditor({ value, onChange, draftScope }) {
   const editorRef = useRef(null);
+  useEditorProtectedMedia(editorRef);
   const selRef = useRef(null); // last known selection inside the editor, as text offsets
   const historyRef = useRef(null);
   const lastValueRef = useRef(value ?? ""); // the saved/emitted html this editor is in sync with
@@ -202,7 +205,7 @@ export function RichTextEditor({ value, onChange, draftScope }) {
     recordTimer.current = null;
     const el = editorRef.current;
     if (!el || !historyRef.current) return;
-    historyRef.current.record({ html: el.innerHTML, sel: selRef.current });
+    historyRef.current.record({ html: editorSnapshotHtml(el), sel: selRef.current });
     syncHistoryFlags();
   }, [syncHistoryFlags]);
 
@@ -257,7 +260,7 @@ export function RichTextEditor({ value, onChange, draftScope }) {
   const applySnapshot = useCallback((snap) => {
     const el = editorRef.current;
     if (!snap || !el) return;
-    el.innerHTML = snap.html;
+    el.innerHTML = prepareEditorMediaHtml(snap.html);
     const sel = snap.sel || { start: 0, end: 0 };
     selRef.current = sel;
     restoreSelection(sel);
@@ -290,18 +293,18 @@ export function RichTextEditor({ value, onChange, draftScope }) {
   useLayoutEffect(() => {
     const el = editorRef.current;
     try { document.execCommand("defaultParagraphSeparator", false, "p"); } catch { /* not supported */ }
-    el.innerHTML = resolveMathAnnotationsInHtml(value ?? "");
+    el.innerHTML = prepareEditorMediaHtml(resolveMathAnnotationsInHtml(value ?? ""));
     lastValueRef.current = value ?? "";
-    historyRef.current = createHistory({ html: el.innerHTML, sel: null });
+    historyRef.current = createHistory({ html: editorSnapshotHtml(el), sel: null });
 
     if (draftScope) {
       const draft = loadDraft(draftScope);
       const verdict = decideDraft(draft, value ?? "");
       if (verdict === "none" && draft) clearDraft(draftScope);
       if (verdict === "restore") {
-        el.innerHTML = resolveMathAnnotationsInHtml(draft.html);
+        el.innerHTML = prepareEditorMediaHtml(resolveMathAnnotationsInHtml(draft.html));
         historyRef.current = createHistory({ html: resolveMathAnnotationsInHtml(value ?? ""), sel: null });
-        historyRef.current.record({ html: el.innerHTML, sel: draft.sel || null });
+        historyRef.current.record({ html: editorSnapshotHtml(el), sel: draft.sel || null });
         dirtyRef.current = true;
         untouchedRestoreRef.current = true;
         installUnloadGuard();
@@ -338,8 +341,8 @@ export function RichTextEditor({ value, onChange, draftScope }) {
     if (!el || (value ?? "") === lastValueRef.current) return;
     if (dirtyRef.current && document.activeElement === el) return;
     lastValueRef.current = value ?? "";
-    el.innerHTML = resolveMathAnnotationsInHtml(value ?? "");
-    historyRef.current = createHistory({ html: el.innerHTML, sel: null });
+    el.innerHTML = prepareEditorMediaHtml(resolveMathAnnotationsInHtml(value ?? ""));
+    historyRef.current = createHistory({ html: editorSnapshotHtml(el), sel: null });
     dirtyRef.current = false;
     setHistoryFlags({ undo: false, redo: false });
   }, [value]);
@@ -359,8 +362,8 @@ export function RichTextEditor({ value, onChange, draftScope }) {
     const el = editorRef.current;
     clearDraft(draftScope);
     if (notice?.kind === "restored") {
-      el.innerHTML = resolveMathAnnotationsInHtml(lastValueRef.current);
-      historyRef.current = createHistory({ html: el.innerHTML, sel: null });
+      el.innerHTML = prepareEditorMediaHtml(resolveMathAnnotationsInHtml(lastValueRef.current));
+      historyRef.current = createHistory({ html: editorSnapshotHtml(el), sel: null });
       dirtyRef.current = false;
       untouchedRestoreRef.current = false;
       dirtyEditors.delete(editorRef);
@@ -370,9 +373,9 @@ export function RichTextEditor({ value, onChange, draftScope }) {
   }
   function applyConflictDraft() {
     const el = editorRef.current;
-    el.innerHTML = resolveMathAnnotationsInHtml(notice.draft.html);
+    el.innerHTML = prepareEditorMediaHtml(resolveMathAnnotationsInHtml(notice.draft.html));
     historyRef.current = createHistory({ html: resolveMathAnnotationsInHtml(lastValueRef.current), sel: null });
-    historyRef.current.record({ html: el.innerHTML, sel: null });
+    historyRef.current.record({ html: editorSnapshotHtml(el), sel: null });
     markDirty();
     setHistoryFlags({ undo: true, redo: false });
     setNotice(null);

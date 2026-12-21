@@ -22,7 +22,7 @@ export default function ProtectedRoute({ role, children }) {
   // runs on every ProtectedRoute (student, teacher, admin alike), so
   // suspension takes effect on the very next navigation/refresh, not only
   // where an admin happens to be looking.
-  const isSuspended = profile?.status === "suspended";
+  const isSuspended = Boolean(profile) && profile.status !== "active";
   useEffect(() => {
     if (isSuspended) signOut();
   }, [isSuspended, signOut]);
@@ -55,7 +55,7 @@ export default function ProtectedRoute({ role, children }) {
   }
 
   if (!user) {
-    return <Navigate to={`/auth?role=${role}&next=${encodeURIComponent(location.pathname)}`} replace />;
+    return <Navigate to={`/auth?role=${role==="teacher"?"teacher":"student"}&next=${encodeURIComponent(location.pathname+location.search+location.hash)}`} replace />;
   }
 
   // Signed in, profile genuinely failed to load (an error was recorded,
@@ -80,7 +80,9 @@ export default function ProtectedRoute({ role, children }) {
     );
   }
 
-  if (profile.role !== role) {
+  if (!["teacher","student","admin"].includes(profile.role)) return <p role="alert" className="p-6">Your account role is not available. Contact e-Lab support.</p>;
+
+  if (role && profile.role !== role) {
     return <Navigate to={`/${profile.role}`} replace />;
   }
 
@@ -91,13 +93,13 @@ export default function ProtectedRoute({ role, children }) {
   // The bare /student route itself is allowed so CurriculumSubjectSelect
   // can collect and save the missing level.
   const hasStudentLevel = profile.level === "SL" || profile.level === "HL";
-  if (role === "student" && !hasStudentLevel && location.pathname !== "/student") {
+  if (profile.role === "student" && !hasStudentLevel && location.pathname !== "/student") {
     return <Navigate to="/student" replace />;
   }
 
   // Never checked for role="admin" — the admin console must always stay
   // reachable to actually turn maintenance mode back off.
-  if (role !== "admin" && settings.maintenance_mode) {
+  if (profile.role !== "admin" && settings.maintenance_mode) {
     return <MaintenanceScreen message={settings.maintenance_message} />;
   }
 

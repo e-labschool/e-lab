@@ -131,7 +131,8 @@ export async function exportElabContent({ scope = { type: "full" }, onProgress =
   onProgress("Scanning media references…");
   const mediaMap = new Map();
   collectMediaReferences(blocks, ["content"], "learn_blocks", mediaMap);
-  collectMediaReferences(manualQuestions, ["stimulus", "options"], "learn_manual_questions", mediaMap);
+  collectMediaReferences(manualQuestions, ["question_text", "stimulus", "options"], "learn_manual_questions", mediaMap);
+  collectMediaReferences(manualSecrets, ["correct_answer_data", "explanation"], "learn_manual_question_secrets", mediaMap);
   const mediaManifest = mediaMapToManifest(mediaMap);
 
   onProgress("Building backup…");

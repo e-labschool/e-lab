@@ -1,3 +1,4 @@
+import { ProtectedImage } from "../../../../components/image-viewer/ProtectedMedia.jsx";
 import { GripVertical, Copy, Trash2, ChevronDown, ChevronRight, Pencil, MoreHorizontal, Eye, EyeOff, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, BookmarkPlus, Flag, CheckCheck, ImageIcon } from "lucide-react";
 import { BLOCK_TYPES } from "../../../../data/learnBlockRegistry.jsx";
 import { opForKey } from "../../../../lib/blockLayoutOps.js";
@@ -59,7 +60,7 @@ export default function BlockTile({
       {!collapsed && (
         <div className="relative min-h-0 flex-1 select-none overflow-hidden px-2 pb-1.5" data-testid="tile-body">
           <div className="flex h-full gap-2">
-            {p.thumb ? <img src={p.thumb} alt="" draggable={false} className="h-full max-h-24 w-16 shrink-0 rounded border border-[var(--color-line)] bg-white object-cover" /> : p.kind !== "text" && (
+            {p.thumb ? <ProtectedImage src={p.thumb} alt="" draggable={false} className="h-full max-h-24 w-16 shrink-0 rounded border border-[var(--color-line)] bg-white object-cover" /> : p.kind !== "text" && (
               <div aria-hidden className="flex h-10 w-12 shrink-0 items-center justify-center rounded border border-dashed border-[var(--color-line)] bg-[var(--color-paper)] text-[var(--color-ink-faint)]">{p.kind === "image" ? <ImageIcon size={16} /> : Icon && <Icon size={16} />}</div>
             )}
             <div className="min-w-0 flex-1">

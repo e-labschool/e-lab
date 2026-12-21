@@ -1,11 +1,14 @@
 import { useState, useEffect, lazy, Suspense } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Search, Loader2, ChevronLeft, ChevronRight, Plus, HelpCircle, Upload, Copy, Pencil, MonitorPlay } from "lucide-react";
 import { getStimulusPlacement } from "../../../lib/questionLayout.js";
 import { listQuestions, listQuestionsForVisualStats } from "../../../lib/questionBankService.js";
 import { getVisualStatus, matchesVisualFilter, VISUAL_FILTER_OPTIONS } from "./visualStatus.js";
 import { CompactList, CompactRow } from "../../../components/admin/CompactRow.jsx";
 import { ScientificText } from "../../../lib/scientificContent.jsx";
+import { useAuth } from "../../../context/AuthContext.jsx";
+import { useSessionState, sessionKey } from "../../../lib/sessionState.js";
+import { adminReturnState } from "../../../lib/adminNavigation.jsx";
 import Button from "../../../components/ui/Button.jsx";
 
 const StudentQuestionPreviewModal = lazy(() => import("./StudentQuestionPreviewModal.jsx"));
@@ -29,11 +32,15 @@ const VISUAL_BADGE_LABEL = {
 
 export default function AdminQuestionBank() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { user } = useAuth();
+  const key = name => user?.id ? sessionKey("admin", user.id, "question-bank", name) : null;
+  const openPage = to => navigate(to, { state: adminReturnState(location) });
   const [rows, setRows] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState(DEFAULT_FILTERS);
-  const [visualFilter, setVisualFilter] = useState("all");
+  const [page, setPage] = useSessionState(key("page"), 1);
+  const [filters, setFilters] = useSessionState(key("filters"), DEFAULT_FILTERS);
+  const [visualFilter, setVisualFilter] = useSessionState(key("visual"), "all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [previewQuestion, setPreviewQuestion] = useState(null);
@@ -84,8 +91,8 @@ export default function AdminQuestionBank() {
           <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Canonical e-Lab questions, shared across Assess, Question Builder, and Quick Assess.</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => navigate("/admin/question-bank/import")}><Upload size={15} /> Import Questions</Button>
-          <Button onClick={() => navigate("/admin/question-bank/new")}><Plus size={15} /> New Question</Button>
+          <Button variant="secondary" onClick={() => openPage("/admin/question-bank/import")}><Upload size={15} /> Import Questions</Button>
+          <Button onClick={() => openPage("/admin/question-bank/new")}><Plus size={15} /> New Question</Button>
         </div>
       </div>
 
@@ -180,7 +187,7 @@ export default function AdminQuestionBank() {
                   noGrip
                   chip={{ label: q.id, tone: q.status === "published" ? "teal" : q.status === "draft" ? "neutral" : "amber" }}
                   summary={text}
-                  onActivate={() => navigate(`/admin/question-bank/${q.id}`)}
+                  onActivate={() => openPage(`/admin/question-bank/${q.id}`)}
                   badges={[q.topic_code && { label: q.topic_code, tone: "indigo" }, q.level && { label: q.level, tone: "neutral" }, q.paper && { label: q.paper, tone: "neutral" }, q.question_type && { label: q.question_type, tone: "neutral" }, q.difficulty && { label: q.difficulty, tone: "violet" }, q.marks != null && { label: `${q.marks} mk`, tone: "neutral" }, visualLabel && { label: visualLabel, tone: VISUAL_BADGE_TONE[visualStatusId] === "coral" ? "coral" : VISUAL_BADGE_TONE[visualStatusId] === "amber" ? "amber" : "teal" }].filter(Boolean)}
                   preview={
                     <div>
@@ -194,10 +201,10 @@ export default function AdminQuestionBank() {
                   previewOpen={openRows.has(q.id)}
                   onTogglePreview={() => setOpenRows((prev) => { const n = new Set(prev); if (n.has(q.id)) n.delete(q.id); else n.add(q.id); return n; })}
                   actions={[
-                    { key: "edit", label: `Edit ${q.id}`, icon: Pencil, tone: "primary", onClick: () => navigate(`/admin/question-bank/${q.id}`) },
+                    { key: "edit", label: `Edit ${q.id}`, icon: Pencil, tone: "primary", onClick: () => openPage(`/admin/question-bank/${q.id}`) },
                     { key: "__preview" },
                     { key: "student", label: `Preview ${q.id} as a student`, icon: MonitorPlay, onClick: () => setPreviewQuestion(q) },
-                    { key: "dup", label: `Duplicate ${q.id}`, icon: Copy, onClick: () => navigate(`/admin/question-bank/new?from=${encodeURIComponent(q.id)}`) },
+                    { key: "dup", label: `Duplicate ${q.id}`, icon: Copy, onClick: () => openPage(`/admin/question-bank/new?from=${encodeURIComponent(q.id)}`) },
                   ]}
                 />
               );

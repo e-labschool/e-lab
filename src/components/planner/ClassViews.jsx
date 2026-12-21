@@ -4,14 +4,16 @@ import { Plus, Trash2, Pencil, ChevronLeft } from "lucide-react";
 import LessonLine, { chipCls, blueBtn } from "./LessonLine.jsx";
 import { saveTeacherClass, deleteTeacherClass } from "../../lib/teacherClassService.js";
 import { classLabel, groupByClass, classTag, sectionStats } from "../../lib/classRules.js";
+import { CURRICULA as LIBRARY_CURRICULA } from "../../lib/lesson-library/model.js";
+import { classCurriculum, libraryCurriculum } from "../../lib/lesson-library/schedule.js";
 import { prettyDate, todayIso } from "../../lib/planner/lessonModel.js";
 
 const btn = "inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--color-line)] bg-[var(--color-paper-raised)] px-3 text-sm font-semibold text-[var(--color-ink)] hover:border-[var(--color-ink)]/50";
 const btnP = "inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#2647C4] px-4 text-sm font-semibold text-white";
 const inp = "min-h-[44px] w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 text-sm";
-export const CURRICULUM_OPTIONS = [["ib-dp", "IB Diploma (DP)"], ["cambridge-as-a-level", "Cambridge AS & A Level"]];
+export const CURRICULUM_OPTIONS = LIBRARY_CURRICULA.map(c=>[classCurriculum(c.id),c.id==="ib-dp"?"IB Diploma (DP)":c.label]);
 export const LEVEL_OPTIONS_CL = [["AS", "AS Level"], ["A", "A Level"], ["AS & A", "AS and A Level"]];
-export const curriculumName = (id) => CURRICULUM_OPTIONS.find(([k]) => k === id)?.[1] ?? id;
+export const curriculumName = (id) => CURRICULUM_OPTIONS.find(([k]) => k === classCurriculum(libraryCurriculum(id)))?.[1] ?? id;
 export const levelName = (l) => LEVEL_OPTIONS_CL.find(([k]) => k === l)?.[1] ?? "";
 
 /** By class. First you choose a class (a card per class, with a block per section); inside a class you see its lessons, narrowed by section. A lesson shared by two sections shows under both. */
@@ -33,7 +35,7 @@ export function ByClass({ plans, classes, reload, onFlash, onManage, folders = [
       <div className="mt-5" data-testid="class-inside">
         <button type="button" onClick={back} className="mb-3 inline-flex min-h-[44px] items-center gap-1 text-sm font-bold text-[#1d4fd0] dark:text-[#8db4ff]" data-testid="class-back"><ChevronLeft size={16} /> All classes</button>
         <div className="flex flex-wrap items-center gap-3">
-          <div><span className="inline-block rounded-xl bg-[#2647C4] px-5 py-2 text-[30px] font-extrabold text-white" data-testid="class-heading">{group.name}</span>{tag && <span className={`${chipCls} ml-2 align-middle`}>{tag}</span>}<p className="mt-2 text-sm text-[var(--color-ink-soft)]">{meta ? curriculumName(meta.curriculum_id) : "Class"} · Chemistry</p></div>
+          <div><span className="inline-block rounded-xl bg-[#2647C4] px-5 py-2 text-[30px] font-extrabold text-white" data-testid="class-heading">{group.name}</span>{tag && <span className={`${chipCls} ml-2 align-middle`}>{tag}</span>}<p className="mt-2 text-sm text-[var(--color-ink-soft)]">{meta ? curriculumName(meta.curriculum_id) : "Class"}</p></div>
           <span className="flex-1" />
           <button type="button" className={blueBtn} data-testid="plan-for-class" onClick={() => navigate(`/teacher/class-planner/new?by=topic&class=${encodeURIComponent(sec ? `${group.name} · ${sec}` : group.name)}`)}><Plus size={16} /> Plan a lesson for {sec ? `${group.name} · ${sec}` : group.name}</button>
         </div>
@@ -57,7 +59,7 @@ export function ByClass({ plans, classes, reload, onFlash, onManage, folders = [
               <span className="absolute inset-y-0 left-0 w-[7px] bg-[#2647C4]" />
               <button type="button" onClick={() => open(g.name)} className="block w-full text-left" data-testid="class-open" aria-label={`Open ${g.name}`}>
                 <span className="text-[30px] font-extrabold tracking-tight text-[var(--color-ink)]">{g.name}</span>{tag && <span className={`${chipCls} ml-2 align-middle`} data-testid="class-tag">{tag}</span>}
-                <span className="mt-1 block text-sm text-[var(--color-ink-soft)]">Chemistry</span>
+                <span className="mt-1 block text-sm text-[var(--color-ink-soft)]">{meta ? curriculumName(meta.curriculum_id) : "Class"}</span>
               </button>
               <div className="mt-4 flex flex-wrap gap-2.5">
                 {(named.length ? named : g.sections).map((s) => { const x = sectionStats(s.lessons, today);
@@ -92,7 +94,7 @@ export function ClassesDialog({ classes, onClose, onChanged }) {
             <li key={c.id} className="flex items-center gap-2 rounded-lg border border-[var(--color-line)] p-2 pl-3" data-testid="class-item">
               <div className="min-w-0 flex-1"><p className="text-sm font-bold">{classLabel(c)}</p><p className="text-xs text-[var(--color-ink-faint)]">{curriculumName(c.curriculum_id)}{c.level ? ` · ${levelName(c.level)}` : ""}</p></div>
               {del === c.id ? <><button type="button" className="min-h-[44px] rounded-lg bg-red-700 px-3 text-sm font-semibold text-white" data-testid="class-delete-confirm" onClick={async () => { await deleteTeacherClass(c.id); setDel(null); await onChanged(); }}>Delete {classLabel(c)}</button><button type="button" className={btn} onClick={() => setDel(null)}>Keep</button></>
-                : <><button type="button" aria-label={`Edit ${classLabel(c)}`} className={btn} onClick={() => { setEditing(c.id); setForm({ name: c.name, section: c.section ?? "", curriculum_id: c.curriculum_id, level: c.level ?? "" }); }}><Pencil size={14} /></button><button type="button" aria-label={`Delete ${classLabel(c)}`} data-testid="class-delete" className={`${btn} text-red-700`} onClick={() => setDel(c.id)}><Trash2 size={14} /></button></>}
+                : <><button type="button" aria-label={`Edit ${classLabel(c)}`} className={btn} onClick={() => { setEditing(c.id); setForm({ name: c.name, section: c.section ?? "", curriculum_id: classCurriculum(libraryCurriculum(c.curriculum_id)), level: c.level ?? "" }); }}><Pencil size={14} /></button><button type="button" aria-label={`Delete ${classLabel(c)}`} data-testid="class-delete" className={`${btn} text-red-700`} onClick={() => setDel(c.id)}><Trash2 size={14} /></button></>}
             </li>))}
           {classes.length === 0 && <li className="text-sm text-[var(--color-ink-faint)]">No classes yet.</li>}
         </ul>

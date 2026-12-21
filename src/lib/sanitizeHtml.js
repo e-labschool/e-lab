@@ -8,5 +8,5 @@ import DOMPurify from "dompurify";
 // stays true if DOMPurify's defaults ever change; tests in
 // scripts/test-rich-text-selection.mjs lock the round trip in.
 export function sanitizeHtml(html) {
-  return DOMPurify.sanitize(html || "", { ADD_ATTR: ["style", "color"] });
+  return DOMPurify.sanitize(html || "", { ADD_ATTR: ["style", "color"], FORBID_TAGS: ["iframe", "object", "embed", "form", "input", "button", "style", "base"], FORBID_ATTR: ["srcdoc", "formaction"] });
 }

@@ -1,3 +1,4 @@
+import { ProtectedImage } from "../image-viewer/ProtectedMedia.jsx";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { GripVertical, Eye, EyeOff } from "lucide-react";
 
@@ -168,7 +169,7 @@ export function CompactRow({ id, index = 0, rowProps = {}, lead = null, previewL
             <span className={`truncate ${Chip ? "hidden sm:inline" : ""}`}>{chip.label}</span>
           </span>
         )}
-        {thumb ? <img src={thumb} alt="" data-testid="row-thumb" className="h-7 w-7 shrink-0 rounded border border-[var(--color-line)] object-cover" /> : null}
+        {thumb ? <ProtectedImage src={thumb} alt="" data-testid="row-thumb" className="h-7 w-7 shrink-0 rounded border border-[var(--color-line)] object-cover" /> : null}
         {onActivate ? (
           <button type="button" onClick={onActivate} data-testid="row-summary" className="elab-content elab-content-xs min-w-0 flex-1 truncate text-left leading-none text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]">
             {title && <span className="font-semibold text-[var(--color-ink)]">{title}</span>}{title && summary ? <span className="text-[var(--color-ink-faint)]"> · </span> : null}{summary}

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Plus, ChevronDown, Loader2, Play, CalendarDays, PencilLine } from "lucide-react";
+import { Plus, ChevronDown, Loader2, Play, CalendarDays, PencilLine, CalendarPlus } from "lucide-react";
 import { listClassPlans, createClassPlan } from "../../lib/classPlannerService.js";
 import { todayIso, prettyDate } from "../../lib/planner/lessonModel.js";
 import { groupUpcoming } from "../../lib/planner/lessonLibrary.js";
@@ -40,7 +40,8 @@ export default function ClassPlanner() {
           <h1 className="font-display text-[32px] font-bold tracking-tight text-[var(--color-ink)]">Class Planner</h1>
           <p className="mt-1.5 text-[15px] text-[var(--color-ink-soft)]">Plan your lessons ahead, then open them in class.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={()=>navigate("/teacher/class-planner/library"+(params.get("class")?"?class="+encodeURIComponent(params.get("class")+(params.get("section")?" · "+params.get("section"):"")):""))} data-testid="planner-schedule-session" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#2647C4] px-4 text-sm font-bold text-white"><CalendarPlus size={17}/> Schedule a session</button>
           <button type="button" className={`${plainBtn} ${calOpen ? "!border-[#2647C4] !bg-[#e3ecff] !text-[#1d4fd0] dark:!bg-[#1b2b4a] dark:!text-[#8db4ff]" : ""}`} onClick={() => setCalOpen((v) => !v)} aria-expanded={calOpen} data-testid="calendar-toggle"><CalendarDays size={16} /> Calendar <ChevronDown size={14} className={calOpen ? "rotate-180" : ""} /></button>
           <button type="button" className={plainBtn} onClick={() => setClassesOpen(true)} data-testid="my-classes">My classes</button>
         </div>
@@ -55,7 +56,7 @@ export default function ClassPlanner() {
           </button>
           {menu && (
             <div role="menu" className="absolute left-0 right-0 z-30 mt-1 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-1 shadow-lg" data-testid="new-menu">
-              {[["By topic", "Tick topics such as “Theories of acids and bases”", () => navigate("/teacher/class-planner/new?by=topic"), "new-by-topic"],
+              {[["From Lesson Library", "Choose an existing session, class and date", () => navigate("/teacher/class-planner/library"), "new-from-library"], ["By topic", "Tick topics such as “Theories of acids and bases”", () => navigate("/teacher/class-planner/new?by=topic"), "new-by-topic"],
                 ["By syllabus", "Tick codes such as R3.1.1 and R3.1.2", () => navigate("/teacher/class-planner/new?by=syllabus"), "new-by-syllabus"],
                 ["Blank lesson", "Start empty and add things yourself", () => setNewOn(today), "new-blank"]].map(([t, d, fn, id]) => (
                 <button key={t} role="menuitem" type="button" data-testid={id} onClick={() => { setMenu(false); fn(); }} className="flex min-h-[56px] w-full flex-col justify-center rounded-lg px-3 text-left hover:bg-black/5"><span className="text-sm font-bold text-[var(--color-ink)]">{t}</span><span className="text-xs text-[var(--color-ink-faint)]">{d}</span></button>))}
@@ -70,7 +71,7 @@ export default function ClassPlanner() {
 
       }
 
-      {calOpen && !loading && <CalendarPanel plans={plans} classes={classes} reload={reload} onPlan={setNewOn} />}
+      {calOpen && !loading && <CalendarPanel plans={plans} classes={classes} reload={reload} onPlan={setNewOn} onSchedule={date=>navigate("/teacher/class-planner/library?date="+encodeURIComponent(date))} />}
 
       <div ref={listRef} className="mt-7 flex flex-wrap items-center gap-2 scroll-mt-4">
         <div className="inline-flex overflow-hidden rounded-xl border border-[#cfdaec] dark:border-[#2a3750]" role="tablist" aria-label="Planner view">

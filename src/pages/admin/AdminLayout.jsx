@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useSessionState, sessionKey } from "../../lib/sessionState.js";
 import { useScrollRestoration, documentNavigationType } from "../../lib/scrollRestore.js";
@@ -8,6 +8,7 @@ import Wordmark from "../../components/layout/Wordmark.jsx";
 import AccountMenu from "../../components/auth/AccountMenu.jsx";
 import ThemeToggle from "../../components/layout/ThemeToggle.jsx";
 import { useTrackLastRoute } from "../../lib/lastRoute.jsx";
+import { AdminBackContext, backToAdmin } from "../../lib/adminNavigation.jsx";
 import CopyrightNotice from "../../components/layout/CopyrightNotice.jsx";
 
 // Deliberately a LEFT-SIDEBAR CMS layout, not the top-tab chrome
@@ -18,6 +19,7 @@ import CopyrightNotice from "../../components/layout/CopyrightNotice.jsx";
 const NAV = [
   { to: "/admin", end: true, label: "Dashboard", icon: LayoutDashboard },
   { to: "/admin/learn-content", label: "Learn Content", icon: BookOpen },
+  { to: "/admin/lesson-library", label: "Lesson Library", icon: FolderTree },
   { to: "/admin/teacher-resources", label: "Teacher resources", icon: FolderOpen },
   { to: "/admin/decks", label: "Teaching decks", icon: Presentation },
   { to: "/admin/resources", label: "Resources", icon: FolderOpen },
@@ -60,6 +62,17 @@ function AdminChrome() {
   const navigate = useNavigate();
   const location = useLocation();
   const mainRef = useRef(null);
+  const backHandler = useRef(null);
+  const registerBack = useCallback((handler) => {
+    backHandler.current = handler;
+    return () => { if (backHandler.current === handler) backHandler.current = null; };
+  }, []);
+  const handleBack = () => {
+    if (backHandler.current) return backHandler.current();
+    if (location.state?.adminReturn) return backToAdmin(navigate, location);
+    if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
+    else navigate("/admin", { replace: true });
+  };
   const [collapsed, setCollapsed] = useSessionState(sessionKey("admin", "sidebarCollapsed"), false);
   const [mobileOpen, setMobileOpen] = useState(false);
   // The admin pages scroll inside <main>, not the window. After a real page
@@ -122,14 +135,14 @@ function AdminChrome() {
           >
             <Menu size={18} />
           </button>
-          <button type="button" onClick={() => navigate(-1)} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-semibold text-[var(--color-ink-soft)] hover:bg-[var(--color-line)]/30 hover:text-[var(--color-ink)]"><ArrowLeft size={16}/> Back</button>
+          <button type="button" onClick={handleBack} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-semibold text-[var(--color-ink-soft)] hover:bg-[var(--color-line)]/30 hover:text-[var(--color-ink)]"><ArrowLeft size={16}/> Back</button>
           <div className="flex items-center gap-3">
             <ThemeToggle />
             <AccountMenu />
           </div>
         </header>
         <main ref={mainRef} className="flex-1 overflow-y-auto">
-          <Outlet />
+          <AdminBackContext.Provider value={registerBack}><Outlet /></AdminBackContext.Provider>
         </main>
         <CopyrightNotice className="py-1.5 text-[10px]" />
       </div>

@@ -33,6 +33,7 @@ export function normaliseTier(tier) {
 export function hasPremiumEntitlement(entitlement, now = Date.now()) {
   if (!entitlement || entitlement.plan === "free") return false;
   if (!["premium", "school"].includes(entitlement.plan)) return false;
+  if (entitlement.startsAt && new Date(entitlement.startsAt).getTime() > now) return false;
   if (entitlement.expiresAt && new Date(entitlement.expiresAt).getTime() <= now) return false;
   return true;
 }

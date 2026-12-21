@@ -1,3 +1,4 @@
+import { ProtectedImage } from "../../../../components/image-viewer/ProtectedMedia.jsx";
 import LearnBlockRenderer from "../../../../components/learn/LearnBlockRenderer.jsx";
 import { SIMULATION_REGISTRY } from "../../../../data/learnBlockRegistry.jsx";
 
@@ -16,7 +17,7 @@ export default function BlockInlinePreview({ block, checkQuestions = [] }) {
   } else if (block.block_type === "image") {
     body = c.url ? (
       <figure>
-        <img src={c.url} alt={c.alt || ""} data-testid="row-preview-image" className="max-h-[420px] max-w-full rounded-md border border-[var(--color-line)]" />
+        <ProtectedImage src={c.url} alt={c.alt || ""} data-testid="row-preview-image" className="max-h-[420px] max-w-full rounded-md border border-[var(--color-line)]" />
         {c.caption && <figcaption className="mt-1.5 text-sm text-[var(--color-ink-soft)]">{c.caption}</figcaption>}
       </figure>
     ) : <p className="text-sm text-[var(--color-ink-faint)]">No image chosen yet.</p>;

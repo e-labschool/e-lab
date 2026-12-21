@@ -7,6 +7,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM||"/opt/
 const base=process.env.BASE_URL||"http://127.0.0.1:5301";
 const out=process.argv[2]||"/tmp/elab2-ui";fs.mkdirSync(out,{recursive:true});
 const page=await browser.newPage({viewport:{width:1440,height:950}});page.setDefaultTimeout(15000);
+if(process.env.TEST_THEME)await page.addInitScript(theme=>localStorage.setItem("e-lab:theme",theme),process.env.TEST_THEME);
 const errors=[];page.on("pageerror",e=>errors.push(e.message));
 const path="Structure 1/S1.1 - Particulate nature of matter/Session 1 - Matter, elements, compounds and mixtures";
 const make=(id,name,role,ext,count,owner=null)=>({id,import_id:"library-test",curriculum:"ib-dp",subject:"Chemistry",relative_path:path+"/"+name,filename:name,extension:ext,folder_path:path,session_path:path,role,level:"SL & HL",syllabus_code:"S1.1",preview_count:count,preview_owner_id:owner,source_ready:true,download_allowed:false});

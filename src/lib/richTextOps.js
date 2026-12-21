@@ -1,3 +1,4 @@
+import { restoreEditorMediaRefs } from "./editorMediaRefs.js";
 // Pure DOM operations behind the admin Rich Text editor (RichTextEditor in
 // src/data/learnBlockRegistry.jsx). Everything here works on a plain DOM
 // subtree (`root` = the contentEditable element) and a SELECTION EXPRESSED
@@ -607,7 +608,7 @@ export function queryState(root, offsets) {
 
 /** Innerhtml for saving: drops ZWSP caret holders and empty wrappers. */
 export function serializeEditorHtml(root) {
-  const clone = root.cloneNode(true);
+  const clone = restoreEditorMediaRefs(root.cloneNode(true));
   const doc = root.ownerDocument;
   const walker = doc.createTreeWalker(clone, 4);
   const empties = [];

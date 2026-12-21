@@ -110,9 +110,14 @@ export async function publishLesson(pageId) {
 }
 
 export async function deleteLesson(pageId) {
-  if (!supabase) return;
-  const { error } = await supabase.from("learn_pages").delete().eq("id", pageId);
+  if (!supabase) throw new Error("Not connected to Supabase.");
+  if (!pageId) throw new Error("No lesson selected.");
+  // RLS still enforces admin-only deletion; returning the deleted ID
+  // detects zero-row (denied/already deleted) results instead of false success.
+  // The schema cascades only lesson-owned blocks and check-question links.
+  const { data, error } = await supabase.from("learn_pages").delete().eq("id", pageId).select("id");
   if (error) throw error;
+  if (!Array.isArray(data) || data.length !== 1 || data[0].id !== pageId) throw new Error("Lesson was not deleted. Check your admin access or refresh the list.");
 }
 
 // ============================================================
@@ -180,8 +185,9 @@ export async function uploadLearnMedia(pageId, blockId, file, kind) {
   if (validationError) throw new Error(validationError);
   const ext = (file.name.split(".").pop() || (kind === "image" ? "jpg" : "mp4")).replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
   const path = `lessons/${pageId}/${blockId}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from(LEARN_MEDIA_BUCKET).upload(path, file, { upsert: false, contentType: file.type });
+  const { error } = await supabase.storage.from(LEARN_MEDIA_BUCKET).upload(path, file, { upsert: false, contentType: file.type, cacheControl: "0" });
   if (error) throw error;
+  // Persistent locator only; protected-media delivers bytes after Batch 5 cutover.
   const { data } = supabase.storage.from(LEARN_MEDIA_BUCKET).getPublicUrl(path);
   return { url: data.publicUrl, path, fileName: file.name, mimeType: file.type };
 }

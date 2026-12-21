@@ -124,21 +124,21 @@ export default function AdminSimulations() {
         <div className="divide-y divide-[var(--color-line)]">
           <Switch id="premium-enabled" checked={config.premiumEnabled} disabled={controlsOff || !configAvailable || saving === "config"}
             onChange={(v) => (v ? setConfirmPremium(true) : saveConfig({ premiumEnabled: false }))}
-            label="Premium (master switch)" description="OFF now: everything is free and no Premium badge, lock, plan card or upgrade prompt is shown anywhere. Turn ON only when you launch Premium." />
+            label="Premium (master switch)" description="Keep OFF while regular registered access is free. Turn ON only after staging verification and entitlement setup. Explicit Premium Lesson Library imports have their own server-side access rule." />
           <Switch id="require-login" checked={config.requireLoginForSimulations} disabled={controlsOff || !configAvailable || saving === "config"}
             onChange={(v) => saveConfig({ requireLoginForSimulations: v })}
-            label="Require login for simulations" description="OFF now: everyone can open everything, exactly as today. When ON, simulations other than Demo ask visitors to log in first." />
+            label="Require login for simulations" description="All live simulations now require an active signed-in account, including demos. This legacy configuration switch cannot override the mandatory sign-in gate." />
           <Switch id="download-requires-premium" checked={config.downloadRequiresPremium} disabled={controlsOff || !configAvailable || !downloadSwitchAvailable || saving === "config"}
             onChange={(v) => saveConfig({ downloadRequiresPremium: v })}
             label="Downloads are Premium-only"
-            description={`Only takes effect when Premium (the master switch above) is ON; right now everything is free and everyone can view and download resource files. When both are ON, viewing a file in the browser stays free but the Download button asks for Premium. This hides the button only: a file that is open in a browser can still be saved from the browser's own toolbar.${config.downloadRequiresPremium && !premiumOn ? " Saved; no effect while Premium is off." : ""}`} />
+            description={`Only takes effect when Premium (the master switch above) is ON. Original files require separate administrator authorisation in every mode. When both are ON, access to original files also requires a current Premium entitlement. Protected classroom previews remain available according to their own access rules.${config.downloadRequiresPremium && !premiumOn ? " Saved; no effect while Premium is off." : ""}`} />
         </div>
         {error && <p role="alert" className="pb-3 text-xs text-[var(--color-coral)]">{error}</p>}
       </section>
 
       <p className="mt-6 flex items-start gap-2 text-xs text-[var(--color-ink-soft)]" data-testid="lock-help">
         <Lock size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
-        <span>Use the padlock to lock a simulation for Premium (or unlock it to keep it free). Locks only take effect when Premium is switched on with the master switch above; right now everything is free for everyone.</span>
+        <span>Use the padlock to lock a simulation for Premium (or unlock it to keep it free). Locks only take effect when Premium is switched on with the master switch above; while Premium is off, registered users can open free catalogue simulations.</span>
       </p>
       <CompactList ariaLabel="Live simulations: Premium lock and home page feature flag" className="mt-2" listProps={{ "data-sim-table": true }}>
         {rows.map((row, index) => {

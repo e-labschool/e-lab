@@ -20,7 +20,7 @@ const dbBackend = {
   async masters() { const { data, error } = await supabase.from(TABLE).select("*").is("owner_id", null).order("title"); if (error) throw error; return data.map(fromRow); },
   async copies(uid) { const { data, error } = await supabase.from(TABLE).select("*").eq("owner_id", uid).order("updated_at", { ascending: false }); if (error) throw error; return data.map(fromRow); },
   async put(deck, ownerId) { const { error } = await supabase.from(TABLE).upsert(toRow(deck, ownerId)); if (error) throw error; return deck; },
-  async remove(id) { const { error } = await supabase.from(TABLE).delete().eq("id", id); if (error) throw error; },
+  async remove(id) { const { data, error } = await supabase.from(TABLE).delete().eq("id", id).select("id"); if (error) throw error; if (!Array.isArray(data) || data.length !== 1 || data[0].id !== id) throw new Error("Deck was not deleted. Check your permissions or refresh."); },
 };
 const localBackend = {
   async masters() { return loadUserScopedValue("shared", "decks:masters", []); },
@@ -44,6 +44,7 @@ async function allMasters() { // bundled starters, replaced by any database mast
 /** Admin "Delete" on a starter deck: starters live in the code, so deleting one leaves a hidden (archived) marker that stops it coming back.
  *  Needs supabase/migrations/classes_and_removals_incremental.sql (adds 'archived' to the status check). */
 export async function removeMaster(deck) {
+  if (!deck.bundled && deck.seedKey) return saveMaster({ ...deck, status: "archived" });
   if (!deck.bundled) return deleteMaster(deck.id);
   const b = BUNDLED.find((x) => x.id === deck.id); if (!b) return;
   await saveMaster({ ...JSON.parse(JSON.stringify(b)), id: newId(), seedKey: b.id, status: "archived" });

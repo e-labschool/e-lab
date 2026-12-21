@@ -578,3 +578,6 @@ This update:
 - Does **not** change `questions`/`question_versions`'s own application
   behavior, the Question Bank/Builder UI, or any RLS policy — purely
   additive backup/restore plumbing.
+
+### Lesson Library (Batch 1)
+The new `lesson_library_imports`, `lesson_library_files`, `lesson_library_pages` metadata, rate counters and the private `lesson-library-originals` / `lesson-library-previews` buckets are separate from the legacy disaster archive. Use the per-import administrator backup and restore workflow documented in [LESSON_LIBRARY_BATCH1.md](LESSON_LIBRARY_BATCH1.md); for whole-project recovery also use database and Storage backups. Restore the library to draft, review, and publish explicitly.

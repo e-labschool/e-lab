@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Plus, Pencil, Eye, EyeOff, Trash2, Upload } from "lucide-react";
+import { adminReturnState } from "../../lib/adminNavigation.jsx";
 import { IMPORT_HELP } from "../../lib/decks/importHelp.js";
 import { listAllMasters, newMaster, adoptBundled, publishMaster, removeMaster, listRemovedStarters, restoreStarters, usingDatabase } from "../../lib/decks/deckService.js";
 
 export default function AdminDecks() {
-  const nav = useNavigate(); const [decks, setDecks] = useState(null); const [err, setErr] = useState(null); const [busy, setBusy] = useState(false); const fileRef = useRef(null); const [over, setOver] = useState(false);
+  const nav = useNavigate(); const location=useLocation(); const origin=adminReturnState(location); const [decks, setDecks] = useState(null); const [err, setErr] = useState(null); const [busy, setBusy] = useState(false); const fileRef = useRef(null); const [over, setOver] = useState(false);
   const [removed, setRemoved] = useState(0);
   const load = () => { listRemovedStarters().then((r) => setRemoved(r.length)); return listAllMasters().then(setDecks).catch((e) => setErr(String(e.message ?? e))); };
   useEffect(() => { load(); }, []);
@@ -14,19 +15,19 @@ export default function AdminDecks() {
     try {
       const { importPptx, prepareImageInBrowser } = await import("../../lib/decks/importPptx.js");
       const res = await importPptx(await f.arrayBuffer(), { parse: (x) => new DOMParser().parseFromString(x, "application/xml"), prepareImage: prepareImageInBrowser, fileName: f.name });
-      const d = await newMaster({ title: res.title, slides: res.slides, status: "draft" }); nav(`/admin/decks/${d.id}`, { state: { warnings: res.warnings, imported: res.slides.length } });
+      const d = await newMaster({ title: res.title, slides: res.slides, status: "draft" }); nav(`/admin/decks/${d.id}`, { state: { ...origin, warnings: res.warnings, imported: res.slides.length } });
     } catch (ex) { setErr(`Could not import ${f.name}: ${ex.message ?? ex}`); } finally { setBusy(false); }
   };
   const onFile = (e) => { const f = e.target.files?.[0]; e.target.value = ""; importFile(f); };
   const onDrop = (e) => { e.preventDefault(); setOver(false); importFile(e.dataTransfer.files?.[0]); };
-  const edit = async (d) => { const id = d.bundled ? (await adoptBundled(d.id))?.id : d.id; if (id) nav(`/admin/decks/${id}`); };
+  const edit = async (d) => { const id = d.bundled ? (await adoptBundled(d.id))?.id : d.id; if (id) nav(`/admin/decks/${id}`, {state:origin}); };
   return (
     <div className="mx-auto max-w-5xl" data-testid="admin-decks" onDragOver={(e) => { if (e.dataTransfer?.types?.includes("Files")) { e.preventDefault(); setOver(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); }} onDrop={onDrop}>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="font-display text-2xl font-semibold text-[var(--color-ink)]">Teaching decks</h1><span className="flex-1" />
         <input ref={fileRef} type="file" accept=".pptx" className="hidden" onChange={onFile} data-testid="admin-deck-file" />
         <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} className="flex min-h-[44px] items-center gap-1 rounded-lg border border-[var(--color-line)] px-4 text-sm font-semibold" data-testid="admin-deck-import"><Upload size={16} /> {busy ? "Importing…" : "Import PowerPoint"}</button>
-        <button type="button" onClick={async () => { const d = await newMaster(); nav(`/admin/decks/${d.id}`); }} className="flex min-h-[44px] items-center gap-1 rounded-lg bg-[var(--color-accent,#1d5fd0)] px-4 text-sm font-semibold text-white" data-testid="admin-deck-new"><Plus size={16} /> New deck</button>
+        <button type="button" onClick={async () => { const d = await newMaster(); nav(`/admin/decks/${d.id}`, {state:origin}); }} className="flex min-h-[44px] items-center gap-1 rounded-lg bg-[var(--color-accent,#1d5fd0)] px-4 text-sm font-semibold text-white" data-testid="admin-deck-new"><Plus size={16} /> New deck</button>
       </div>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Published decks appear for every teacher under the sub-topics you choose. Teachers can Customise their own copy; yours stays the default.</p>
       <div className={`mt-3 flex min-h-[88px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed p-4 text-center text-sm ${over ? "border-[var(--color-accent,#1d5fd0)] bg-blue-50 text-[var(--color-ink)]" : "border-[var(--color-line)] text-[var(--color-ink-soft)]"}`} data-testid="admin-deck-drop">

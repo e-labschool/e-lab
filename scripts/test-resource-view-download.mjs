@@ -83,6 +83,12 @@ await test("friendlyResourceError: clear sentences, never the raw error text", (
   for (const [err, re] of cases) { const m = A.friendlyResourceError(err, "open"); assert.match(m, re); assert.doesNotMatch(m, /SQLSTATE|row-level|TypeError|Supabase/); }
   assert.match(A.friendlyResourceError(new Error("x"), "download"), /Couldn't download/);
 });
+await test("Protected original: view and download cannot request a signed URL without administrator authorisation",async()=>{
+ const win=fakeWin(),doc=fakeDoc();let calls=0;const getUrl=async()=>{calls++;return "https://signed.example/forbidden";};
+ assert.equal((await A.viewResource(stored({downloadAllowed:false}),{win,getUrl})).ok,false);
+ assert.equal((await A.downloadResource(stored({downloadAllowed:false}),{doc,getUrl})).ok,false);
+ assert.equal(calls,0);assert.deepEqual(win.calls,[]);assert.deepEqual(doc.log,[]);
+});
 await test("viewResource: opens the tab SYNCHRONOUSLY (before the signed URL arrives), cuts the opener, then points it at the URL", async () => {
   const tab = fakeTab(); const win = fakeWin(tab);
   let release; const gate = new Promise((r) => { release = r; });
@@ -364,13 +370,13 @@ function settingsClient({ columns = true, downloadColumn = true, row = {} } = {}
   };
 }
 const admin = { isConfigured: true, profile: { role: "admin" }, user: { id: "a" } };
-await test("labelled 'Downloads are Premium-only' switch with helper text (needs Premium; everything free now); off by default; persists via the access config service", async () => {
+await test("labelled 'Downloads are Premium-only' switch with helper text (needs Premium and admin-authorised files); off by default; persists via the access config service", async () => {
   const client = settingsClient(); await mount(h(AdminSimulations), { fake: client, auth: admin }); await wait(60);
   const sw = $('[data-switch="download-requires-premium"]');
   assert.ok(sw, "switch present"); assert.equal(sw.getAttribute("role"), "switch"); assert.equal(sw.getAttribute("aria-checked"), "false"); assert.equal(sw.disabled, false);
   assert.equal(norm(document.getElementById("download-requires-premium-label").textContent), "Downloads are Premium-only");
   const help = norm(document.getElementById("download-requires-premium-desc").textContent);
-  assert.match(help, /Only takes effect when Premium .* is ON/); assert.match(help, /right now everything is free/); assert.match(help, /viewing a file in the browser stays free/); assert.match(help, /still be saved from the browser's own toolbar/);
+  assert.match(help, /Only takes effect when Premium .* is ON/); assert.match(help, /Original files require separate administrator authorisation/); assert.match(help, /current Premium entitlement/); assert.match(help, /Protected classroom previews/);
   assert.equal($$('[role="switch"]').length, 3, "alongside the two existing switches");
   await click(sw); await wait(60);
   assert.deepEqual(client.saved, [{ download_requires_premium: true }]);

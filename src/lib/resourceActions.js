@@ -66,7 +66,7 @@ export function previewKind(r) {
 
 /** Can a copy be saved?  Links to other sites: no. */
 export function isDownloadable(r) {
-  if (!hasFile(r)) return false;
+  if (!hasFile(r) || r?.downloadAllowed === false) return false;
   return storagePath(r) ? true : r.downloadable !== false;
 }
 
@@ -125,6 +125,7 @@ export async function viewResource(resource, deps = {}) {
   const w = deps.win ?? globalThis.window;
   const getUrl = deps.getUrl ?? getResourceSignedUrl;
   if (resource?.isLocked) return fail("locked", MSG.locked);
+  if (resource?.downloadAllowed === false) return fail("not-authorised", "The original file is not authorised for viewing or downloading. Use the protected Lesson Library or contact e-Lab support.");
   const kind = previewKind(resource);
   if (kind === "none") return fail("no-file", MSG.noFile);
   if (kind === "external") {
@@ -170,6 +171,7 @@ export async function downloadResource(resource, deps = {}) {
   const doc = deps.doc ?? globalThis.document;
   const getUrl = deps.getUrl ?? getResourceSignedUrl;
   if (resource?.isLocked) return fail("locked", MSG.locked);
+  if (resource?.downloadAllowed === false) return fail("not-authorised", "The original file is not authorised for viewing or downloading. Use the protected Lesson Library or contact e-Lab support.");
   if (isExternalLink(resource)) return fail("no-download", MSG.noDownloadForLink);
   if (!hasFile(resource)) return fail("no-file", MSG.noFile);
   const name = downloadFileName(resource);

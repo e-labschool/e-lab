@@ -261,6 +261,8 @@ export const DISASTER_VERSION = 1;
 // distinction, per the explicit spec requirement not to download external
 // websites into the package.
 export const STORAGE_BUCKETS = [
+  { bucket: "lesson-library-originals", description: "Private lesson originals. Backed up separately through Admin → Lesson Library → Backup import.", required: false, filesPackaged: false },
+  { bucket: "lesson-library-previews", description: "Protected rendered lesson pages. Backed up separately through Admin → Lesson Library → Backup import.", required: false, filesPackaged: false },
   { bucket: "learn-media", description: "Student Learn lesson media (images/GIFs/video) referenced from learn_blocks/learn_manual_questions content.", required: true, filesPackaged: true },
   { bucket: "resources", description: "Teacher/student downloadable resource files (private bucket; accessed via signed URLs). Row metadata is in the `resources` table. Uploaded file bytes ARE packaged (media/resources/<file_path>); rows that store an external_url instead of an uploaded file are metadata-only by design, never treated as a missing Storage object.", required: false, filesPackaged: true },
   { bucket: "question-media", description: "Question Bank stimulus images (MCQ/short-answer visual_data/options/parts, and question_versions.content_snapshot). File bytes referenced by backed-up Question Bank content ARE packaged (media/question-media/<path>).", required: false, filesPackaged: true },
@@ -603,6 +605,8 @@ export const QUESTION_PAPER_TABLES = byGroup("question_papers");
 // the audited reason — surfaced verbatim in the manifest's
 // `tablesExcluded` so nothing "silently" disappears (spec §41.4).
 export const EXCLUDED_TABLES = [
+  ...["lesson_library_imports","lesson_library_files","lesson_library_pages"].map(table=>({table,reason:"Dedicated per-import Lesson Library backup and restore (Admin → Lesson Library). Includes original bytes, preview pages, stable IDs and permissions. Restore as draft; not combined with the legacy disaster archive.",deploymentTier:DEPLOYMENT_TIER.EXCLUDED})),
+  {table:"lesson_library_page_rate",reason:"Ephemeral per-account minute counters, no lesson data; not restored.",deploymentTier:DEPLOYMENT_TIER.EXCLUDED},
   { table: "auth.users", reason: "Supabase-managed authentication identities. Requires the service-role Admin API (server-side only, never in this React frontend). See docs/DISASTER_RECOVERY.md — NOT PORTABLE by this package; a documented relinking procedure is provided instead.", deploymentTier: DEPLOYMENT_TIER.EXCLUDED },
   // 2026-10 gap closure: questions/question_versions/question_version_secrets/
   // question_secrets and question_papers/question_paper_items are NO LONGER

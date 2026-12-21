@@ -32,7 +32,8 @@ function normalizeSupabaseResource(row) {
     fileSizeLabel: row.file_size ? `${(row.file_size / 1024).toFixed(0)} KB` : undefined,
     filePath: null, // never a direct path for Supabase-stored files — see needsSignedUrl
     externalUrl: row.external_url ?? null,
-    downloadable: Boolean(row.file_path) && !row.is_locked,
+    downloadable: Boolean(row.file_path) && !row.is_locked && row.download_allowed === true,
+    downloadAllowed: row.file_path ? row.download_allowed === true : undefined,
     isLocked: row.is_locked,
     needsSignedUrl: Boolean(row.file_path),
     supabaseFilePath: row.file_path,

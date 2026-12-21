@@ -82,6 +82,8 @@ const AdminAccess = lazyWithChunkRefresh(() => import("./pages/admin/access/Admi
 const AdminSettings = lazyWithChunkRefresh(() => import("./pages/admin/settings/AdminSettings.jsx"), "AdminSettings");
 const AdminBackupRestore = lazyWithChunkRefresh(() => import("./pages/admin/backup/AdminBackupRestore.jsx"), "AdminBackupRestore");
 const AdminDecks = lazyWithChunkRefresh(() => import("./pages/admin/AdminDecks.jsx"), "AdminDecks");
+const AdminLessonLibrary = lazyWithChunkRefresh(() => import("./pages/admin/LessonLibraryAdmin.jsx"), "AdminLessonLibrary");
+const LibraryPresent = lazyWithChunkRefresh(() => import("./pages/teacher/LibraryPresent.jsx"), "LibraryPresent");
 const AdminTeacherResources = lazyWithChunkRefresh(() => import("./pages/admin/TeacherResources.jsx"), "AdminTeacherResources");
 const TeacherResources = lazyWithChunkRefresh(() => import("./pages/teacher/Resources.jsx"), "TeacherResources");
 const ClassPlanWorkspace = lazyWithChunkRefresh(() => import("./pages/teacher/ClassPlanWorkspace.jsx"), "ClassPlanWorkspace");
@@ -90,6 +92,7 @@ const ReadyLesson = lazyWithChunkRefresh(() => import("./pages/teacher/ReadyLess
 const PresentClass = lazyWithChunkRefresh(() => import("./pages/teacher/PresentClass.jsx"), "PresentClass");
 const DeckEditor = lazyWithChunkRefresh(() => import("./pages/teacher/DeckEditor.jsx"), "DeckEditor");
 const DeckPresent = lazyWithChunkRefresh(() => import("./pages/teacher/DeckPresent.jsx"), "DeckPresent");
+const ScheduleLibrarySession = lazyWithChunkRefresh(() => import("./pages/teacher/ScheduleLibrarySession.jsx"), "ScheduleLibrarySession");
 const ClassPlanner = lazyWithChunkRefresh(() => import("./pages/teacher/ClassPlanner.jsx"), "ClassPlanner");
 const TeacherProfilePage = lazyWithChunkRefresh(() => import("./pages/teacher/TeacherProfilePage.jsx"), "TeacherProfilePage");
 const TeacherClasses = lazyWithChunkRefresh(() => import("./pages/teacher/TeacherClasses.jsx"), "TeacherClasses");
@@ -126,13 +129,13 @@ const router = createBrowserRouter([
       { path: "forgot-password", element: <ForgotPasswordPage /> },
       { path: "reset-password", element: <ResetPassword /> },
 
-      // Canonical content routes — unchanged, still directly reachable.
-      { path: "explore", element: <Explore /> },
-      { path: "explore/:curriculumId", element: <ExploreCurriculum /> },
-      { path: "topics", element: <Topics /> },
-      { path: "topics/:conceptId", element: <ConceptPage /> },
-      { path: "interactives", element: <Interactives /> },
-      { path: "interactives/:interactiveId", element: <InteractivePage /> },
+      // Content URLs retain their paths, but require a registered, active session.
+      { path: "explore", element: <ProtectedRoute><Explore /></ProtectedRoute> },
+      { path: "explore/:curriculumId", element: <ProtectedRoute><ExploreCurriculum /></ProtectedRoute> },
+      { path: "topics", element: <ProtectedRoute><Topics /></ProtectedRoute> },
+      { path: "topics/:conceptId", element: <ProtectedRoute><ConceptPage /></ProtectedRoute> },
+      { path: "interactives", element: <ProtectedRoute><Interactives /></ProtectedRoute> },
+      { path: "interactives/:interactiveId", element: <ProtectedRoute><InteractivePage /></ProtectedRoute> },
       { path: "teachers", element: <Teachers /> },
       { path: "about", element: <About /> },
 
@@ -140,15 +143,9 @@ const router = createBrowserRouter([
     ],
   },
   {
-    // Deliberately OUTSIDE Shell -- "Open in New Tab" opens a focused,
-    // standalone simulation experience, not the public site chrome (full
-    // header/nav/footer) wrapped around it. No role/auth gate: any e-Lab
-    // simulation is already reachable unauthenticated via a Learn page
-    // block, so this route mirrors that, just without the surrounding
-    // chapter content. See PART 2/PART 8 of the simulation-controls brief
-    // this route was added for.
+    // Standalone simulations keep the focused layout, with the same sign-in gate.
     path: "/simulation/:simulationId",
-    element: <SimulationStandalonePage />,
+    element: <ProtectedRoute><SimulationStandalonePage /></ProtectedRoute>,
   },
   {
     path: "/student",
@@ -212,6 +209,14 @@ const router = createBrowserRouter([
     ),
   },
   {
+    path: "/teacher/lesson-library/:fileId/present",
+    element: <ProtectedRoute role="teacher"><Suspense fallback={pageFallback}><LibraryPresent /></Suspense></ProtectedRoute>,
+  },
+  {
+    path: "/admin/lesson-library/:fileId/present",
+    element: <ProtectedRoute role="admin"><Suspense fallback={pageFallback}><LibraryPresent admin /></Suspense></ProtectedRoute>,
+  },
+  {
     path: "/teacher/decks/:deckId/present",
     element: (
       <ProtectedRoute role="teacher">
@@ -228,6 +233,7 @@ const router = createBrowserRouter([
       { path: "decks/:deckId", element: <Suspense fallback={pageFallback}><DeckEditor  /></Suspense> },
       { path: "classes", element: <Suspense fallback={pageFallback}><TeacherClasses  /></Suspense> },
       { path: "class-planner", element: <Suspense fallback={pageFallback}><ClassPlanner  /></Suspense> },
+      { path: "class-planner/library", element: <Suspense fallback={pageFallback}><ScheduleLibrarySession /></Suspense> },
       { path: "class-planner/new", element: <Suspense fallback={pageFallback}><NewLessonByTopic  /></Suspense> },
       { path: "class-planner/:planId", element: <Suspense fallback={pageFallback}><ClassPlanWorkspace  /></Suspense> },
       { path: "class-planner/:planId/ready", element: <Suspense fallback={pageFallback}><ReadyLesson  /></Suspense> },
@@ -247,6 +253,7 @@ const router = createBrowserRouter([
       { path: "learn-content/overview", element: <Suspense fallback={pageFallback}><ContentOverview  /></Suspense> },
       { path: "learn-content/new", element: <Suspense fallback={pageFallback}><LessonEditor  /></Suspense> },
       { path: "learn-content/:pageId", element: <Suspense fallback={pageFallback}><LessonEditor  /></Suspense> },
+      { path: "lesson-library", element: <Suspense fallback={pageFallback}><AdminLessonLibrary /></Suspense> },
       { path: "teacher-resources", element: <Suspense fallback={pageFallback}><AdminTeacherResources  /></Suspense> },
       { path: "decks", element: <Suspense fallback={pageFallback}><AdminDecks  /></Suspense> },
       { path: "decks/:deckId", element: <Suspense fallback={pageFallback}><DeckEditor admin /></Suspense> },

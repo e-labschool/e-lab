@@ -1,3 +1,5 @@
+import { ProtectedImage } from "../image-viewer/ProtectedMedia.jsx";
+import SimulationAccessGate from "../simulation-library/SimulationAccessGate.jsx";
 import { Suspense, useState } from "react";
 import ELabLoader from "../ui/ELabLoader.jsx";
 import SimulationErrorBoundary from "../simulation-library/SimulationErrorBoundary.jsx";
@@ -18,11 +20,11 @@ export default function SlideView({ slide, present = false, scope = "deck", reve
       {slide.type === "text" && (
         <div className="flex min-h-0 flex-1 flex-col gap-5 md:flex-row">
           <ul className={`list-disc space-y-3 pl-7 ${big} flex-1 leading-snug text-[var(--deck-ink)]`}>{(slide.bullets ?? []).filter((b) => b !== "").map((b, i) => <li key={i}>{b}</li>)}</ul>
-          {slide.images?.length > 0 && <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">{slide.images.map((src, i) => <img key={i} src={src} alt="" className="max-h-full max-w-full object-contain" />)}</div>}
+          {slide.images?.length > 0 && <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">{slide.images.map((src, i) => <ProtectedImage key={i} src={src} alt="" className="max-h-full max-w-full object-contain" />)}</div>}
         </div>
       )}
       {slide.type === "image" && (slide.src
-        ? <figure className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2"><img src={slide.src} alt={slide.caption || slide.title} className="max-h-full max-w-full object-contain" />{(slide.images ?? []).map((src, i) => <img key={i} src={src} alt="" className="max-h-full max-w-full object-contain" />)}{slide.caption && <figcaption className={`${present ? "text-xl" : "text-sm"} text-[var(--deck-soft)]`}>{slide.caption}</figcaption>}</figure>
+        ? <figure className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2"><ProtectedImage src={slide.src} alt={slide.caption || slide.title} className="max-h-full max-w-full object-contain" />{(slide.images ?? []).map((src, i) => <ProtectedImage key={i} src={src} alt="" className="max-h-full max-w-full object-contain" />)}{slide.caption && <figcaption className={`${present ? "text-xl" : "text-sm"} text-[var(--deck-soft)]`}>{slide.caption}</figcaption>}</figure>
         : <p className="text-[var(--deck-soft)]">No image set.</p>)}
       {slide.type === "question" && <QuestionBody slide={slide} big={big} />}
       {slide.type === "steps" && <StepsBody slide={slide} big={big} present={present} revealed={revealed} onReveal={onReveal} />}
@@ -67,7 +69,7 @@ function SimSlide({ slide, present, scope, title, chip }) {
           <SimulationSessionProvider value={`${scope}:${slide.id}`}>
             <SimulationErrorBoundary resetKey={`${slide.id}:${slide.start}`}>
               <Suspense fallback={<div className="flex h-full min-h-[40vh] items-center justify-center"><ELabLoader /></div>}>
-                <Sim standalone config={{ mode: "learn", start: slide.start || undefined }} key={`${slide.id}:${slide.sim}:${slide.start}`} />
+                <SimulationAccessGate simulationId={slide.sim}><Sim standalone config={{ mode: "learn", start: slide.start || undefined }} key={`${slide.id}:${slide.sim}:${slide.start}`} /></SimulationAccessGate>
               </Suspense>
             </SimulationErrorBoundary>
           </SimulationSessionProvider>

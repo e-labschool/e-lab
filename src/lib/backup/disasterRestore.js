@@ -149,6 +149,10 @@ export async function restoreDisasterBackup(validated, { includeUserData = true,
   onProgress("Restoring media files…");
   const mediaFiles = zip.folder("media") ? Object.keys(zip.files).filter((p) => p.startsWith("media/") && !zip.files[p].dir) : [];
   const mediaResults = { uploaded: 0, verified: 0, failed: [] };
+  const integrityFile = zip.file("integrity/checksums.json");
+  const integrityData = integrityFile ? JSON.parse(await integrityFile.async("string")) : {};
+  const contentTypes = new Map((integrityData.mediaChecksums||[]).map(m=>[`${m.bucket}/${m.path}`,m.contentType]));
+  const safeMediaTypes = new Map(Object.entries({png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",gif:"image/gif",mp4:"video/mp4",webm:"video/webm",mov:"video/quicktime"}));
   let doneCount = 0;
   for (const zipPath of mediaFiles) {
     doneCount += 1;
@@ -161,7 +165,15 @@ export async function restoreDisasterBackup(validated, { includeUserData = true,
     try {
       const bytes = await zip.file(zipPath).async("arraybuffer");
       const expectedHash = await sha256Hex(bytes);
-      const { error: uploadError } = await supabase.storage.from(bucket).upload(objectPath, bytes, { upsert: true });
+      const opts={upsert:true};
+      if (["learn-media","question-media"].includes(bucket)) {
+        const mime=contentTypes.get(`${bucket}/${objectPath}`)?.split(";")[0];
+        const inferred=safeMediaTypes.get(objectPath.split(".").pop().toLowerCase());
+        const type=[...safeMediaTypes.values()].includes(mime)?mime:inferred;
+        if(type)opts.contentType=type;
+        opts.cacheControl="0";
+      }
+      const { error: uploadError } = await supabase.storage.from(bucket).upload(objectPath, bytes, opts);
       if (uploadError) throw new Error(uploadError.message);
       mediaResults.uploaded += 1;
 

@@ -11,6 +11,7 @@ import CurriculumSwitch, { useCurriculumPref } from "../../components/planner/Cu
 import { syllabusIdOfCodes } from "../../lib/planner/syllabus.js";
 import TopicPicker from "../../components/planner/TopicPicker.jsx";
 import SaveLessonDialog from "../../components/planner/SaveLessonDialog.jsx";
+import { previewRoute } from "../../lib/lesson-library/schedule.js";
 import { viewResource } from "../../lib/resourceActions.js";
 import ResourceBank, { DRAG_ITEM } from "../../components/planner/ResourceBank.jsx";
 import PreviewModal from "../../components/planner/PreviewModal.jsx";
@@ -66,6 +67,7 @@ export default function ClassPlanWorkspace() {
   function openBlock(b) {
     const o = b.content?.open;
     if (o?.type === "deck") return <Link to={`/teacher/decks/${o.id}/present`} className={btnP}><Play size={15} /> Present</Link>;
+    if (o?.type === "lesson-library") return <Link to={previewRoute(o.id,planId)} className={btn} data-testid="library-block-view"><ExternalLink size={15} /> View</Link>;
     if (o?.type === "sim") return <Link to={`/interactives/${o.id}`} className={btn}><ExternalLink size={15} /> Open</Link>;
     if (o?.type === "resource" && b.content?.resource) return <button type="button" className={btn} onClick={async () => { const r = await viewResource(b.content.resource); if (r && r.ok === false) say(r.message || "That file can't be previewed here."); }}><ExternalLink size={15} /> Open</button>;
     return null;
@@ -111,7 +113,7 @@ export default function ClassPlanWorkspace() {
                     <span className="pt-4 text-right text-sm font-bold text-[var(--color-ink-soft)]">{clock(b.start)}</span>
                     <span className="relative"><span className="absolute left-[6px] top-0 bottom-0 w-0.5 bg-[var(--color-line)]" /><span className="absolute left-0 top-[18px] h-3.5 w-3.5 rounded-full" style={{ background: BLOCK_STYLE[b.block_type] ?? "#64748b" }} /></span>
                     <div className="my-1.5 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper)] p-2.5">
-                      <div className="min-w-[180px] flex-1"><p className="text-sm font-bold text-[var(--color-ink)]">{b.title}</p><p className="text-xs text-[var(--color-ink-faint)]">{b.block_type}{b.content?.sub ? ` · ${b.content.sub}` : ""}</p></div>
+                      <div className="min-w-[180px] flex-1"><p className="text-sm font-bold text-[var(--color-ink)]">{b.title}</p><p className="text-xs text-[var(--color-ink-faint)]">{b.block_type}{b.student_facing===false?" · Teacher only":""}{b.content?.sub ? ` · ${b.content.sub}` : ""}</p></div>
                       <div className="flex items-center" aria-label={`Minutes for ${b.title}`}>
                         <button type="button" onClick={() => setMinutes(b.id, (b.duration_minutes || 0) - 5)} aria-label="5 minutes less" className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--color-line)]"><Minus size={15} /></button>
                         <span className="w-14 text-center text-sm font-bold" data-testid="block-min">{b.duration_minutes || 0} min</span>

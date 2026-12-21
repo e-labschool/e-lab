@@ -387,7 +387,7 @@ await (async () => {
   });
   test("STORAGE_BUCKETS includes every bucket actually referenced in src (grep-audited)", () => {
     const names = c.STORAGE_BUCKETS.map((b) => b.bucket);
-    assert.deepEqual(names.sort(), ["learn-media", "question-media", "resources"].sort());
+    assert.deepEqual(names.sort(), ["learn-media", "question-media", "resources", "lesson-library-originals", "lesson-library-previews"].sort());
   });
   test("every STORAGE_BUCKETS entry declares a boolean `required`", () => {
     for (const b of c.STORAGE_BUCKETS) assert.equal(typeof b.required, "boolean", `${b.bucket} must declare required: true|false`);
@@ -455,6 +455,7 @@ await (async () => {
     // entries (group "question_bank"/"question_papers") and so are already
     // covered by the spread below, exactly like every other backed-up table.
     ...c.BACKUP_DATASETS.map((t) => t.table),
+    ...c.EXCLUDED_TABLES.filter(e=>/^lesson_library_/.test(e.table)&&e.reason).map(e=>e.table),
     "user_access_overview", "platform_settings_public", // views over accounted-for base tables
     "simulation_access", // DRAFT display-metadata table: explained in EXCLUDED_TABLES (src/lib/backup/constants.js)
     "class_members", "class_assignments", "assignment_progress", // classroom tables: explained in EXCLUDED_TABLES (src/lib/backup/constants.js)

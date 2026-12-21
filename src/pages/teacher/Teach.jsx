@@ -8,6 +8,7 @@ import CurriculumSwitch, { useTeacherCurriculum } from "../../components/planner
 import { listClassPlans, createClassPlan, addLessonBlock, listLessonBlocks } from "../../lib/classPlannerService.js";
 import DeckCards from "./DecksHome.jsx";
 import BundleCards from "./BundleCards.jsx";
+import LibraryBrowser from "../../components/lesson-library/LibraryBrowser.jsx";
 import Container from "../../components/ui/Container.jsx";
 import Card from "../../components/ui/Card.jsx";
 import Button from "../../components/ui/Button.jsx";
@@ -72,7 +73,7 @@ function SyllabusNav({ sections, view, query, selected, onSelect }) {
     </nav>);
 }
 
-export default function Teach() {
+function LegacyTeach() {
   const { subject } = useOutletContext();
   const [selectedSubtopic, setSelectedSubtopic] = useState(null);
   const [cur, setCur] = useTeacherCurriculum(); // same remembered choice as Class Planner and Resources; starts from the teacher's profile curriculum
@@ -212,4 +213,17 @@ function AddToClassButton({ subtopic }) {
       )}
     </div>
   );
+}
+
+export default function Teach() {
+  const [mode,setMode]=useState("library");
+  return <>
+    <Container className="pt-6">
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Teaching library view">
+        {[["library","Lesson Library"],["legacy","Existing teaching decks"]].map(([k,label])=><button key={k} type="button" role="tab" aria-selected={mode===k} onClick={()=>setMode(k)} className={`min-h-[44px] rounded-lg border px-4 text-sm font-semibold ${mode===k?"border-[#2647C4] bg-[#eaf1ff] text-[#2647C4]":"border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{label}</button>)}
+      </div>
+      {mode==="library"&&<><h1 className="font-display text-[32px] font-bold tracking-tight">Lesson Library</h1><p className="mt-1 text-[15px] text-[var(--color-ink-soft)]">Choose a session and start teaching immediately.</p><LibraryBrowser /></>}
+    </Container>
+    {mode==="legacy"&&<LegacyTeach />}
+  </>;
 }

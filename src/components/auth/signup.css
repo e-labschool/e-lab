@@ -1,0 +1,39 @@
+.auth-create-shell { display:grid; grid-template-columns:minmax(225px,.68fr) minmax(0,1.6fr); gap:32px; padding:20px; background:var(--color-paper-raised); border:1px solid var(--color-line); border-radius:24px; box-shadow:0 9px 32px rgba(32,53,90,.06); }
+.auth-create-art { position:relative; isolation:isolate; overflow:hidden; border-radius:18px; background:#dfefff; color:#122b4c; min-height:595px; }
+.auth-create-art::before { position:absolute; content:""; z-index:-1; inset:0; background:url('/dashboard/student-hero.webp') center right/auto 70% no-repeat; mask-image:linear-gradient(to bottom,transparent 19%,#000 60%); }
+.auth-create-shell[data-role="teacher"] .auth-create-art { background:#d9f3ef; color:#143d42; }
+.auth-create-shell[data-role="teacher"] .auth-create-art::before { background-image:url('/dashboard/teacher-hero.webp'); }
+.dark .auth-create-art { background:#20344b; color:#e8f4ff; }
+.dark .auth-create-shell[data-role="teacher"] .auth-create-art { background:#1d3c3b; color:#e2f4ef; }
+.dark .auth-create-art::before { opacity:.75; }
+.auth-create-art>div{padding:32px 30px}
+.auth-create-art h2 { font-size:clamp(29px,3.2vw,45px); font-weight:800; letter-spacing:-.04em; line-height:1.12; margin:40px 0; }
+.auth-create-main { min-width:0; padding:13px 16px 18px 0; }
+.auth-create-header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:22px; }
+.auth-create-header h1 { color:var(--color-ink); font-size:clamp(25px,2.8vw,38px); font-weight:780; letter-spacing:-.035em; line-height:1.15; }
+.auth-role-context { font-size:13px; color:var(--color-ink-soft); margin:5px 0 0; }
+.auth-role-switch { display:flex; gap:3px; padding:3px; background:var(--color-paper); border:1px solid var(--color-control-line); border-radius:12px; }
+.auth-role-switch button { display:flex; align-items:center; gap:5px; border-radius:9px; padding:9px 13px; font-size:14px; font-weight:650; color:var(--color-ink-soft); }
+.auth-role-switch button[aria-pressed="true"] { background:var(--color-action-indigo); color:white; }
+.auth-create-shell[data-role="teacher"] .auth-role-switch button[aria-pressed="true"] { background:var(--color-action-teal); }
+.auth-signup-form,.auth-course-fields { display:flex; flex-direction:column; gap:15px; }
+.auth-form-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px; }
+.auth-field,.auth-course-fields { min-width:0; }
+.auth-field label,.auth-label { display:block; color:var(--color-ink); font-weight:650; font-size:14px; margin-bottom:6px; }
+.auth-required { color:var(--color-indigo); }
+.auth-input,.auth-signup-form input:not([type="checkbox"]) { min-height:45px; border:1px solid var(--color-control-line); border-radius:10px; background:var(--color-paper); color:var(--color-ink); width:100%; font-size:14px; padding:11px 12px; }
+.auth-signup-form input[type="password"] { padding-right:37px; }
+.auth-input:disabled { color:var(--color-ink-faint); opacity:.72; cursor:not-allowed; }
+.auth-input:focus,.auth-signup-form input:focus,.auth-role-switch button:focus-visible,.auth-create-main button:focus-visible { outline:2px solid var(--color-indigo); outline-offset:2px; }
+.auth-input[aria-invalid="true"] { border:1px solid var(--color-coral); }
+.auth-field-error { color:var(--color-coral); font-size:12px; margin-top:5px; font-weight:650; }
+.auth-curriculum-note { font-size:13px; color:var(--color-ink-soft); }
+.auth-additional-curricula { color:var(--color-ink-soft); font-size:13px; }
+.auth-additional-curricula summary { cursor:pointer; font-weight:600; }
+.auth-additional-curricula div { display:flex; flex-direction:column; gap:8px; margin:8px 0 0 14px; }
+.auth-additional-curricula label { display:flex; gap:7px; align-items:center; cursor:pointer; }
+.auth-bottom-link { text-align:center; margin:20px 0 0; font-size:14px; color:var(--color-ink-soft); }
+.auth-bottom-link button { color:var(--color-indigo); font-weight:700; }
+.auth-bottom-link button:hover { text-decoration:underline; }
+@media(max-width:900px){.auth-create-shell{grid-template-columns:1fr;padding:16px;gap:16px}.auth-create-art{display:none}.auth-create-main{padding:6px}.auth-create-header h1{font-size:29px}}
+@media(max-width:520px){.auth-form-pair{grid-template-columns:1fr;gap:13px}.auth-create-shell{border-radius:16px}.auth-create-main{padding:0}.auth-role-switch{width:100%}.auth-role-switch button{flex:1;justify-content:center}.auth-create-header h1{font-size:26px}}

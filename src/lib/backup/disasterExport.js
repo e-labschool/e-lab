@@ -235,9 +235,20 @@ export async function createDisasterBackup({ includeUserData = true, onProgress 
   const questionMediaMap = new Map();
   collectBucketReferences(questionBank.questions, ["question_content", "visual_data", "options", "parts"], "question-media", "questions", questionMediaMap);
   collectBucketReferences(questionBank.question_versions, ["content_snapshot"], "question-media", "question_versions", questionMediaMap);
+  collectBucketReferences(questionBank.question_secrets, ["correct_answer_data","markscheme","explanation"], "question-media", "question_secrets", questionMediaMap);
+  collectBucketReferences(questionBank.question_version_secrets, ["correct_answer_data","markscheme","explanation"], "question-media", "question_version_secrets", questionMediaMap);
   const questionMediaManifest = bucketMediaMapToManifest(questionMediaMap, "question-media");
   for (const m of questionMediaManifest) mediaEntryMap.set(`${m.bucket}::${m.path}`, { bucket: m.bucket, path: m.path });
 
+  // Both bucket families may occur in older imported lessons or question snapshots.
+  for (const bucket of ["learn-media","question-media"]) {
+    const allRefs = new Map();
+    for (const [table,rows] of Object.entries({...contentBackup.data,...questionBank,...questionPapers})) {
+      const flat=(rows||[]).map(row=>({...row,id:row.id||row.question_id||row.question_version_id||row.manual_question_id||"unknown"}));
+      for (const row of flat) collectBucketReferences([row], Object.keys(row), bucket, table, allRefs);
+    }
+    for (const m of bucketMediaMapToManifest(allRefs,bucket)) mediaEntryMap.set(`${bucket}::${m.path}`,{bucket,path:m.path});
+  }
   const mediaEntries = [...mediaEntryMap.values()];
   const { manifestEntries: mediaChecksums, failures: mediaFailures } = await packageMediaFiles(mediaEntries, zip, onProgress);
 
@@ -548,7 +559,7 @@ export async function createDisasterBackup({ includeUserData = true, onProgress 
         ? "Every Storage bucket's file bytes (" + STORAGE_BUCKETS.map((b) => b.bucket).join(", ") + ") are packaged under media/ by this backup where a corresponding row/reference was found — a resource row with only an external_url, or a question with no stimulus image, simply has nothing to package, which is expected, not a gap."
         : "Only " +
           STORAGE_BUCKETS.filter((b) => b.filesPackaged).map((b) => b.bucket).join(", ") +
-          " file bytes are packaged under media/ by this backup — the remaining bucket(s) must be recovered from Supabase Storage's own backup/replication.",
+          " file bytes are packaged under media/ by this backup — recover the Lesson Library buckets using Admin → Lesson Library → Backup import / Restore private library backup, or the platform database and Storage backups together.",
       "SCHEMA RECOVERY GAP: questions, question_secrets, question_versions, question_version_secrets, question_papers and question_paper_items have NO `create table` migration anywhere in this repository (see manifest.schemaRecoveryGaps). Their DATA is captured in data/question-bank.json / data/question-papers.json and CAN be restored by restore_elab_question_bank_data — but ONLY onto a target database that already has these exact tables (the same live project, or one where an admin has manually run `pg_dump --schema-only` against the source project first, per each gap's `recommendation`). Restoring onto a genuinely fresh/empty Supabase project will fail at this step until that schema is recreated.",
       "For user data: an explicit old-user-id -> new-user-id identity map, built via the Supabase-native account recovery/relinking procedure documented in docs/DISASTER_RECOVERY.md — auth.users itself is NOT in this package.",
     ],

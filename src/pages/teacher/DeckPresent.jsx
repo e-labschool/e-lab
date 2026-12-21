@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { X, ChevronLeft, ChevronRight, StickyNote } from "lucide-react";
+import { backToAdmin } from "../../lib/adminNavigation.jsx";
 import { useDeckUserId } from "../../lib/decks/useDeckUser.js";
 import { getDeck } from "../../lib/decks/deckService.js";
 import SlideView from "../../components/decks/SlideView.jsx";
@@ -8,14 +9,14 @@ import Filmstrip from "../../components/decks/Filmstrip.jsx";
 import "../../components/decks/deck.css";
 
 export default function DeckPresent() {
-  const { deckId } = useParams(); const nav = useNavigate(); const uid = useDeckUserId();
+  const { deckId } = useParams(); const nav = useNavigate(); const location=useLocation(); const admin=location.pathname.startsWith("/admin/"); const exit=()=>admin?backToAdmin(nav,location,`/admin/decks/${deckId}`):((window.history.state?.idx??0)>0?nav(-1):nav("/teacher/teach",{replace:true})); const uid = useDeckUserId();
   const [deck, setDeck] = useState(undefined); useEffect(() => { let on = true; getDeck(uid, deckId).then((d) => on && setDeck(d)); return () => { on = false; }; }, [uid, deckId]); const slides = deck?.slides ?? [];
   const [i, setI] = useState(0); const [notes, setNotes] = useState(false); const [strip, setStrip] = useState(false);
   const go = useCallback((n) => setI((v) => Math.max(0, Math.min(slides.length - 1, typeof n === "function" ? n(v) : n))), [slides.length]);
   useEffect(() => {
-    const k = (e) => { if (e.target.closest?.("input,textarea,select,[contenteditable]")) return; if (e.key === "ArrowRight" || e.key === "PageDown") go((v) => v + 1); else if (e.key === "ArrowLeft" || e.key === "PageUp") go((v) => v - 1); else if (e.key === "Escape") nav(-1); };
+    const k = (e) => { if (e.target.closest?.("input,textarea,select,[contenteditable]")) return; if (e.key === "ArrowRight" || e.key === "PageDown") go((v) => v + 1); else if (e.key === "ArrowLeft" || e.key === "PageUp") go((v) => v - 1); else if (e.key === "Escape") exit(); };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
-  }, [go, nav]);
+  }, [go, nav, location]);
   if (deck === undefined) return <div className="p-10">Loading…</div>;
   if (!deck) return <div className="p-10">Deck not found.</div>;
   const s = slides[i];
@@ -26,7 +27,7 @@ export default function DeckPresent() {
         <span className="font-semibold">{deck.title}</span><span className="flex-1" />
         <span className="text-sm text-[var(--deck-soft)]" data-testid="deck-counter">{i + 1} / {slides.length}</span>
         <button type="button" onClick={() => setNotes((v) => !v)} aria-pressed={notes} className="flex min-h-[44px] items-center gap-1 rounded-lg border border-[var(--deck-line)] px-3 text-sm" data-testid="deck-notes-toggle"><StickyNote size={16} /> Notes</button>
-        <button type="button" onClick={() => nav(-1)} className="flex min-h-[44px] items-center gap-1 rounded-lg border border-[var(--deck-line)] px-3 text-sm" data-testid="deck-exit"><X size={16} /> Exit</button>
+        <button type="button" onClick={exit} className="flex min-h-[44px] items-center gap-1 rounded-lg border border-[var(--deck-line)] px-3 text-sm" data-testid="deck-exit"><X size={16} /> Exit</button>
       </header>
       <div className="flex min-h-0 flex-1">
         {strip && <Filmstrip slides={slides} index={i} onPick={go} />}

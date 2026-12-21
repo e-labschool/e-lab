@@ -1,3 +1,4 @@
+import { ProtectedImage, ProtectedVideo } from "../image-viewer/ProtectedMedia.jsx";
 import { useRef, useState } from "react";
 import { Link2, UploadCloud, Loader2, Image as ImageIcon, Video, X } from "lucide-react";
 import { uploadLearnMedia, validateLearnMediaFile } from "../../lib/learnContentService.js";
@@ -54,8 +55,8 @@ export default function LearnMediaInput({ kind, pageId, blockId, url = "", onUrl
 
       {url && (
         <div className="mt-2 rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-2">
-          {isImage && <img src={url} alt="Selected media preview" className="mb-2 max-h-40 rounded-md border border-[var(--color-line)] bg-white object-contain" />}
-          {!isImage && /\.(mp4|webm|mov)(\?|#|$)/i.test(url) && <video src={url} controls preload="metadata" className="mb-2 max-h-48 w-full rounded-md bg-black" />}
+          {isImage && <ProtectedImage src={url} alt="Selected media preview" className="mb-2 max-h-40 rounded-md border border-[var(--color-line)] bg-white object-contain" />}
+          {!isImage && /\.(mp4|webm|mov)(\?|#|$)/i.test(url) && <ProtectedVideo src={url} controls preload="metadata" className="mb-2 max-h-48 w-full rounded-md bg-black" />}
           <div className="flex items-center justify-between gap-2">
             <span className="min-w-0 truncate text-xs text-[var(--color-ink-soft)]">Media attached</span>
             <button type="button" onClick={() => onUrlChange("")} className="inline-flex shrink-0 items-center gap-1 text-xs text-[var(--color-coral)]"><X size={12} /> Clear</button>

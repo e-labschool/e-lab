@@ -26,7 +26,7 @@ export default function LandingHero({ demoRequested, onTryDemo }) {
               Create free account
             </Link>
           </div>
-          <p className="mt-3 text-xs text-[var(--color-ink-faint)]">The demo needs no sign-up. A free account saves your progress.</p>
+          <p className="mt-3 text-xs text-[var(--color-ink-faint)]">Create a free account to run the demo and save your progress.</p>
         </div>
         <div className="min-w-0 scroll-mt-20" id="demo"><LiveDemo requested={demoRequested} onRequest={onTryDemo} /></div>
       </Container>

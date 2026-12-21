@@ -124,7 +124,7 @@ function resolveMathAnnotations(doc) {
     const converted = annotationLatex
       ? `⟦math:${annotationLatex}⟧`
       : presentationMathMLToText(mathEl).replace(/\s*=\s*/g, " = ").replace(/,(?=\S)/g, ", ").replace(/\s+/g, " ").trim();
-    root.parentNode.replaceChild(doc.createTextNode(converted), root);
+    root.parentNode.replaceChild(root.ownerDocument.createTextNode(converted), root);
   }
 
   // Defensive fallback: any KaTeX-classed wrapper that somehow has no
@@ -134,7 +134,7 @@ function resolveMathAnnotations(doc) {
   for (const el of [...doc.querySelectorAll('[class*="katex"]')]) {
     if (!el.parentNode) continue;
     const text = (el.textContent || "").replace(/\s+/g, " ").trim();
-    el.parentNode.replaceChild(doc.createTextNode(text), el);
+    el.parentNode.replaceChild(el.ownerDocument.createTextNode(text), el);
   }
 }
 
@@ -153,9 +153,10 @@ function isHiddenDuplicateNode(node) {
 }
 
 function htmlToChemText(html) {
-  if (!html || typeof DOMParser === "undefined") return "";
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  resolveMathAnnotations(doc);
+  if (!html || typeof document === "undefined") return "";
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  resolveMathAnnotations(template.content);
   const walk = (node) => {
     if (node.nodeType === Node.TEXT_NODE) return node.nodeValue || "";
     if (node.nodeType !== Node.ELEMENT_NODE) return "";
@@ -182,7 +183,7 @@ function htmlToChemText(html) {
     const text = children();
     return ["p","div","li","tr"].includes(tag) ? `${text}\n` : text;
   };
-  return walk(doc.body).replace(/\n{3,}/g, "\n\n").trimEnd();
+  return [...template.content.childNodes].map(walk).join("").replace(/\n{3,}/g, "\n\n").trimEnd();
 }
 
 /** Same math-resolution pass as the plain-text paste path, but operating
@@ -194,10 +195,11 @@ function htmlToChemText(html) {
  * the pasted HTML (formatting, links, line breaks) is left untouched for
  * the caller to sanitize/insert as usual. */
 export function resolveMathAnnotationsInHtml(html) {
-  if (!html || typeof DOMParser === "undefined") return html;
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  resolveMathAnnotations(doc);
-  return doc.body.innerHTML;
+  if (!html || typeof document === "undefined") return html;
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  resolveMathAnnotations(template.content);
+  return template.innerHTML;
 }
 
 export function getEquationFriendlyClipboardText(event) {

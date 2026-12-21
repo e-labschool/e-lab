@@ -1,3 +1,4 @@
+import SimulationAccessGate from "../components/simulation-library/SimulationAccessGate.jsx";
 import { Suspense } from "react";
 import { useParams, Link } from "react-router-dom";
 import { getConcept } from "../data/concepts/index.js";
@@ -76,7 +77,7 @@ export default function ConceptPage() {
             </div>
             <div className="p-6">
               <Suspense fallback={<div className="flex h-40 items-center justify-center"><ELabLoader size="compact" /></div>}>
-                <PreviewComponent compact />
+                <SimulationAccessGate simulationId={primaryLiveResource.id}><PreviewComponent compact /></SimulationAccessGate>
               </Suspense>
             </div>
           </Card>

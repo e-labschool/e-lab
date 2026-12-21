@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ChevronLeft, Upload, Loader2, CheckCircle2, XCircle, AlertTriangle } from "lucide-react";
 import { validateBatch } from "../../../lib/questionImportValidator.js";
 import { classifyQuestionImport, bulkImportQuestions } from "../../../lib/questionBankService.js";
+import { useAdminBack, useRegisterAdminBack } from "../../../lib/adminNavigation.jsx";
 import Button from "../../../components/ui/Button.jsx";
 import Badge from "../../../components/ui/Badge.jsx";
 
@@ -40,6 +41,8 @@ const EXAMPLE_JSON = `[
 
 export default function ImportQuestions() {
   const navigate = useNavigate();
+  const back = useAdminBack("/admin/question-bank");
+  useRegisterAdminBack(back);
   const [rawJson, setRawJson] = useState("");
   const [validated, setValidated] = useState(null); // array of { question, errors, isValid, action }
   const [confirmedIds, setConfirmedIds] = useState(new Set());
@@ -120,7 +123,7 @@ export default function ImportQuestions() {
 
   return (
     <div className="mx-auto max-w-3xl px-6 py-10">
-      <button type="button" onClick={() => navigate("/admin/question-bank")} className="mb-4 inline-flex items-center gap-1 text-sm text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]">
+      <button type="button" onClick={back} className="mb-4 inline-flex items-center gap-1 text-sm text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]">
         <ChevronLeft size={15} /> Question Bank
       </button>
       <h1 className="font-display text-2xl font-semibold text-[var(--color-ink)]">Import Questions</h1>
@@ -135,7 +138,7 @@ export default function ImportQuestions() {
             <div><p className="font-bold text-[var(--color-ink)]">{importResult.skipped}</p><p className="text-xs text-[var(--color-ink-faint)]">Unchanged/Skipped</p></div>
             <div><p className="font-bold text-[var(--color-ink)]">{importResult.failed}</p><p className="text-xs text-[var(--color-ink-faint)]">Failed</p></div>
           </div>
-          <Button className="mt-5" onClick={() => navigate("/admin/question-bank")}>View Imported Questions</Button>
+          <Button className="mt-5" onClick={back}>View Imported Questions</Button>
         </div>
       ) : (
         <>

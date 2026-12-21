@@ -1,3 +1,5 @@
+import { MEDIA_PLACEHOLDER } from "../../lib/protectedMediaRefs.js";
+import { useProtectedHtml } from "./useProtectedMedia.js";
 import { useLayoutEffect, useRef } from "react";
 import { useImageLightbox } from "./ImageLightbox.jsx";
 import { getImageOriginalSrc, isZoomEligibleImage } from "./imageViewerCore.js";
@@ -12,19 +14,20 @@ import { getImageOriginalSrc, isZoomEligibleImage } from "./imageViewerCore.js";
 export default function ZoomableHtml({ html, as: Tag = "div", ...rest }) {
   const lightbox = useImageLightbox();
   const ref = useRef(null);
+  const resolvedHtml = useProtectedHtml(html);
 
   useLayoutEffect(() => {
     const root = ref.current;
     if (!root || !lightbox) return;
     root.querySelectorAll("img").forEach((img) => {
-      if (!isZoomEligibleImage(img)) return;
+      if (img.getAttribute("src")===MEDIA_PLACEHOLDER || !isZoomEligibleImage(img)) return;
       const alt = img.getAttribute("alt") || "";
       img.setAttribute("data-zoomable-image", "");
       img.setAttribute("tabindex", "0");
       img.setAttribute("role", "button");
       img.setAttribute("aria-label", alt ? `Enlarge image: ${alt}` : "Enlarge image");
     });
-  }, [html, lightbox]);
+  }, [resolvedHtml, lightbox]);
 
   const imgFromEvent = (e) => {
     if (!lightbox) return null;
@@ -48,7 +51,7 @@ export default function ZoomableHtml({ html, as: Tag = "div", ...rest }) {
         const img = imgFromEvent(e);
         if (img && e.target === img) { e.preventDefault(); e.stopPropagation(); openFor(img); }
       }}
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={{ __html: resolvedHtml }}
     />
   );
 }

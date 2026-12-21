@@ -54,7 +54,9 @@ function PasswordInput({ id, value, onChange, autoComplete, placeholder, inputRe
 export default function AuthPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const role = searchParams.get("role") === "teacher" ? "teacher" : "student";
-  const next = searchParams.get("next");
+  const requestedNext = searchParams.get("next");
+  // Return only to a local application path, not a protocol-relative/external URL.
+  const next = requestedNext && /^\/(?![\/\\])/.test(requestedNext) && !/[\\\x00-\x1f]/.test(requestedNext) ? requestedNext : null;
   const [tab, setTab] = useState(searchParams.get("tab") === "create-account" ? "create-account" : "sign-in");
   const { user, loadingSession, fetchProfile } = useAuth();
   const navigate = useNavigate();

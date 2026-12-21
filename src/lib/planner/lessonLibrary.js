@@ -28,11 +28,12 @@ export const todaysLessons = (plans, today = todayIso()) => plans.filter((p) => 
 export const itemServes = (item, selected) => !selected?.length || item.codes.some((c) => selected.some((w) => codesRelated(c, w)));
 
 /** Ready-to-teach check: every block is matched to something that still exists. byId = bank items by id (blocks keep their source id in source_ref). */
-export function readiness(blocks, { bankIds, deckIds, simIds }) {
+export function readiness(blocks, { bankIds, deckIds, simIds, libraryFiles = new Map() }) {
   return blocks.map((b) => {
     const o = b.content?.open; let ok = true, why = "";
     if (o?.type === "deck") { ok = deckIds.has(o.id); why = "This slide deck is no longer available."; }
     else if (o?.type === "sim") { ok = simIds.has(o.id); why = "This simulation is no longer available."; }
+    else if (o?.type === "lesson-library") { ok = libraryFiles.has(o.id); why = "This library resource is no longer available to your account."; }
     else if (o?.type === "resource") { ok = !!b.content?.resource && bankIds.has(`res:${b.content.resource.id}`); why = "This file was removed or hidden."; }
     return { block: b, ok, why: ok ? "" : why };
   });

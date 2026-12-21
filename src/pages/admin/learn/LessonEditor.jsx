@@ -1,5 +1,6 @@
+import { ProtectedImage } from "../../../components/image-viewer/ProtectedMedia.jsx";
 import { useState, useEffect, useRef, Fragment } from "react";
-import { useParams, useSearchParams, useNavigate } from "react-router-dom";
+import { useParams, useSearchParams, useNavigate, useLocation } from "react-router-dom";
 import {
   ChevronLeft, Plus, Loader2, Copy, Eye, Trash2, Search, X, ArrowUp, ArrowDown, Pencil, Undo2, Redo2, SlidersHorizontal, ChevronsUpDown, ChevronsDownUp, Users, UserX,
 } from "lucide-react";
@@ -15,6 +16,8 @@ import { resolveLatestVersionIds } from "../../../lib/canonicalQuestions.js";
 import { BLOCK_TYPES, BlockEditor, getLearnBlockDisplayLabel, SIMULATION_REGISTRY } from "../../../data/learnBlockRegistry.jsx";
 import LearnBlockRenderer from "../../../components/learn/LearnBlockRenderer.jsx";
 import CheckYourUnderstanding from "../../../components/learn/CheckYourUnderstanding.jsx";
+import { adminReturnState, useAdminBack, useRegisterAdminBack } from "../../../lib/adminNavigation.jsx";
+import DeleteLearnLessonDialog from "../../../components/admin/DeleteLearnLessonDialog.jsx";
 import Button from "../../../components/ui/Button.jsx";
 import LearnMediaInput from "../../../components/admin/LearnMediaInput.jsx";
 import EquationFriendlyField, { pasteEquationFriendly } from "../../../components/admin/EquationFriendlyField.jsx";
@@ -47,6 +50,8 @@ export default function LessonEditor() {
   const { pageId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [deleting, setDeleting] = useState(false);
   const { user } = useAuth();
   const isNew = !pageId;
   const parentTopics = [{ id: "__welcome__", label: "Welcome Page", sectionLabel: "Learn" }, ...getFlatParentTopics()];
@@ -200,6 +205,28 @@ export default function LessonEditor() {
   }, [loading, expandedBlockId]);
 
   const formDirty = Boolean(serverFormBase) && JSON.stringify(form) !== JSON.stringify(serverFormBase);
+  const returnToList = useAdminBack(`/admin/learn-content?topic=${encodeURIComponent(serverFormBase?.parentTopic || form.parentTopic || "")}&flow=${(serverFormBase?.level || form.level) === "HL" ? "HL" : "SL"}`);
+  async function leaveEditor() {
+    if (saving || deleting) return;
+    if (previewing) { setPreviewing(false); return; }
+    if (!currentPageId && form.title.trim() && !window.confirm("Leave this new lesson without saving it?")) return;
+    if (formDirty && !window.confirm("Return without saving lesson details? Your current settings draft can be resumed if you reopen this lesson.")) return;
+    await flushLayoutRef.current?.();
+    if (layoutPending.current) return;
+    try { if (currentPageId) await flushLessonMeta(currentPageId); }
+    catch (err) { setError(err.message || "Could not save lesson tags."); return; }
+    if (!formDirty && user?.id) clearLearnDraft(user.id);
+    returnToList();
+  }
+  useRegisterAdminBack(leaveEditor);
+  async function openOverview() {
+    await flushLayoutRef.current?.();
+    if (layoutPending.current) return;
+    if (currentPageId) { try { await flushLessonMeta(currentPageId); } catch (err) { setError(err.message || "Could not save lesson tags."); return; } }
+    if (!formDirty && user?.id) clearLearnDraft(user.id);
+    navigate("/admin/learn-content/overview", { state: adminReturnState(location) });
+  }
+
   useEffect(() => {
     if (!formDirty) return undefined;
     const warn = (e) => { e.preventDefault(); e.returnValue = ""; };
@@ -250,7 +277,7 @@ export default function LessonEditor() {
     const created = await createLesson(form);
     setCurrentPageId(created.id);
     setForm((prev) => ({ ...prev, displayOrder: created.display_order, displayOrderSl: created.display_order_sl, displayOrderHl: created.display_order_hl }));
-    navigate(`/admin/learn-content/${created.id}`, { replace: true });
+    navigate(`/admin/learn-content/${created.id}`, { replace: true, state: location.state });
     return created.id;
   }
 
@@ -736,12 +763,13 @@ export default function LessonEditor() {
 
   return (
     <div className="mx-auto max-w-[1400px] px-3 py-2 sm:px-6">
+      {deleting && <DeleteLearnLessonDialog lesson={{ id: currentPageId, title: serverFormBase?.title || form.title, status }} onClose={() => setDeleting(false)} beforeDelete={async () => { await flushLayoutRef.current?.(); if (layoutPending.current) throw new Error("Please save layout changes before deleting."); await flushLessonMeta(currentPageId); }} onDeleted={() => { clearTimeout(flushTimer.current); clearTimeout(metaTimer.current); layoutPending.current = false; returnToList(); }} />}
       {/* Lesson details: one compact strip, fields on demand */}
       <LessonDetails
         form={form} setForm={setForm} parentTopics={parentTopics} status={status} isNew={isNew} currentPageId={currentPageId}
         lessonMeta={lessonMeta} updateLessonMeta={updateLessonMeta} open={detailsOpen} onToggle={() => setDetailsOpen((v) => !v)}
         blockCount={blocks.length} notice={detailsNotice}
-        leading={<button type="button" onClick={() => { if (user?.id) clearLearnDraft(user.id); navigate("/admin/learn-content"); }} title="Back to Learn Content" aria-label="Back to Learn Content" className="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-md pr-1.5 text-xs text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]"><ChevronLeft size={15} /> <span className="hidden sm:inline">Learn Content</span></button>}
+        leading={<button type="button" onClick={leaveEditor} title="Back to Learn Content" aria-label="Back to Learn Content" className="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-md pr-1.5 text-xs text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]"><ChevronLeft size={15} /> <span className="hidden sm:inline">Learn Content</span></button>}
       />
 
       {/* Block list */}
@@ -754,7 +782,7 @@ export default function LessonEditor() {
               <button type="button" onClick={handleUndo} disabled={!undoStack.current.length} title="Undo (Ctrl/Cmd+Z)" className={iconTool}><Undo2 size={13}/> Undo</button>
               <button type="button" onClick={handleRedo} disabled={!redoStack.current.length} title="Redo (Ctrl/Cmd+Shift+Z)" className={iconTool}><Redo2 size={13}/> Redo</button>
               <button type="button" onClick={() => setShowDesignDefaults((v) => !v)} aria-pressed={showDesignDefaults} className={`${iconTool} ${showDesignDefaults ? "bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]" : ""}`}><SlidersHorizontal size={13}/> Defaults for new blocks</button>
-              <button type="button" onClick={() => { flushLayoutRef.current?.(); if (user?.id) clearLearnDraft(user.id); navigate("/admin/learn-content/overview"); }} className={iconTool}>Content overview</button>
+              <button type="button" onClick={openOverview} className={iconTool}>Content overview</button>
               <div className="relative">
                 <button type="button" data-testid="add-block" data-add-trigger aria-haspopup="menu" aria-expanded={addMenu === "header"} onClick={() => setAddMenu((m) => (m === "header" ? null : "header"))} className="inline-flex h-8 items-center gap-1 rounded-md bg-[#2647C4] px-2.5 text-xs font-semibold text-white hover:bg-[#3654D6]"><Plus size={13} /> Add block</button>
                 {addMenu === "header" && <AddBlockMenu onPick={(type) => { setAddMenu(null); handleAddBlock(type); }} onClose={() => setAddMenu(null)} />}
@@ -802,8 +830,8 @@ export default function LessonEditor() {
               library={{ templates: library, onSave: saveTemplate, onInsert: insertTemplate, onDelete: deleteTemplate, onImport: importTemplates }}
               extraMenu={[
                 { label: "Design defaults for new blocks", onClick: () => setShowDesignDefaults((v) => !v) },
-                { label: "Open the plain list editor", onClick: () => { const q = new URLSearchParams(searchParams); q.set("editor", "list"); setSearchParams(q, { replace: true }); } },
-                { label: "Content overview (all lessons)", onClick: () => { flushLayoutRef.current?.(); if (user?.id) clearLearnDraft(user.id); navigate("/admin/learn-content/overview"); } },
+                { label: "Open the plain list editor", onClick: () => { const q = new URLSearchParams(searchParams); q.set("editor", "list"); setSearchParams(q, { replace: true, state: location.state }); } },
+                { label: "Content overview (all lessons)", onClick: openOverview },
               ]}
             />
           ) : (<>
@@ -876,6 +904,7 @@ export default function LessonEditor() {
           <Button size="sm" variant="secondary" onClick={handleSaveDraft} disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save Draft"}</Button>
           <Button size="sm" variant="secondary" onClick={() => { setPreviewPage(0); setPreviewing(true); }} disabled={!currentPageId} aria-label="Preview as Student"><Eye size={14} /> <span>Preview<span className="hidden sm:inline"> as Student</span></span></Button>
           <Button size="sm" onClick={handlePublish} disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Publish"}</Button>
+          {currentPageId && !loading && <button type="button" disabled={saving} className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-[var(--color-coral)] hover:bg-[var(--color-coral-soft)] disabled:opacity-40" onClick={() => setDeleting(true)}><Trash2 size={14}/> Delete lesson</button>}
         </div>
       </div>
     </div>
@@ -1056,7 +1085,7 @@ function ManualQuestionForm({ initial, editing, pageId, mediaKey, onSave, onCanc
           />
           {stimulus?.src && (
             <div className="mt-3 space-y-2">
-              <img src={stimulus.src} alt={stimulus.alt || "Question preview"} className="max-h-52 rounded-md border border-[var(--color-line)] bg-white object-contain" />
+              <ProtectedImage src={stimulus.src} alt={stimulus.alt || "Question preview"} className="max-h-52 rounded-md border border-[var(--color-line)] bg-white object-contain" />
               <div><label className={labelCls}>Alt Text</label><input className={inputCls} value={stimulus.alt || ""} onChange={(e) => setStimulus((prev) => ({ ...prev, alt: e.target.value }))} placeholder="Describe the image for accessibility" /></div>
               <div><label className={labelCls}>Caption <span className="text-[var(--color-ink-faint)]">(optional)</span></label><input className={inputCls} value={stimulus.caption || ""} onChange={(e) => setStimulus((prev) => ({ ...prev, caption: e.target.value }))} onPaste={(e) => pasteEquationFriendly(e, stimulus.caption || "", (value) => setStimulus((prev) => ({ ...prev, caption: value })))} /></div>
             </div>

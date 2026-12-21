@@ -60,8 +60,8 @@ const key = async (target, k, extra = {}) => { target.dispatchEvent(new window.K
 const pct = () => dialog().querySelector("button[aria-label^='Reset zoom']").textContent;
 
 const SB = "https://abc.supabase.co/storage/v1";
-const THUMB = `${SB}/render/image/public/learn-media/p1/b1/diagram.png?width=300&quality=60`;
-const ORIG = `${SB}/object/public/learn-media/p1/b1/diagram.png`;
+const THUMB = `${SB}/render/image/public/external-test/p1/b1/diagram.png?width=300&quality=60`;
+const ORIG = `${SB}/object/public/external-test/p1/b1/diagram.png`;
 
 console.log("\n== pure viewer maths ==");
 await test("clampScale clamps to [1, 8] and survives NaN", () => {

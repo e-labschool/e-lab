@@ -31,7 +31,7 @@ function subtopicOptionsFor(topicLabel) {
 const emptyForm = {
   title: "", description: "", audience: "student", category: "ib-documents",
   curriculum: "dp-chemistry", topic: "", subtopic: "", level: "",
-  resource_type: RESOURCE_TYPES[0], status: "draft", is_locked: false, access_tier: "free",
+  resource_type: RESOURCE_TYPES[0], status: "draft", is_locked: false, access_tier: "free", download_allowed: false,
   external_url: "",
 };
 
@@ -120,6 +120,7 @@ export default function ResourceForm({ resource, onClose, onSaved }) {
         status: form.status,
         is_locked: form.is_locked,
         access_tier: form.access_tier,
+        download_allowed: form.download_allowed === true,
         external_url: file ? null : (form.external_url || null),
         ...fileFields,
       };
@@ -259,6 +260,10 @@ export default function ResourceForm({ resource, onClose, onSaved }) {
             </div>
           </div>
 
+          <label className="flex items-start gap-2 rounded-lg border border-[var(--color-line)] p-3 text-sm">
+            <input type="checkbox" className="mt-1" checked={form.download_allowed===true} onChange={e=>set("download_allowed",e.target.checked)}/>
+            <span><strong>Authorise original file access and download</strong><span className="block text-xs text-[var(--color-ink-soft)]">Off by default. Direct PDF viewing gives the browser the original file. To show a file without releasing its original, upload it to the protected Lesson Library.</span></span>
+          </label>
           {error && <p role="alert" className="text-xs text-[var(--color-coral)]">{error}</p>}
         </form>
 

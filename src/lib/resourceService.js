@@ -1,7 +1,7 @@
 import { supabase } from "./supabaseClient.js";
 
 const BUCKET = "resources";
-const SIGNED_URL_TTL_SECONDS = 60 * 10; // 10 minutes — short-lived, generated on demand, never a permanent link
+const SIGNED_URL_TTL_SECONDS = 60; // 1 minute — short-lived, generated on demand, never a permanent link
 const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB
 const ALLOWED_MIME_TYPES = [
   "application/pdf",

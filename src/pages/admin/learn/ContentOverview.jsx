@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { CompactList, CompactRow } from "../../../components/admin/CompactRow.jsx";
-import { ChevronLeft, Loader2, Download, Upload, CopyPlus, CheckCheck, ChevronDown, ChevronRight, ListChecks, ExternalLink } from "lucide-react";
+import { ChevronLeft, Loader2, Download, Upload, CopyPlus, CheckCheck, ChevronDown, ChevronRight, ListChecks, ExternalLink, Trash2 } from "lucide-react";
 import { getLearnCmsCurriculumTree } from "../../../data/learnCmsCurriculum.js";
 import { BLOCK_TYPES } from "../../../data/learnBlockRegistry.jsx";
 import { listAllPages, listAllBlocks, listCheckCounts, duplicateLessonAsVersion, importLessons, saveLessonMeta } from "../../../lib/learnReuseService.js";
 import { summariseAll, filterLessons, searchBlocks, markReviewed, markNeedsChange, normalizeMeta, extractMetaRow } from "../../../lib/learnMeta.js";
 import { buildExport, parseImportText, dryRunSummary } from "../../../lib/learnReuse.js";
+import { useAuth } from "../../../context/AuthContext.jsx";
+import { useSessionState, sessionKey } from "../../../lib/sessionState.js";
+import { adminReturnState, useAdminBack, useRegisterAdminBack } from "../../../lib/adminNavigation.jsx";
+import DeleteLearnLessonDialog from "../../../components/admin/DeleteLearnLessonDialog.jsx";
 import CompactLesson from "./CompactLesson.jsx";
 
 const btn = "inline-flex min-h-9 items-center gap-1 rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-ink)] hover:border-[var(--color-ink)]/40 disabled:opacity-40";
@@ -22,16 +26,22 @@ function download(name, data) {
 /** Admin: every lesson at a glance, search, filters, review mode, duplicate-as-version, export / import. */
 export default function ContentOverview() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { user } = useAuth();
+  const key = name => user?.id ? sessionKey("admin", user.id, "learn-overview", name) : null;
+  const back = useAdminBack("/admin/learn-content");
+  const origin = adminReturnState(location);
+  const [deleting, setDeleting] = useState(null);
   const [data, setData] = useState(null); // { pages, blocks, counts }
   const [error, setError] = useState("");
-  const [f, setF] = useState({ query: "", topic: "", status: "", code: "", guide: "", needsReview: false });
-  const [open, setOpen] = useState(() => new Set());
+  const [f, setF] = useSessionState(key("filters"), { query: "", topic: "", status: "", code: "", guide: "", needsReview: false });
+  const [open, setOpen] = useSessionState(key("open"), []);
   const [sel, setSel] = useState(() => new Set());
   const [dup, setDup] = useState(null); // { id, version }
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
   const [imp, setImp] = useState(null);
-  const [review, setReview] = useState(null); // { ids, index }
+  const [review, setReview] = useSessionState(key("review"), null); // { ids, index }
   const file = useRef(null);
   const topics = useMemo(() => Object.fromEntries(getLearnCmsCurriculumTree().flatMap((s) => s.topics.flatMap((t) => t.subtopics.map((x) => [x.id, `${x.code} ${x.label}`])))), []);
 
@@ -67,11 +77,13 @@ export default function ContentOverview() {
   const doDuplicate = () => run("duplicate", async () => { const r = await duplicateLessonAsVersion(dup.id, dup.version); setDup(null); setNotice(`Created draft copy "${r.page.lesson_code}" (needs review). The original is untouched.${r.questionsCopied ? ` ${r.questionsCopied} question link(s) copied.` : ""}${r.questionsSkipped ? ` ${r.questionsSkipped} manual question(s) were not copied; add them again.` : ""}`); await load(); });
   const setReviewMeta = (s, meta) => run("review", async () => { await saveLessonMeta(s.id, meta, s.metaRowId); await load(); });
 
-  if (review) return <ReviewMode summaries={summaries} rowsOf={rowsOf} counts={data.counts} ids={review.ids} start={review.index} onSave={setReviewMeta} onExit={() => setReview(null)} />;
+  useRegisterAdminBack(() => { if (review) setReview(null); else back(); });
+  if (review && data) return <ReviewMode summaries={summaries} rowsOf={rowsOf} counts={data.counts} ids={review.ids} start={review.index} onIndex={index => setReview(prev => ({ ...prev, index }))} onSave={setReviewMeta} onExit={() => setReview(null)} origin={origin} />;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6" data-testid="content-overview">
-      <button type="button" onClick={() => navigate("/admin/learn-content")} className="mb-3 inline-flex items-center gap-1 text-sm text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]"><ChevronLeft size={15} /> Learn Content</button>
+      {deleting && <DeleteLearnLessonDialog lesson={deleting} onClose={() => setDeleting(null)} onDeleted={id => { setDeleting(null); setSel(old => { const next = new Set(old); next.delete(id); return next; }); setNotice("Lesson deleted."); load(); }} />}
+      <button type="button" onClick={back} className="mb-3 inline-flex items-center gap-1 text-sm text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]"><ChevronLeft size={15} /> Learn Content</button>
       <h1 className="font-display text-2xl font-semibold text-[var(--color-ink)]">Content overview</h1>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Every lesson and its blocks in one list. Search text, filter by topic, guide version or review state, then review, copy or export.</p>
 
@@ -112,7 +124,7 @@ export default function ContentOverview() {
           <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-faint)]">{hits.length} block match{hits.length === 1 ? "" : "es"}</h2>
           <ul className="mt-1 divide-y divide-[var(--color-line)] rounded-md border border-[var(--color-line)]">
             {hits.slice(0, 40).map((h) => { const l = summaries.find((s) => s.id === h.lessonId); return (
-              <li key={h.blockId} className="flex items-center gap-2 px-3 py-1.5 text-xs"><span className="shrink-0 font-semibold text-[var(--color-ink)]">{l?.code}</span><span className="min-w-0 flex-1 truncate text-[var(--color-ink-soft)]">{typeLabel(h.type)}: {h.snippet}</span><Link className="shrink-0 font-semibold text-[var(--color-indigo)]" to={`/admin/learn-content/${h.lessonId}?block=${h.blockId}`}>Open</Link></li>); })}
+              <li key={h.blockId} className="flex items-center gap-2 px-3 py-1.5 text-xs"><span className="shrink-0 font-semibold text-[var(--color-ink)]">{l?.code}</span><span className="min-w-0 flex-1 truncate text-[var(--color-ink-soft)]">{typeLabel(h.type)}: {h.snippet}</span><Link className="shrink-0 font-semibold text-[var(--color-indigo)]" to={`/admin/learn-content/${h.lessonId}?block=${h.blockId}`} state={origin}>Open</Link></li>); })}
           </ul>
         </section>
       )}
@@ -138,8 +150,8 @@ export default function ContentOverview() {
               ].filter(Boolean)}
               previewLabel={`Show blocks of ${s.title}`}
               hidePreviewLabel={`Hide blocks of ${s.title}`}
-              previewOpen={open.has(s.id)}
-              onTogglePreview={() => toggle(setOpen, s.id)}
+              previewOpen={open.includes(s.id)}
+              onTogglePreview={() => setOpen(prev => prev.includes(s.id) ? prev.filter(id => id !== s.id) : [...prev, s.id])}
               preview={<table className="w-full text-left text-[12px]"><thead className="text-[var(--color-ink-faint)]"><tr><th className="px-3 py-1">Type</th><th className="px-2">First line</th><th className="px-2">Words</th><th className="px-2">Img</th><th className="px-2">Linked</th><th className="px-2">Tags</th></tr></thead>
                   <tbody>{s.blocks.map((b) => (
                     <tr key={b.id} className="border-t border-[var(--color-line)]/60"><td className="px-3 py-1 font-semibold text-[var(--color-ink)]">{typeLabel(b.type)}{!b.visible && " (hidden)"}</td><td className="max-w-md truncate px-2 text-[var(--color-ink-soft)]">{b.first}</td><td className="px-2">{b.words}</td><td className="px-2">{b.images}</td>
@@ -152,9 +164,10 @@ export default function ContentOverview() {
                   <span className="text-[var(--color-ink-faint)]">Copies all blocks into a new draft flagged "needs review". The original is not changed.</span>
                 </div> : null}
               actions={[
-                { key: "open", label: "Open", icon: ExternalLink, tone: "primary", onClick: () => navigate(`/admin/learn-content/${s.id}`) },
+                { key: "open", label: "Open", icon: ExternalLink, tone: "primary", onClick: () => navigate(`/admin/learn-content/${s.id}`, { state: origin }) },
                 { key: "ver", label: "New guide version", icon: CopyPlus, onClick: () => setDup(dup?.id === s.id ? null : { id: s.id, version: "" }), pressed: dup?.id === s.id },
                 { key: "rev", label: "Mark reviewed", icon: CheckCheck, disabled: busy === "review", onClick: () => setReviewMeta(s, markReviewed(normalizeMeta({ ...(extractMetaRow(rowsOf(s.id)).meta) }))) },
+                { key: "delete", label: `Delete ${s.title}`, icon: Trash2, tone: "danger", disabled: !!busy, onClick: () => setDeleting(s) },
                 { key: "__preview" },
               ]}
             />
@@ -166,7 +179,7 @@ export default function ContentOverview() {
 }
 
 /** Steps through lessons one at a time showing the compact view with Approve / Needs change. */
-function ReviewMode({ summaries, rowsOf, counts, ids, start, onSave, onExit }) {
+function ReviewMode({ summaries, rowsOf, counts, ids, start, onIndex, onSave, onExit, origin }) {
   const [i, setI] = useState(start);
   const [notes, setNotes] = useState({});
   const s = summaries.find((x) => x.id === ids[i]);
@@ -175,7 +188,7 @@ function ReviewMode({ summaries, rowsOf, counts, ids, start, onSave, onExit }) {
   const note = notes[s?.id] ?? s?.note ?? "";
   const setNote = (v) => setNotes((m) => ({ ...m, [s.id]: v }));
   if (!s) return <div className="p-8 text-sm">Review finished. <button type="button" className={btn} onClick={onExit}>Back to overview</button></div>;
-  const go = (d) => setI((x) => Math.min(ids.length, Math.max(0, x + d)));
+  const go = (d) => { const index = Math.min(ids.length, Math.max(0, i + d)); setI(index); onIndex(index); };
   const approve = async () => { await onSave(s, markReviewed(meta)); go(1); };
   const change = async () => { await onSave(s, markNeedsChange(meta, note)); go(1); };
   return (
@@ -193,7 +206,7 @@ function ReviewMode({ summaries, rowsOf, counts, ids, start, onSave, onExit }) {
         <button type="button" className={`${btn} !bg-[var(--color-teal)] !text-white`} onClick={approve} data-testid="review-approve"><CheckCheck size={13} /> Approve</button>
         <input className={`${field} min-w-48 flex-1`} aria-label="What needs to change" placeholder="What needs to change (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
         <button type="button" className={`${btn} !border-[var(--color-amber)] !text-[var(--color-amber)]`} onClick={change} data-testid="review-change">Needs change</button>
-        <Link className={btn} to={`/admin/learn-content/${s.id}`}>Open in editor</Link>
+        <Link className={btn} to={`/admin/learn-content/${s.id}`} state={origin}>Open in editor</Link>
       </div>
     </div>
   );

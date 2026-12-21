@@ -1,3 +1,4 @@
+import SimulationAccessGate from "../components/simulation-library/SimulationAccessGate.jsx";
 import { Suspense } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Clock } from "lucide-react";
@@ -55,7 +56,7 @@ export default function InteractivePage() {
             </div>
           }
         >
-          <EngineComponent />
+          <SimulationAccessGate simulationId={interactiveId}><EngineComponent /></SimulationAccessGate>
         </Suspense>
       ) : (
         <InteractiveFrame title={resource.title} compact>

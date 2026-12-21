@@ -67,6 +67,8 @@ export default function ResourceActions({ resource, download = ALLOWED, compact:
   async function onView() {
     if (busyRef.current) return;
     setMessage(null);
+    if (resource.downloadAllowed === false) { setMessage({tone:"info",text:"This original is not authorised for release. Use the protected Lesson Library or contact e-Lab support."}); return; }
+    if (resource.downloadAllowed===true && !downloadAllowed) {setMessage({tone:"info",text:"Your account is not authorised to receive this original file. Protected classroom previews have separate access rules."});return;}
     if (kind === "download-only") {
       setMessage(downloadAllowed && canSave
         ? { tone: "info", text: MSG.notPreviewable, offerDownload: true }

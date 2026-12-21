@@ -4,7 +4,7 @@ import { MONTHS, DAYS, monthGrid, parseIso, todayIso, prettyDate } from "../../l
 import LessonLine from "./LessonLine.jsx";
 
 /** The calendar, opened from the Calendar button: a month with a dot on every day that has a lesson. Tap a day to see its lessons or plan one. */
-export default function CalendarPanel({ plans, classes, reload, onPlan }) {
+export default function CalendarPanel({ plans, classes, reload, onPlan, onSchedule }) {
   const today = todayIso(); const [cursor, setCursor] = useState(today); const [sel, setSel] = useState(today);
   const { y, m } = parseIso(cursor); const days = monthGrid(y, m);
   const byDate = useMemo(() => { const o = {}; for (const p of plans) if (p.planned_date) (o[p.planned_date] ??= []).push(p); return o; }, [plans]);
@@ -28,6 +28,7 @@ export default function CalendarPanel({ plans, classes, reload, onPlan }) {
       <div>
         <p className="text-xs font-bold uppercase tracking-widest text-[var(--color-ink-faint)]" data-testid="cal-selected">{prettyDate(sel)}</p>
         <ul className="mt-2 flex flex-col gap-2.5">{list.map((p) => <LessonLine key={p.id} plan={p} classes={classes} reload={reload} />)}</ul>
+        {onSchedule&&<button type="button" onClick={()=>onSchedule(sel)} data-testid="cal-schedule" className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#2647C4] text-sm font-bold text-white"><Plus size={16}/> Schedule a library session</button>}
         <button type="button" onClick={() => onPlan(sel)} data-testid="cal-plan" className="mt-3 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#b9c9e6] text-sm font-bold text-[#1d4fd0] hover:border-[#2647C4] dark:border-[#2a3750] dark:text-[#7ea6ff]"><Plus size={16} /> Plan a lesson for {parseIso(sel).d} {MONTHS[parseIso(sel).m].slice(0, 3)}</button>
       </div>
     </div>

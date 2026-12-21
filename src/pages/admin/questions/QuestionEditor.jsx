@@ -1,7 +1,8 @@
 import { useState, useEffect, lazy, Suspense } from "react";
-import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { ChevronLeft, Loader2, AlertTriangle, Eye, Plus, Trash2, Copy } from "lucide-react";
 import { getQuestion, getAdminQuestionSecrets, saveQuestionWithSecrets } from "../../../lib/questionBankService.js";
+import { adminReturnState, useAdminBack, useRegisterAdminBack } from "../../../lib/adminNavigation.jsx";
 import Button from "../../../components/ui/Button.jsx";
 import EquationFriendlyField from "../../../components/admin/EquationFriendlyField.jsx";
 import { splitStimulus, readAnswerSettings, withAnswerSettings, answerSettingsProblems } from "../../../lib/answerSpec.js";
@@ -131,6 +132,9 @@ function MCQOptionsEditor({ value, onChange }) {
 export default function QuestionEditor() {
   const { questionId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const back = useAdminBack("/admin/question-bank");
+  useRegisterAdminBack(back);
   const [searchParams] = useSearchParams();
   const isNew = !questionId;
   // "Duplicate question": /admin/question-bank/new?from=<id> pre-fills a NEW draft from an existing question (content and answer
@@ -207,7 +211,7 @@ export default function QuestionEditor() {
         explanation: form.explanation || null,
       };
       await saveQuestionWithSecrets(payload);
-      navigate(`/admin/question-bank/${form.id}`);
+      navigate(`/admin/question-bank/${form.id}`, { replace: true, state: location.state });
     } catch (err) {
       setError(err.message || "Something went wrong saving this question.");
     } finally {
@@ -219,12 +223,12 @@ export default function QuestionEditor() {
 
   return (
     <div className="mx-auto max-w-3xl px-6 py-10">
-      <button type="button" onClick={() => navigate("/admin/question-bank")} className="mb-4 inline-flex items-center gap-1 text-sm text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]">
+      <button type="button" onClick={back} className="mb-4 inline-flex items-center gap-1 text-sm text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]">
         <ChevronLeft size={15} /> Question Bank
       </button>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="font-display text-2xl font-semibold text-[var(--color-ink)]">{isNew ? (copyFrom ? "New Question (copy)" : "New Question") : `Edit ${form.id}`}</h1>
-        {!isNew && <Button type="button" variant="secondary" size="sm" onClick={() => navigate(`/admin/question-bank/new?from=${encodeURIComponent(form.id)}`)}><Copy size={14} /> Duplicate question</Button>}
+        {!isNew && <Button type="button" variant="secondary" size="sm" onClick={() => navigate(`/admin/question-bank/new?from=${encodeURIComponent(form.id)}`, { state: adminReturnState(location) })}><Copy size={14} /> Duplicate question</Button>}
       </div>
       {copyFrom && <p role="status" className="mt-2 rounded-md bg-[var(--color-amber-soft)] px-3 py-2 text-xs text-[var(--color-ink)]">Copy of <span className="font-mono">{copyFrom}</span>. Nothing is saved yet: choose a new Question ID, review the content and answer key, then press Save. The copy starts as a draft.</p>}
       <nav aria-label="Jump to section" className="sticky top-0 z-10 -mx-1 mt-4 flex flex-wrap gap-1.5 bg-[var(--color-paper)]/95 px-1 py-2 backdrop-blur">
