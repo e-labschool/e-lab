@@ -48,10 +48,10 @@
 .dl-stage-toolbar label { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
 .dl-stage-toolbar select { max-width: 165px; background: var(--ec-solid); color: var(--ec-ink); border: 1px solid var(--ec-line); border-radius: 8px; min-height: 34px; padding: 2px 7px; font: inherit; }
 .dl-stage-toolbar .ec-btn[aria-pressed="true"], .dl-checkpoints .ec-btn[aria-pressed="true"] { background: #4338ca; border-color: #4338ca; color: white; }
-.dl-focus-stage { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-content: center; gap: 12px; min-width: 0; padding: 12px; }
+.dl-focus-stage { flex: 1 1 0; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-content: center; gap: 12px; min-width: 0; padding: 12px; }
 .dl-macro,.dl-micro { display: flex; flex-direction: column; min-width: 0; gap: 8px; align-items: center; justify-content: center; }
 .dl-macro h3,.dl-micro h3 { font-size: 15px; font-weight: 800; margin: 0; text-align: center; }
-.dl-beaker { width: 100%; height: auto; max-height: 54vh; display: block; }
+.dl-beaker { width: 100%; height: auto; max-height: min(44vh, 100%); min-height: 0; display: block; }
 .dl-macro p { margin: 0; text-align: center; font-size: 13px; font-weight: 650; color: var(--ec-ink); }
 .dl-micro { padding: 12px 9px; border: 1px solid var(--ec-line); border-radius: 14px; background: var(--ec-card); }
 .dl-micro-step { display: flex; flex-direction: column; gap: 7px; width: 100%; border: 1px solid var(--ec-line); border-radius: 10px; padding: 8px; }

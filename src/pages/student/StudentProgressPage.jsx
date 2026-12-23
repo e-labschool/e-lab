@@ -1,7 +1,9 @@
 import LoadingState from "../../components/ui/LoadingState.jsx";
 import { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronRight, TrendingUp, TrendingDown, Minus, Sparkles, Flame, Info, ChevronDown, X } from "lucide-react";
+import { ChevronRight, TrendingUp, TrendingDown, Minus, Sparkles, Flame, Info, ChevronDown, X, BookOpen, Target, HelpCircle, LayoutGrid, ListTree } from "lucide-react";
+import HonoursStrip from "../../components/badges/HonoursStrip.jsx";
+import { computeThemeStats } from "../../lib/progressThemes.js";
 import { getProgressOverview } from "../../lib/progressAnalytics.js";
 import { startNewCycle, gradeRangeForScore } from "../../lib/predictionEngine.js";
 import { listPublishedLessonMeta } from "../../lib/learnContentService.js";
@@ -27,6 +29,8 @@ export default function StudentProgressPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(null);
+  const [view, setView] = useState(() => { try { return sessionStorage.getItem("elab:progress-view") === "topic" ? "topic" : "syllabus"; } catch { return "syllabus"; } });
+  const chooseView = (v) => { setView(v); try { sessionStorage.setItem("elab:progress-view", v); } catch { /* storage unavailable */ } };
   const [loadError,setLoadError]=useState("");const [lessons,setLessons]=useState([]);const [retry,setRetry]=useState(0);
 
   const reload = useCallback(()=>setRetry(n=>n+1),[]);
@@ -51,14 +55,14 @@ export default function StudentProgressPage() {
 
   return (
     <Container className="sw-progress py-8 md:py-10">
-      <div className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="elab-ui-page-title font-display text-[32px] font-bold tracking-tight text-[var(--color-ink)]">Your Progress</h1><p className="mt-1.5 text-[15px] text-[var(--color-ink-soft)]">Track independent learning and practice. Class assignment marks are separate.</p></div><Link to="/student/classes?view=marks" className="sw-control">Class marks & feedback <ChevronRight size={15}/></Link></div>
+      <div className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="elab-ui-page-title font-display text-[32px] font-bold tracking-tight text-[var(--color-ink)]">Your Progress</h1><p className="mt-1.5 text-[15px] text-[var(--color-ink-soft)]">Track independent learning and practice. Class assignment marks are separate.</p></div><div className="flex flex-wrap items-center gap-4"><HonoursStrip overview={data} width={300} /><Link to="/student/classes?view=marks" className="sw-control">Class marks & feedback <ChevronRight size={15}/></Link></div></div>
 
       {/* Top summary metrics */}
       <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <MetricCard tone="indigo" value={hasAnyLearn ? `${data.overallLearnedPercent}%` : "0%"} label="Learning Progress" />
-        <MetricCard tone="teal" value={data.accuracy != null ? `${data.accuracy}%` : "\u2014"} label="Accuracy" />
-        <MetricCard tone="violet" value={data.questionsAttempted} label="Questions Attempted" />
-        <MetricCard tone="amber" value={`${data.streak?.current_streak ?? 0} Day${(data.streak?.current_streak ?? 0) === 1 ? "" : "s"}`} label="Challenge Streak" />
+        <MetricCard tone="indigo" icon={BookOpen} value={hasAnyLearn ? `${data.overallLearnedPercent}%` : "0%"} label="Learning Progress" />
+        <MetricCard tone="teal" icon={Target} value={data.accuracy != null ? `${data.accuracy}%` : "\u2014"} label="Accuracy" />
+        <MetricCard tone="violet" icon={HelpCircle} value={data.questionsAttempted} label="Questions Attempted" />
+        <MetricCard tone="amber" icon={Flame} value={`${data.streak?.current_streak ?? 0} Day${(data.streak?.current_streak ?? 0) === 1 ? "" : "s"}`} label="Challenge Streak" />
       </div>
 
       {/* Estimated IB Grade — the visual headline of this page */}
@@ -69,16 +73,19 @@ export default function StudentProgressPage() {
 
       <PredictionCycleControls userId={user?.id} data={data} onCycleChanged={reload} />
 
+      <ViewSwitch view={view} onChange={chooseView} />
+
+      {view === "topic" ? <TopicView themes={computeThemeStats(data.subtopicStats)} lessonFor={lessonFor} navigate={navigate} /> : (<>
       {/* Syllabus map overview */}
       <div className="mt-8 grid grid-cols-3 gap-2.5 sm:grid-cols-6">
         {data.topicStats.map((t) => (
           <button
             key={t.code}
             aria-pressed={expanded===t.code} onClick={() => {setExpanded(t.code===expanded?null:t.code);document.getElementById("progress-topic-detail")?.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});}}
-            className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3 text-center shadow-[0_1px_2px_rgba(20,30,80,0.05)] transition-transform hover:-translate-y-px"
+            className="rounded-2xl p-3 text-center text-white shadow-[0_6px_12px_-6px_rgba(0,0,0,0.4)] transition-transform hover:-translate-y-px" style={{ background: `linear-gradient(160deg, ${TOPIC_HEX[t.code]}, color-mix(in srgb, ${TOPIC_HEX[t.code]} 70%, #000))` }}
           >
-            <p className="text-xs font-bold" style={{ color: TOPIC_TEXT[t.code] }}>{t.code}</p>
-            <p className="mt-1 text-lg font-bold text-[var(--color-ink)]">{t.learnedPercent}%</p>
+            <p className="text-2xl font-black leading-none">{t.learnedPercent}%</p>
+            <p className="mt-1 text-sm font-extrabold">{t.code}</p>
           </button>
         ))}
       </div>
@@ -94,7 +101,7 @@ export default function StudentProgressPage() {
           <div className="mt-4 flex flex-col gap-1.5">
             {data.topicStats.map((t) => (
               <div key={t.code}>
-                <button aria-expanded={expanded===t.code} onClick={() => setExpanded(t.code === expanded ? null : t.code)} className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 hover:bg-[var(--color-line)]/15">
+                <button aria-expanded={expanded===t.code} onClick={() => setExpanded(t.code === expanded ? null : t.code)} style={{ background: tint(TOPIC_HEX[t.code], 11) }} className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 hover:brightness-95/15">
                   <span className="flex items-center gap-2 text-sm font-medium text-[var(--color-ink)]">
                     <ChevronRight size={13} className={`shrink-0 text-[var(--color-ink-faint)] transition-transform ${expanded === t.code ? "rotate-90" : ""}`} />
                     {t.label}
@@ -136,14 +143,14 @@ export default function StudentProgressPage() {
           <p className="text-xs text-[var(--color-ink-faint)]">{hasAnySolve ? `${data.overallAssessedPercent}% overall` : "Not assessed yet"}</p>
 
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-            <MiniStat value={data.challengesCompleted} label="Challenges" />
-            <MiniStat value={data.questionsAttempted} label="Questions" />
-            <MiniStat value={data.avgChallengeScore != null ? `${data.avgChallengeScore}%` : "\u2014"} label="Avg. Score" />
+            <MiniStat hex="#3654D6" value={data.challengesCompleted} label="Challenges" />
+            <MiniStat hex="#7A4FB0" value={data.questionsAttempted} label="Questions" />
+            <MiniStat hex="#C96A21" value={data.avgChallengeScore != null ? `${data.avgChallengeScore}%` : "\u2014"} label="Avg. Score" />
           </div>
 
           <div className="mt-4 flex flex-col gap-1.5">
             {data.topicStats.map((t) => (
-              <div key={t.code} className="flex items-center justify-between gap-3 rounded-lg px-2 py-2">
+              <div key={t.code} className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5" style={{ background: tint(TOPIC_HEX[t.code], 11) }}>
                 <span className="text-sm font-medium text-[var(--color-ink)]">{t.label}</span>
                 <span className="flex items-center gap-2">
                   <span className="text-sm font-semibold text-[var(--color-ink)]">{t.assessedPercent != null ? `${t.assessedPercent}%` : "\u2014"}</span>
@@ -156,6 +163,8 @@ export default function StudentProgressPage() {
           {!hasAnySolve && <p className="mt-4 text-sm text-[var(--color-ink-faint)]">Take your first Challenge to see assessment performance.</p>}
         </div>
       </div>
+
+      </>)}
 
       {/* Recommended for you */}
       {data.recommendation && (
@@ -316,47 +325,60 @@ const TREND_ICON = { improving: TrendingUp, declining: TrendingDown, stable: Min
 const TREND_LABEL = { improving: "Improving", declining: "Declining", stable: "Stable" };
 const CONFIDENCE_LABEL = { low: "Low Confidence", medium: "Medium Confidence", high: "High Confidence" };
 
+const CONFIDENCE_STYLE = { low: "#f97316", medium: "#d4a006", high: "#16a34a" };
+
 function GradePlacard({ prediction, predictionTrend }) {
   const [showInfo, setShowInfo] = useState(false);
+  const shell = "elab-ui-panel relative flex flex-col items-center justify-center rounded-2xl p-6 text-center text-white shadow-[0_14px_26px_-14px_rgba(60,40,160,0.7)]";
+  const bg = { background: "linear-gradient(160deg,#4f46e5,#7c3aed)" };
 
   if (!prediction?.hasEstimate) {
     const remainingChallenges = Math.max(0, (prediction?.requiredChallenges ?? 0) - (prediction?.evidenceChallenges ?? 0));
     return (
-      <div className="elab-ui-panel flex flex-col items-center justify-center rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-6 text-center shadow-[0_1px_2px_rgba(20,30,80,0.05),0_4px_12px_-4px_rgba(20,30,80,0.08)]">
-        <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-faint)]">Estimated IB Grade</p>
-        <p className="mt-2 font-display text-6xl font-bold text-[var(--color-ink-faint)]">&mdash;</p>
-        <p className="mt-2 text-sm font-semibold text-[var(--color-ink-soft)]">Building Estimate</p>
-        <p className="mt-1 text-xs text-[var(--color-ink-faint)]">
+      <div className={shell} style={bg} data-testid="grade-placard">
+        <p className="text-xs font-bold uppercase tracking-[0.14em] opacity-90">Estimated IB Grade</p>
+        <p className="mt-2 font-display text-6xl font-extrabold">&mdash;</p>
+        <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-4 py-1.5 text-sm font-bold">Building estimate</span>
+        <p className="mt-3 text-xs font-semibold opacity-90">
           {remainingChallenges > 0 ? `Complete ${remainingChallenges} more Challenge${remainingChallenges === 1 ? "" : "s"}` : "Complete Challenges across more syllabus areas"}
         </p>
-        <p className="mt-2 text-[11px] text-[var(--color-ink-faint)]">
-          {prediction?.evidenceChallenges ?? 0} / {prediction?.requiredChallenges ?? 3} Challenges &middot; {prediction?.subtopicsWithEvidence ?? 0} / {prediction?.requiredSyllabusAreas ?? 2} syllabus areas
-        </p>
+        <div className="mt-3 flex flex-wrap justify-center gap-2 text-[11px] font-bold">
+          <span className="rounded-xl bg-white/18 px-2.5 py-1">{prediction?.evidenceChallenges ?? 0} / {prediction?.requiredChallenges ?? 3} Challenges</span>
+          <span className="rounded-xl bg-white/18 px-2.5 py-1">{prediction?.subtopicsWithEvidence ?? 0} / {prediction?.requiredSyllabusAreas ?? 2} syllabus areas</span>
+        </div>
       </div>
     );
   }
 
   const TrendIcon = predictionTrend ? TREND_ICON[predictionTrend] : null;
   const gradeDisplay = prediction.isRange ? `${prediction.estimatedGradeLow}\u2013${prediction.estimatedGradeHigh}` : prediction.estimatedGrade;
+  const lo = prediction.isRange ? prediction.estimatedGradeLow : prediction.estimatedGrade;
+  const hi = prediction.isRange ? prediction.estimatedGradeHigh : prediction.estimatedGrade;
+  const conf = prediction.confidence;
 
   return (
-    <div className="elab-ui-panel relative flex flex-col items-center justify-center rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-6 text-center shadow-[0_1px_2px_rgba(20,30,80,0.05),0_4px_12px_-4px_rgba(20,30,80,0.08)]">
-      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-faint)]">Estimated IB Grade</p>
-      <p className="mt-1 font-display font-bold leading-none text-[var(--color-ink)]" style={{ fontSize: "5rem" }}>{gradeDisplay}</p>
+    <div className={shell} style={bg} data-testid="grade-placard">
+      <p className="text-xs font-bold uppercase tracking-[0.14em] opacity-90">Estimated IB Grade</p>
+      <p className="mt-1 font-display font-black leading-none" style={{ fontSize: "5rem" }} data-testid="grade-value">{gradeDisplay}</p>
 
-      {TrendIcon && (
-        <p className="mt-3 flex items-center gap-1 text-xs font-semibold text-[var(--color-ink-soft)]">
-          <TrendIcon size={13} /> {TREND_LABEL[predictionTrend]}
-        </p>
-      )}
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+        <span data-testid="confidence-pill" data-confidence={conf} className="inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-extrabold text-white shadow-md" style={{ background: CONFIDENCE_STYLE[conf] ?? "#64748b" }}>
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-white" />{CONFIDENCE_LABEL[conf]}
+        </span>
+        {TrendIcon && <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-3 py-1.5 text-sm font-bold"><TrendIcon size={14} /> {TREND_LABEL[predictionTrend]}</span>}
+      </div>
 
-      <p className="mt-1.5 text-xs font-medium text-[var(--color-ink-faint)]">{CONFIDENCE_LABEL[prediction.confidence]}</p>
+      <div className="mt-3 flex justify-center gap-1" aria-hidden="true">
+        {[1, 2, 3, 4, 5, 6, 7].map((g) => <span key={g} className={`grid h-7 w-8 place-items-center rounded-lg text-xs font-extrabold ${g >= lo && g <= hi ? "bg-white text-[#4f46e5]" : "bg-white/18"}`}>{g}</span>)}
+      </div>
 
-      <p className="mt-3 text-[11px] text-[var(--color-ink-faint)]">Based on {prediction.evidenceChallenges} Challenges</p>
-      <p className="text-[11px] text-[var(--color-ink-faint)]">Syllabus Coverage: {Math.round(prediction.syllabusCoverage)}%</p>
+      <div className="mt-3 flex flex-wrap justify-center gap-2 text-[11px] font-bold">
+        <span className="rounded-xl bg-white/18 px-2.5 py-1">{prediction.evidenceChallenges} Challenges</span>
+        <span className="rounded-xl bg-white/18 px-2.5 py-1">{Math.round(prediction.syllabusCoverage)}% syllabus covered</span>
+      </div>
 
-      <button type="button" onClick={() => setShowInfo(true)} className="mt-3 flex items-center gap-1 text-[11px] font-medium text-[var(--color-indigo)] hover:underline">
-        <Info size={12} /> How it works
+      <button type="button" onClick={() => setShowInfo(true)} className="mt-3 flex items-center gap-1 text-[12px] font-bold underline-offset-2 hover:underline">
+        <Info size={13} /> How it works
       </button>
 
       {showInfo && <InfoModal onClose={() => setShowInfo(false)} />}
@@ -387,31 +409,32 @@ function SupportingPerformancePanel({ data }) {
     .map((s) => (s.estimated_grade != null ? String(s.estimated_grade) : s.estimated_grade_low != null ? `${s.estimated_grade_low}\u2013${s.estimated_grade_high}` : null))
     .filter(Boolean)
     .slice(-6);
+  const pct = (v) => (prediction.hasEstimate ? Math.round(v) : null);
+  const tiles = [
+    { label: "Challenge Performance", value: pct(prediction.overallPerformance), hex: "#3654D6" },
+    { label: "Syllabus Coverage", value: pct(prediction.syllabusCoverage), hex: "#1f7a6b" },
+    { label: "Recent Performance", value: pct(prediction.recentPerformance), hex: "#C96A21" },
+    { label: "Challenges Completed", value: data.challengesCompleted, hex: "#7A4FB0", plain: true },
+  ];
 
   return (
-    <div className="elab-ui-panel rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5 shadow-[0_1px_2px_rgba(20,30,80,0.05),0_4px_12px_-4px_rgba(20,30,80,0.08)]">
-      <p className="text-sm font-bold text-[var(--color-ink)]">Current Performance</p>
-      <div className="mt-3 flex flex-col gap-2.5">
-        <SupportingRow label="Challenge Performance" value={prediction.hasEstimate ? `${Math.round(prediction.overallPerformance)}%` : "\u2014"} />
-        <SupportingRow label="Syllabus Coverage" value={prediction.hasEstimate ? `${Math.round(prediction.syllabusCoverage)}%` : "\u2014"} />
-        <SupportingRow label="Recent Performance" value={prediction.hasEstimate ? `${Math.round(prediction.recentPerformance)}%` : "\u2014"} />
-        <SupportingRow label="Challenges Completed" value={data.challengesCompleted} />
+    <div className="elab-ui-panel rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5 shadow-[0_1px_2px_rgba(20,30,80,0.05),0_4px_12px_-4px_rgba(20,30,80,0.08)]" data-testid="current-performance">
+      <p className="text-lg font-bold text-[var(--color-ink)]">Current Performance</p>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        {tiles.map((t) => (
+          <div key={t.label} className="rounded-2xl p-3.5" style={{ background: tint(t.hex, 13), color: t.hex }} data-tile={t.label}>
+            <p className="text-3xl font-black leading-none">{t.value == null ? "\u2014" : t.plain ? t.value : `${t.value}%`}</p>
+            <p className="mt-1.5 text-[13px] font-bold">{t.label}</p>
+            <div className="mt-2.5 h-2 overflow-hidden rounded-full" style={{ background: tint(t.hex, 22) }}><div className="h-full rounded-full" style={{ width: `${t.plain ? Math.min(100, (t.value ?? 0) * 5) : t.value ?? 0}%`, background: t.hex }} /></div>
+          </div>
+        ))}
       </div>
       {gradeSequence.length >= 2 && (
-        <div className="mt-4 border-t border-[var(--color-line)] pt-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-ink-faint)]">Grade Trend</p>
-          <p className="mt-1 text-sm font-semibold text-[var(--color-ink)]">{gradeSequence.join(" \u2192 ")}</p>
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--color-line)] pt-3">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">Grade trend</p>
+          {gradeSequence.map((g, i) => <span key={i} className="rounded-full bg-[var(--color-indigo-soft)] px-2.5 py-0.5 text-xs font-extrabold text-[var(--color-indigo)]">{g}</span>)}
         </div>
       )}
-    </div>
-  );
-}
-
-function SupportingRow({ label, value }) {
-  return (
-    <div className="flex items-center justify-between text-sm">
-      <span className="text-[var(--color-ink-soft)]">{label}</span>
-      <span className="font-semibold text-[var(--color-ink)]">{value}</span>
     </div>
   );
 }
@@ -518,6 +541,87 @@ function PreviousCyclesSection({ allCycles, activeCycle }) {
 // the main placard (predictionEngine.js), never a separate calculation.
 // ============================================================
 
+function ViewSwitch({ view, onChange }) {
+  const opt = (id, label, Icon) => (
+    <button type="button" role="tab" aria-selected={view === id} onClick={() => onChange(id)} data-view={id}
+      className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-4 text-sm font-extrabold ${view === id ? "bg-[var(--color-indigo)] text-white shadow" : "text-[var(--color-ink-soft)] hover:bg-[var(--color-line)]"}`}>
+      <Icon size={16} aria-hidden="true" />{label}
+    </button>
+  );
+  return (
+    <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+      <div role="tablist" aria-label="Progress view" className="inline-flex gap-1 rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-1 shadow-sm">
+        {opt("syllabus", "By syllabus (S1\u2013R3)", ListTree)}{opt("topic", "By topic", LayoutGrid)}
+      </div>
+      <p className="text-xs font-semibold text-[var(--color-ink-faint)]">{view === "topic" ? "Topics you revise: Acids & bases, Redox, Bonding\u2026" : "The IB syllabus structure."}</p>
+    </div>
+  );
+}
+
+const THEME_STATUS_HEX = { strong: "#2b9d8b", performing_well: "#4f46e5", practise: "#f97316", revisit: "#d97706", priority: "#e11d48", not_assessed: "#64748b", not_started: "#94a3b8" };
+
+function TopicView({ themes, lessonFor, navigate }) {
+  const [filter, setFilter] = useState("all");
+  const FILTERS = [["all", "All topics"], ["attention", "Needs attention"], ["strong", "Strong"], ["none", "Not started"]];
+  const shown = themes.filter((t) => filter === "all" || (filter === "attention" && (t.status === "priority" || t.status === "revisit" || t.status === "practise")) || (filter === "strong" && t.status === "strong") || (filter === "none" && t.status === "not_started"));
+  const assessed = themes.filter((t) => t.assessedPercent != null);
+  const weakest = [...assessed].sort((a, b) => a.assessedPercent - b.assessedPercent).slice(0, 2);
+  const best = [...assessed].sort((a, b) => b.assessedPercent - a.assessedPercent).slice(0, 2);
+  return (
+    <div className="mt-4" data-testid="topic-view">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter topics">
+        {FILTERS.map(([id, label]) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className={`min-h-9 rounded-full px-3.5 text-[13px] font-extrabold ${filter === id ? "bg-[var(--color-indigo)] text-white" : "bg-[var(--color-paper-raised)] text-[var(--color-ink-soft)] border border-[var(--color-line)]"}`}>{label}</button>)}
+      </div>
+      <div className="mt-3 grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+        {shown.map((t) => {
+          const hex = THEME_STATUS_HEX[t.status] ?? "#94a3b8";
+          const first = t.subtopics.find((x) => x.learnedPercent < 100) ?? t.subtopics[0];
+          const lesson = first ? lessonFor(first.code) : null;
+          return (
+            <article key={t.id} data-theme={t.id} className="overflow-hidden rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] shadow-[0_6px_14px_-8px_rgba(20,30,80,0.35)]" style={{ borderTop: `7px solid ${t.color}` }}>
+              <div className="p-4">
+                <div className="flex items-center gap-3">
+                  <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xl font-black" style={{ background: tint(t.color, 16), color: t.color }}>{t.glyph}</span>
+                  <div className="min-w-0"><p className="font-extrabold leading-tight text-[var(--color-ink)]">{t.label}</p><p className="text-xs font-semibold text-[var(--color-ink-faint)]">{t.codes.join(" \u00b7 ")}</p></div>
+                </div>
+                <div className="mt-3 flex items-end justify-between gap-2">
+                  <p className="text-4xl font-black leading-none" style={{ color: t.color }} data-testid={`theme-learned-${t.id}`}>{t.learnedPercent}%<span className="ml-1 text-xs font-bold text-[var(--color-ink-faint)]">learned</span></p>
+                  <span className="rounded-full px-3 py-1 text-xs font-extrabold text-white" style={{ background: hex }}>{STATUS_LABELS[t.status]}</span>
+                </div>
+                <div className="mt-2.5 h-2.5 overflow-hidden rounded-full" style={{ background: tint(t.color, 18) }}><div className="h-full rounded-full" style={{ width: `${t.learnedPercent}%`, background: t.color }} /></div>
+                <div className="mt-2.5 flex justify-between text-xs font-bold text-[var(--color-ink-soft)]">
+                  <span>Assessment {t.assessedPercent != null ? `${t.assessedPercent}%` : "\u2014"}</span><span>{t.attemptCount} question{t.attemptCount === 1 ? "" : "s"}</span>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-1.5">{t.subtopics.map((x) => <span key={x.code} className="rounded-lg px-2 py-0.5 text-[11px] font-bold" style={{ background: tint(t.color, 12), color: t.color }}>{x.code} {x.learnedPercent}%</span>)}</div>
+                <div className="mt-3.5 flex gap-2">
+                  {lesson && <button type="button" onClick={() => navigate(`/student/learn/${lesson}`)} className="min-h-9 rounded-xl px-3 text-[13px] font-extrabold text-white" style={{ background: t.color }}>{t.learnedPercent > 0 ? "Continue learning" : "Start learning"}</button>}
+                  {first && <button type="button" onClick={() => navigate(practiceTopicPath(first.code))} className="min-h-9 rounded-xl border px-3 text-[13px] font-extrabold" style={{ borderColor: t.color, color: t.color }}>Practise</button>}
+                </div>
+              </div>
+            </article>
+          );
+        })}
+        {shown.length === 0 && <p className="col-span-full rounded-2xl border border-dashed border-[var(--color-line)] p-6 text-center text-sm font-semibold text-[var(--color-ink-faint)]">No topics match this filter yet.</p>}
+      </div>
+      {assessed.length > 0 && (
+        <div className="mt-4 grid gap-3.5 md:grid-cols-2">
+          <ThemeList title="Focus next (weakest first)" hex="#e11d48" items={weakest} />
+          <ThemeList title="Your strongest topics" hex="#2b9d8b" items={best} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ThemeList({ title, hex, items }) {
+  return (
+    <div className="rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-4">
+      <p className="text-sm font-extrabold text-[var(--color-ink)]">{title}</p>
+      <div className="mt-2 flex flex-col gap-2">{items.map((t) => <div key={t.id} className="flex items-center justify-between rounded-xl px-3 py-2 text-sm font-bold" style={{ background: tint(hex, 12) }}><span className="text-[var(--color-ink)]">{t.label}</span><span style={{ color: hex }}>{t.assessedPercent}%</span></div>)}</div>
+    </div>
+  );
+}
+
 function GradeReadinessBadge({ topic }) {
   if (topic.assessedPercent == null || topic.attemptCount < PROGRESS_CONFIG.minAttemptsForInsight) {
     return <span className="text-[10px] text-[var(--color-ink-faint)]">More data needed</span>;
@@ -548,21 +652,23 @@ function ActionableStatement({ areasToStrengthen }) {
   );
 }
 
-function MetricCard({ tone, value, label }) {
-  const TONES = { indigo: "bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]", teal: "bg-[var(--color-teal-soft)] text-[var(--color-teal)]", violet: "bg-[var(--color-violet-soft)] text-[var(--color-violet)]", amber: "bg-[var(--color-amber-soft)] text-[var(--color-amber)]" };
+const GRADIENTS = { indigo: ["#4f6bff", "#3654d6"], teal: ["#2fb89e", "#1f7a6b"], violet: ["#9b6bf0", "#6d3fb0"], amber: ["#ff9d4d", "#e06a12"] };
+function MetricCard({ tone, value, label, icon: Icon }) {
+  const [c1, c2] = GRADIENTS[tone];
   return (
-    <div className={`rounded-xl border border-[var(--color-line)] p-4 shadow-[0_1px_2px_rgba(20,30,80,0.05)] ${TONES[tone]}`}>
-      <p className="text-lg font-bold text-[var(--color-ink)]">{value}</p>
-      <p className="mt-0.5 text-xs font-medium opacity-80">{label}</p>
+    <div className="flex items-center gap-3 rounded-2xl p-3.5 text-white shadow-[0_8px_16px_-8px_rgba(20,30,80,0.45)]" style={{ background: `linear-gradient(135deg, ${c1}, ${c2})` }} data-metric={tone}>
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/25">{Icon && <Icon size={22} aria-hidden="true" />}</span>
+      <div><p className="text-2xl font-extrabold leading-none">{value}</p><p className="mt-1 text-[13px] font-semibold opacity-95">{label}</p></div>
     </div>
   );
 }
 
-function MiniStat({ value, label }) {
+const tint = (hex, pct = 14) => `color-mix(in srgb, ${hex} ${pct}%, var(--color-paper-raised))`;
+function MiniStat({ value, label, hex = "#3654D6" }) {
   return (
-    <div className="rounded-lg border border-[var(--color-line)] py-2">
-      <p className="text-sm font-bold text-[var(--color-ink)]">{value}</p>
-      <p className="text-[10px] text-[var(--color-ink-faint)]">{label}</p>
+    <div className="rounded-xl py-2.5" style={{ background: tint(hex), color: hex }}>
+      <p className="text-xl font-extrabold">{value}</p>
+      <p className="text-[11px] font-bold opacity-90">{label}</p>
     </div>
   );
 }
@@ -617,7 +723,7 @@ function TrendChart({ points }) {
             <title>{`Challenge ${i + 1}: ${points[i].percent}%${points[i].date ? ` \u2014 ${new Date(points[i].date).toLocaleDateString()}` : ""}`}</title>
           </circle>
         ))}
-        <text x={(padL + w - padR) / 2} y={h - 4} textAnchor="middle" fontSize="8" fill="var(--color-ink-faint)">Challenge (oldest \u2192 most recent)</text>
+        <text x={(padL + w - padR) / 2} y={h - 4} textAnchor="middle" fontSize="8" fill="var(--color-ink-faint)">Challenge (oldest → most recent)</text>
       </svg>
     </div>
   );

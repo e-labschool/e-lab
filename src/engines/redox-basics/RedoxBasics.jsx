@@ -132,7 +132,7 @@ function Shell() {
       <header className="ec-header">
         <div className="ec-brand"><span className="ec-logo" aria-hidden="true"><Shuffle size={19} /></span><div><h2 className="ec-title">Redox Basics</h2><p className="ec-sub">Follow the electrons: oxidation states, oxidising and reducing agents, and balancing half-equations.</p></div></div>
         <div className="ec-tabs" role="tablist" aria-label="Redox topic">{tabs.map(([id, l, sm]) => (<button key={id} type="button" role="tab" aria-selected={tab === id} className={"ec-tab" + (tab === id ? " is-on" : "")} data-testid={`tab-${id}`} onClick={() => setTab(id)}>{l}<small>{sm}</small></button>))}</div>
-        <div className="ec-actions"><ModeSwitch mode={mode} onChange={(m) => { setMode(m); setStep(-1); restart(); }} testId="ec-mode" /><button className="ec-btn ec-btn--small ec-focusbtn" type="button" onClick={() => setFocused(x => !x)} aria-pressed={focused}>{focused ? <Minimize2 size={16} /> : <Maximize2 size={16} />}{focused ? "Exit focus" : "Focus"}</button><SimulationActions targetRef={frameRef} simulationId={simulationId} iconOnly /></div>
+        <div className="ec-actions"><ModeSwitch mode={mode} onChange={(m) => { setMode(m); setStep(-1); restart(); }} testId="ec-mode" /><button className="ec-btn ec-btn--small ec-focusbtn" type="button" onClick={() => setFocused(x => !x)} aria-pressed={focused}>{focused ? <Minimize2 size={16} /> : <Maximize2 size={16} />}{focused ? "Zoom out" : "Zoom in"}</button><SimulationActions targetRef={frameRef} simulationId={simulationId} iconOnly /></div>
       </header>
       <main className="ec-body ec-body--wide">
         <div className="ec-col ec-left">

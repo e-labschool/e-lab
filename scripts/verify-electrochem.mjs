@@ -3,18 +3,14 @@
 // Usage: node scripts/verify-electrochem.mjs [outDir]   Screenshots go to outDir (default /tmp/electrochem-verify) so they can be LOOKED at.
 // Honest limits: software rendering; no real touch hardware, Safari, Firefox or screen reader.  Simulation time is stepped with globalThis.__EC_DT.
 import { chromium } from "/opt/node-tools/node_modules/playwright/index.mjs";
-import { spawn, execFileSync } from "node:child_process";
+import { startServer, BASE } from "./harness/browser.mjs";
 import net from "node:net"; import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 
 const out = process.argv[2] || "/tmp/electrochem-verify"; fs.mkdirSync(out, { recursive: true });
 const exe = process.env.CHROMIUM || ["/opt/pw-browsers/chromium-1243/chrome-linux64/chrome", "/opt/pw-browsers/chromium-1194/chrome-linux/chrome"].find((p) => fs.existsSync(p));
-const dist = fs.mkdtempSync(path.join(os.tmpdir(), "electrochem-dist-"));
-const freePort = () => new Promise((res) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => res(p)); }); });
 const problems = []; const check = (ok, msg) => { if (!ok) problems.push(msg); console.log(`${ok ? "  ok  " : "  FAIL"} ${msg}`); };
-execFileSync("npx", ["vite", "build", "--outDir", dist, "--emptyOutDir"], { stdio: "ignore" });
-const port = await freePort(); const srv = spawn("npx", ["vite", "preview", "--outDir", dist, "--port", String(port), "--strictPort", "--host", "127.0.0.1"], { stdio: "ignore" });
-const base = `http://127.0.0.1:${port}`;
-for (let i = 0; i < 60; i += 1) { try { if ((await fetch(base)).ok) break; } catch { /* waiting */ } await new Promise((r) => setTimeout(r, 500)); }
+// The app now signs people in before a simulation opens, so this runs the REAL app on the repo's mock-Supabase dev server (a signed-in, active student), not a bare build.
+const stopServer = await startServer(); const base = BASE;
 const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] }); const errors = [];
 async function open(id, w, h, theme = "light", reduced = false) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: theme, reducedMotion: reduced ? "reduce" : "no-preference" }); const p = await ctx.newPage();
@@ -76,6 +72,7 @@ const fits = async (p, label) => { const r = await p.evaluate(() => { const root
 { const { ctx, p } = await open("fuel-cell", 390, 844, "light", true); await fits(p, "fuel cell 390 wide"); await ctx.close(); }
 // REDOX BASICS
 { const { ctx, p } = await open("redox-basics", 1366, 768); await fits(p, "redox basics 1366x768");
+  await p.locator("text=Explore").first().click(); await p.waitForTimeout(500);
   check((await p.locator(T("os-Cu")).count()) >= 2, "oxidation-state badges on the copper atoms"); check((await p.textContent(T("e-count")))?.includes("lost 2 = gained 2"), "CuO + H₂: electrons lost 2 = gained 2");
   check((await p.locator(T("sums")).textContent())?.includes("CuO"), "the 'check the numbers' list shows the sums"); await shot(p, "redox-states");
   await p.click(T("chip-mno4-fe2")); await p.waitForTimeout(300); check((await p.textContent(T("e-count")))?.includes("lost 5 = gained 5"), "MnO₄⁻ + Fe²⁺: 5 electrons"); await shot(p, "redox-states-mno4");
@@ -88,16 +85,16 @@ const fits = async (p, label) => { const r = await p.evaluate(() => { const root
   await ctx.close(); }
 { const { ctx, p } = await open("redox-basics", 390, 844, "light", true); await fits(p, "redox basics 390 wide"); await p.click(T("tab-balance")); await p.waitForTimeout(300); await fits(p, "redox basics balance tab 390 wide"); await ctx.close(); }
 // DISPLACEMENT LAB
-{ const { ctx, p } = await open("displacement-lab", 1366, 768); await fits(p, "displacement lab 1366x768"); await shot(p, "displacement-start");
+{ const { ctx, p } = await open("displacement-lab", 1366, 768); await fits(p, "displacement lab 1366x768"); await shot(p, "displacement-start"); await p.click(T("view-comparison")); await p.waitForTimeout(300);
   await p.click(T("drop-all")); await p.waitForTimeout(1800); await shot(p, "displacement-mg");
   check((await p.getAttribute(T("tube-6"), "data-xi")) === "1.00", "Mg in CuSO₄ runs to completion"); check((await p.textContent(T("eq-all")))?.includes("Mg(s) + Cu²⁺(aq) → Mg²⁺(aq) + Cu(s)"), "Mg + Cu²⁺ equation shown");
   check((await p.textContent(T("why-e")))?.includes("+2.71"), "why card: +2.71 V"); check((await p.locator(`${T("tube-6")} rect[fill="#c4713d"]`).count()) >= 1, "red-brown copper deposit drawn");
   await p.click(T("chip-Zn")); await p.click(T("drop-all")); await p.waitForTimeout(1500); await p.click(T("pick-0")); await p.waitForTimeout(300); check((await p.locator(T("no-reaction")).count()) === 1, "Zn in MgSO₄: no reaction");
   await p.click(T("chip-Cu")); await p.click(T("drop-all")); await p.waitForTimeout(1200); check((await p.textContent(T("series")))?.includes("Mg > Zn > Cu"), `series from tests: ${await p.textContent(T("series"))}`); await shot(p, "displacement-series");
-  await p.click(T("tab-acid")); await p.click(T("acid-on")); await p.waitForTimeout(800); check((await p.locator(`${T("tube-0")} ${T("bubbles")}`).count()) === 1 && (await p.locator(`${T("tube-6")} ${T("bubbles")}`).count()) === 0, "acid: Mg bubbles, Cu does not"); await p.click(T("pop")); check((await p.locator(T("pop-note")).count()) === 1, "hydrogen pop test");
+  await p.click(T("tab-acid")); await p.click(T("view-comparison")); await p.click(T("acid-on")); await p.waitForTimeout(800); check((await p.locator(`${T("tube-0")} ${T("bubbles")}`).count()) === 1 && (await p.locator(`${T("tube-6")} ${T("bubbles")}`).count()) === 0, "acid: Mg bubbles, Cu does not"); await p.click(T("pop")); check((await p.locator(T("pop-note")).count()) === 1, "hydrogen pop test");
   await p.click(T("pick-6")); check((await p.locator(T("acid-none")).count()) === 1, "Cu with acid: no reaction"); await shot(p, "displacement-acid");
   await p.click(T("ec-mode-learn")); for (let i = 0; i < 4; i += 1) await p.click(T("learn-next")).catch(() => {}); await p.waitForTimeout(300); await ctx.close(); }
 { const { ctx, p } = await open("displacement-lab", 390, 844, "light", true); await fits(p, "displacement lab 390 wide"); await ctx.close(); }
 check(errors.length === 0, `no console or page errors ${errors.slice(0, 3).join(" | ")}`);
-await browser.close(); srv.kill(); fs.rmSync(dist, { recursive: true, force: true });
+await browser.close(); stopServer();
 console.log(problems.length ? `\n${problems.length} PROBLEM(S)` : "\nAll electrochemistry browser checks passed"); process.exit(problems.length ? 1 : 0);

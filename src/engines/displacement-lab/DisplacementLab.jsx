@@ -103,7 +103,7 @@ function Shell() {
       <header className="ec-header">
         <div className="ec-brand"><span className="ec-logo" aria-hidden="true"><FlaskConical size={19} /></span><div><h2 className="ec-title">Displacement &amp; Reactivity Lab</h2><p className="ec-sub">Which metal wins? Test it, then see why with E⦵ and ΔG⦵.</p></div></div>
         <div className="ec-tabs" role="tablist" aria-label="Experiment">{tabs.map(([id, l, sm]) => (<button key={id} type="button" role="tab" aria-selected={s.tab === id} className={"ec-tab" + (s.tab === id ? " is-on" : "")} data-testid={`tab-${id}`} onClick={() => { set({ tab: id, pop: false }); setView("selected"); }}>{l}<small>{sm}</small></button>))}</div>
-        <div className="ec-actions"><ModeSwitch mode={mode} onChange={changeMode} testId="ec-mode" /><button className="ec-btn ec-btn--small ec-focusbtn" type="button" onClick={() => setFocused(x => !x)} aria-pressed={focused}>{focused ? <Minimize2 size={16} /> : <Maximize2 size={16} />}{focused ? "Exit focus" : "Focus"}</button><SimulationActions targetRef={frameRef} simulationId={simulationId} iconOnly /></div>
+        <div className="ec-actions"><ModeSwitch mode={mode} onChange={changeMode} testId="ec-mode" /><button className="ec-btn ec-btn--small ec-focusbtn" type="button" onClick={() => setFocused(x => !x)} aria-pressed={focused}>{focused ? <Minimize2 size={16} /> : <Maximize2 size={16} />}{focused ? "Zoom out" : "Zoom in"}</button><SimulationActions targetRef={frameRef} simulationId={simulationId} iconOnly /></div>
       </header>
       <main className="ec-body ec-body--wide">
         <div className="ec-col ec-left">

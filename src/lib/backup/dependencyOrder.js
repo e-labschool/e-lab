@@ -59,6 +59,8 @@ const EDGES = [
   ["teacher_classes", "class_assignments"],
   ["class_assignments", "assignment_progress"],
   ["profiles", "assignment_progress"],
+  ["class_assignments", "classroom_submissions"],
+  ["profiles", "classroom_submissions"],
 
   // Singleton settings has no FK dependency at all but is listed for
   // completeness of the graph.
@@ -159,6 +161,7 @@ export const DISASTER_RESTORE_NODES = [
   "class_members",
   "class_assignments",
   "assignment_progress",
+  "classroom_submissions",
   "platform_settings",
   "resources",
   "questions",

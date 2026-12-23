@@ -404,6 +404,8 @@ export const BACKUP_DATASETS = [
   { table: "class_members", userIdColumn: "student_id", category: "F", group: "planning", required: false, deploymentTier: DEPLOYMENT_TIER.NOT_DEPLOYED_IF_MISSING },
   { table: "class_assignments", userIdColumn: null, category: "F", group: "planning", required: false, deploymentTier: DEPLOYMENT_TIER.NOT_DEPLOYED_IF_MISSING }, // owned through class_id -> teacher_classes.user_id; no user column of its own
   { table: "assignment_progress", userIdColumn: "student_id", category: "F", group: "planning", required: false, deploymentTier: DEPLOYMENT_TIER.NOT_DEPLOYED_IF_MISSING },
+  // Native classroom workspace (typed answers, marks, feedback). File uploads are not enabled, so file_path/file_name stay empty.
+  { table: "classroom_submissions", userIdColumn: "student_id", category: "F", group: "planning", required: false, deploymentTier: DEPLOYMENT_TIER.NOT_DEPLOYED_IF_MISSING },
 
   { table: "platform_settings", userIdColumn: null, category: "H", group: "settings", required: true, deploymentTier: DEPLOYMENT_TIER.REQUIRED_LIVE }, // singleton, id = 1, no user_id
 

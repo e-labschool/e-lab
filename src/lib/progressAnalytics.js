@@ -191,7 +191,16 @@ export async function getProgressOverview(studentLevel = "SL") {
   const gradeHistory = gradeTrendPoints.map((s) => s.estimated_grade ?? s.estimated_grade_high).filter((g) => g != null);
   const predictionTrend = getTrend(gradeHistory);
 
+  // Honours input: every submitted Challenge score (oldest first) and the dates of real learning activity.
+  const challengeHistory = [...challenges].reverse().map((c) => ({ at: c.submitted_at, percent: c.max_score > 0 ? Math.round((c.score / c.max_score) * 100) : 0 }));
+  const activityDates = [
+    ...learn.filter((r) => r.status === "completed" && r.completed_at).map((r) => r.completed_at),
+    ...challenges.map((c) => c.submitted_at).filter(Boolean),
+  ];
+
   return {
+    challengeHistory,
+    activityDates,
     overallLearnedPercent,
     overallAssessedPercent: overallAssessment.assessedPercent,
     questionsAttempted,
@@ -356,7 +365,7 @@ function emptyOverview(subtopics, topics) {
   return {
     overallLearnedPercent: 0, overallAssessedPercent: null, questionsAttempted: 0, questionsCorrect: 0, questionsWrong: 0,
     questionsNeedsReview: 0, questionsUnattempted: 0, accuracy: null, avgChallengeScore: null, challengesCompleted: 0,
-    streak: { current_streak: 0 }, topicStats, subtopicStats, strengths: [], areasToStrengthen: [], recommendation: null, recentActivity: [], trend: [],
+    challengeHistory: [], activityDates: [], streak: { current_streak: 0 }, topicStats, subtopicStats, strengths: [], areasToStrengthen: [], recommendation: null, recentActivity: [], trend: [],
     prediction: { hasEstimate: false, evidenceChallenges: 0, subtopicsWithEvidence: 0, requiredChallenges: PREDICTION_CONFIG.minimumEvidence.challenges, requiredSyllabusAreas: PREDICTION_CONFIG.minimumEvidence.syllabusAreas },
     predictionTrend: null, gradeTrendPoints: [], activeCycle: null, allCycles: [], cooldown: { allowed: true, availableAt: null },
   };

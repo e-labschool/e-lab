@@ -43,6 +43,7 @@ const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 let mounted = null;
 async function mount(el) {
+  try { window.sessionStorage.clear(); } catch { /* storage-unavailable tests */ }
   if (mounted) { mounted.root.unmount(); mounted.host.remove(); }
   const host = document.createElement("div"); document.body.appendChild(host);
   const root = createRoot(host); root.render(el); mounted = { root, host }; await tick(60);

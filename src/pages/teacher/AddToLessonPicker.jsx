@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { X, Presentation, Sparkles, HelpCircle, FolderOpen, FileText, MessageSquare, ClipboardList, Upload, Image as ImageIcon, Link as LinkIcon, Box } from "lucide-react";
+import { X, Presentation, Sparkles, HelpCircle, FolderOpen, FileText, MessageSquare, ClipboardList, Link as LinkIcon, Box } from "lucide-react";
 import { getLearnTree } from "../../lib/learn-tree.js";
 import { getPublishedCanonicalQuestions } from "../../lib/canonicalQuestions.js";
 import { getAllResources } from "../../data/resources-registry.js";
@@ -15,8 +15,7 @@ const MY_CONTENT = [
   { id: "text", label: "Text / Notes", icon: FileText },
   { id: "my_question", label: "My Question", icon: MessageSquare },
   { id: "activity", label: "Activity / Instructions", icon: ClipboardList },
-  { id: "file", label: "Upload File", icon: Upload },
-  { id: "image", label: "Image", icon: ImageIcon },
+  // No "Upload File" / "Image" tiles: teachers and students do not upload documents; only content already in e-Lab is used.
   { id: "link", label: "Link", icon: LinkIcon },
   { id: "custom", label: "Custom Block", icon: Box },
 ];
@@ -211,9 +210,6 @@ function MyContentForm({ kind, onAdd, onBack, onClose }) {
       <button type="button" onClick={onBack} className="mb-3 text-xs text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]">&larr; Back</button>
       <form onSubmit={submit} className="flex flex-col gap-3">
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Block title" className="rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 text-sm text-[var(--color-ink)]" />
-        {kind === "file" || kind === "image" ? (
-          <p className="text-xs text-[var(--color-ink-faint)]">File/image upload isn't wired to storage yet \u2014 add a short description for now.</p>
-        ) : null}
         <textarea rows={4} value={body} onChange={(e) => setBody(e.target.value)} placeholder={kind === "link" ? "https://..." : "Content"} className="rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 text-sm text-[var(--color-ink)]" />
         <Button type="submit">Add to Lesson</Button>
       </form>
