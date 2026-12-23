@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { UNITS, TOPICS } from "../../../../data/questions/unitMeta.js";
 
@@ -32,23 +32,10 @@ function tri(selected, codes) {
   return "some";
 }
 
-function Checkbox({ state, onClick, accentBg }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-checked={state === "all" ? "true" : state === "some" ? "mixed" : "false"}
-      role="checkbox"
-      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-indigo)] focus-visible:ring-offset-1 ${
-        state === "none"
-          ? "border-[var(--color-line)] bg-transparent"
-          : `border-transparent ${accentBg}`
-      }`}
-    >
-      {state === "all" && <span className="block h-1.5 w-2 -translate-y-px rotate-[-45deg] border-b-2 border-l-2 border-white" />}
-      {state === "some" && <span className="block h-0.5 w-2 rounded-full bg-white" />}
-    </button>
-  );
+function Checkbox({ state, onClick }) {
+  const ref = useRef(null);
+  useEffect(() => { if (ref.current) ref.current.indeterminate = state === "some"; }, [state]);
+  return <input ref={ref} type="checkbox" className="qb-check" checked={state === "all"} aria-checked={state === "some" ? "mixed" : state === "all"} onChange={onClick} />;
 }
 
 export default function CurriculumFilterTree({ selectedCodes, onChange, counts = {} }) {
@@ -79,8 +66,8 @@ export default function CurriculumFilterTree({ selectedCodes, onChange, counts =
         const accent = SECTION_ACCENT[section];
         return (
           <div key={section}>
-            <label className="flex cursor-pointer items-center gap-2 py-1">
-              <Checkbox state={sectionState} accentBg={accent.bg} onClick={() => setCodes(allCodes, sectionState !== "all")} />
+            <label className="qb-filter-row">
+              <Checkbox state={sectionState} onClick={() => setCodes(allCodes, sectionState !== "all")} />
               <span className={`text-sm font-semibold ${accent.text}`}>{section}</span>
             </label>
 
@@ -96,12 +83,13 @@ export default function CurriculumFilterTree({ selectedCodes, onChange, counts =
                         type="button"
                         onClick={() => toggleUnitExpanded(unit.unitCode)}
                         aria-label={expanded ? `Collapse ${unit.unit}` : `Expand ${unit.unit}`}
+                        aria-expanded={expanded}
                         className="flex h-5 w-5 shrink-0 items-center justify-center text-[var(--color-ink-faint)]"
                       >
                         <ChevronRight size={13} className={`transition-transform ${expanded ? "rotate-90" : ""}`} />
                       </button>
-                      <label className="flex flex-1 cursor-pointer items-center gap-2 py-1">
-                        <Checkbox state={unitState} accentBg={accent.bg} onClick={() => setCodes(unitCodes, unitState !== "all")} />
+                      <label className="qb-filter-row min-w-0 flex-1">
+                        <Checkbox state={unitState} onClick={() => setCodes(unitCodes, unitState !== "all")} />
                         <span className="text-sm text-[var(--color-ink)]">{unit.unit}</span>
                       </label>
                     </div>
@@ -112,9 +100,9 @@ export default function CurriculumFilterTree({ selectedCodes, onChange, counts =
                           const checked = selectedCodes.includes(sub.code);
                           const count = counts[sub.code];
                           return (
-                            <label key={sub.code} className="flex cursor-pointer items-center gap-2 py-1">
-                              <Checkbox state={checked ? "all" : "none"} accentBg={accent.bg} onClick={() => setCodes([sub.code], !checked)} />
-                              <span className="flex-1 truncate text-[13px] text-[var(--color-ink-soft)]">
+                            <label key={sub.code} className="qb-filter-row">
+                              <Checkbox state={checked ? "all" : "none"} onClick={() => setCodes([sub.code], !checked)} />
+                              <span className="min-w-0 flex-1 text-[13px] text-[var(--color-ink-soft)]">
                                 <span className="font-medium text-[var(--color-ink)]">{sub.subtopic}</span> {sub.label}
                               </span>
                               {count != null && <span className="text-[11px] text-[var(--color-ink-faint)]">{count}</span>}

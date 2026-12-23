@@ -50,7 +50,7 @@ export default function CurriculumSubjectSelect() {
   return (
     <div className="mx-auto max-w-3xl px-6 py-10">
       <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-ink-faint)]">Welcome to e-Lab</p>
-      <h1 className="mt-1.5 font-display text-[28px] font-bold tracking-tight text-[var(--color-ink)]">Set Up Your Course</h1>
+      <h1 className="elab-ui-page-title mt-1.5 font-display text-[28px] font-bold tracking-tight text-[var(--color-ink)]">Set Up Your Course</h1>
       <p className="mt-2 text-sm text-[var(--color-ink-soft)]">
         Choose your curriculum, subject and level. Your level decides which lessons, assessments and resources are available to you.
       </p>

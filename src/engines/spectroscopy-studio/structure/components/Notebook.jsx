@@ -27,12 +27,12 @@ export default function Notebook() {
 }
 
 /** The button in the top row that opens / closes the notebook. */
-export function NotebookToggle() {
+export function NotebookToggle({ onBeforeToggle, focused = false } = {}) {
   const { store } = useInvestigation();
   const open = useStructure((s) => s.notebookOpen);
   return (
-    <button type="button" className="sim-btn st-tbtn" onClick={store.toggleNotebook} aria-expanded={open} aria-controls="st-notebook" data-testid="notebook-toggle" title={open ? "Collapse the Evidence Notebook" : "Open the Evidence Notebook"}>
-      <BookOpen size={15} aria-hidden="true" /> <span>Evidence Notebook</span> {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+    <button type="button" className="sim-btn st-tbtn" onClick={() => { onBeforeToggle?.(); if (!focused || !open) store.toggleNotebook(); }} aria-expanded={open && !focused} aria-controls="st-notebook" data-testid="notebook-toggle" title={open && !focused ? "Collapse the Evidence Notebook" : "Open the Evidence Notebook"}>
+      <BookOpen size={15} aria-hidden="true" /> <span>Evidence Notebook</span> {open && !focused ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
     </button>
   );
 }

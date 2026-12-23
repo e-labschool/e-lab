@@ -1,72 +1,27 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, X, Pencil } from "lucide-react";
+import { GripVertical, X, Pencil, ChevronUp, ChevronDown } from "lucide-react";
 import { getCurriculumCode } from "../lib/paperUtils.js";
 
-// One compact row inside the Paper Draft panel / Paper Builder. Shows only
-// [code] [truncated first line] [marks] plus a drag handle and remove
-// control — never the full question text, per the brief. Self-contained
-// sortable item so both the compact side panel and the full Paper Builder
-// can render the same list with the same drag behaviour.
-export default function DraftQuestionRow({ question, index, onRemove, onClick, onEdit, compact = false }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: question.id });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.5 : 1,
-  };
-
-  const firstLine = question.questionText.split("\n")[0];
-
+export default function DraftQuestionRow({ question, index, onRemove, onClick, onEdit, onMoveUp, onMoveDown, disabled = false, compact = false }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: question.id, disabled });
+  const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? .6 : 1 };
+  const firstLine = (question.questionText ?? "").split("\n")[0];
   return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      className={`flex items-center gap-2 rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] ${compact ? "px-2 py-1.5" : "px-3 py-2.5"}`}
-    >
-      <button
-        type="button"
-        {...attributes}
-        {...listeners}
-        aria-label={`Reorder question ${index + 1}, ${getCurriculumCode(question)}`}
-        className="shrink-0 cursor-grab touch-none text-[var(--color-ink-faint)] hover:text-[var(--color-ink)] active:cursor-grabbing"
-      >
-        <GripVertical size={15} />
+    <div ref={setNodeRef} style={style} className={`qb-draft-row ${compact ? "qb-draft-row--compact" : ""}`}>
+      <button type="button" {...attributes} {...listeners} disabled={disabled} aria-label={`Reorder question ${index+1}, ${getCurriculumCode(question)}`}
+        className="qb-icon-button cursor-grab touch-none active:cursor-grabbing"><GripVertical size={16} /></button>
+      <button type="button" onClick={onClick} className="qb-draft-row-main" title={firstLine}>
+        <span className="qb-row-meta"><strong className="text-[var(--color-indigo)]">Q{index+1}</strong><span>{getCurriculumCode(question)}</span>{!compact && <span>{question.level}</span>}</span>
+        <span className="qb-row-text text-sm font-medium text-[var(--color-ink)]">{firstLine || "Question"}</span>
       </button>
-
-      <button
-        type="button"
-        onClick={onClick}
-        className="flex min-w-0 flex-1 items-center gap-2 text-left"
-      >
-        <span className="shrink-0 rounded bg-[var(--color-indigo-soft)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--color-indigo)]">
-          {getCurriculumCode(question)}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-xs text-[var(--color-ink-soft)]">{firstLine}</span>
-      </button>
-
-      <span className="shrink-0 font-mono text-xs font-medium text-[var(--color-ink)]">{question.marks}</span>
-
-      {onEdit && (
-        <button
-          type="button"
-          onClick={onEdit}
-          aria-label={`Edit ${getCurriculumCode(question)}`}
-          className="shrink-0 text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]"
-        >
-          <Pencil size={13} />
-        </button>
-      )}
-
-      <button
-        type="button"
-        onClick={onRemove}
-        aria-label={`Remove ${getCurriculumCode(question)} from paper`}
-        className="shrink-0 text-[var(--color-ink-faint)] hover:text-[var(--color-amber)]"
-      >
-        <X size={14} />
-      </button>
+      <span className="shrink-0 text-xs font-semibold text-[var(--color-ink-soft)]">{Number(question.marks) || 0} m</span>
+      {!compact && <div className="flex items-center">
+        <button type="button" className="qb-icon-button" disabled={disabled || !onMoveUp} onClick={onMoveUp} aria-label={`Move question ${index+1} up`}><ChevronUp size={15}/></button>
+        <button type="button" className="qb-icon-button" disabled={disabled || !onMoveDown} onClick={onMoveDown} aria-label={`Move question ${index+1} down`}><ChevronDown size={15}/></button>
+      </div>}
+      {onEdit && <button type="button" className="qb-icon-button" disabled={disabled} onClick={onEdit} aria-label={`Edit question ${index+1}`}><Pencil size={15}/></button>}
+      <button type="button" className="qb-icon-button qb-icon-button--danger" disabled={disabled} onClick={onRemove} aria-label={`Remove question ${index+1} from paper`}><X size={17}/></button>
     </div>
   );
 }

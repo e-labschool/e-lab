@@ -24,6 +24,7 @@ function normalizeSupabaseResource(row) {
     folderId: row.folder_id ?? null, // undefined/null before the resource-folders migration -> legacy category fallback
     createdAt: row.created_at ?? null,
     accessTier: row.access_tier ?? "free",
+    level: row.level ?? null,
     topic: row.subtopic || row.topic || null,
     topicCodes: Array.isArray(row.topic_codes) ? row.topic_codes : [], // ticked syllabus codes (topic or statement); empty on older rows, which fall back to `topic`
     resourceType: row.resource_type,

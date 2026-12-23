@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Pause, Play, RotateCcw, SkipBack, SkipForward, Film, Eye, EyeOff, Tag, Trash2 } from "lucide-react";
 import StepNav from "../components/StepNav.jsx";
 import { TeacherDisclosure } from "../components/ui.jsx";
@@ -29,6 +30,15 @@ export default function MsWorkbench() {
   const stage = useMs((s) => s.stage); const activity = useMs((s) => s.activity); const analyser = useMs((s) => s.analyser); const a = useMsActions();
   const Stage = STAGE_VIEWS[stage] ?? S1; const info = MS_STAGES[stage - 1];
   const Activity = stage === 6 && activity ? ACTIVITY_VIEWS[activity] : null;
+  const [closeup, setCloseup] = useState(false);
+  const [wholeInstrument, setWholeInstrument] = useState(false);
+  const studio = useStudioActions();
+  useEffect(() => { if (stage !== 3) setCloseup(false); }, [stage]);
+  const showingCloseup = stage === 3 && closeup;
+  const toggleCloseup = () => {
+    if (!showingCloseup) { a.replayDetail(false); studio.setPaused(false); }
+    setCloseup(!showingCloseup);
+  };
   return (
     <div className="ss-wb nm-root ms-root" data-testid="stage-box" data-stage={`ms-${stage}`} data-technique="ms">
       <StepNav steps={MS_STAGES} step={stage} onGoto={a.setStage} onPrev={a.prevStage} onNext={a.nextStage} ariaLabel="Mass spectrometry lesson stages" />
@@ -38,13 +48,19 @@ export default function MsWorkbench() {
         ) : (
           <div className="ss-frame ms-frame" data-testid={`step-view-${stage}`} data-step={stage}>
             <div className="ss-vizcol">
-              <div className="ss-viz ss-viz--journey" data-testid="journey-viz"><Workspace /></div>
-              <div className="ss-strip" data-testid="step-strip" key={`strip-${stage}`}><Stage.Strip /></div>
+              <div className="ss-viz ss-viz--journey" data-testid="journey-viz" data-view={showingCloseup ? "closeup" : "instrument"}>
+                <div className="ms-journey-keeper" hidden={showingCloseup} inert={showingCloseup ? true : undefined}><Workspace wholeInstrument={wholeInstrument && stage < 6} /></div>
+                {showingCloseup && <S3.Closeup />}
+              </div>
+              <div className="ss-strip" data-testid="step-strip" key={`strip-${stage}`}>{stage === 3 && <div className="ms-view-toggle" role="group" aria-label="Fragmentation visual">
+                <button type="button" className="sim-btn ss-chipbtn" aria-pressed={!showingCloseup} onClick={() => showingCloseup && toggleCloseup()} data-testid="fragment-instrument">Instrument flow</button>
+                <button type="button" className="sim-btn ss-chipbtn" aria-pressed={showingCloseup} onClick={() => !showingCloseup && toggleCloseup()} data-testid="fragment-detail">Fragment close-up</button>
+              </div>}<div className="ms-stage-actions"><Stage.Strip />{stage < 6 && !showingCloseup && <button type="button" className="sim-btn ss-chipbtn" aria-pressed={wholeInstrument} onClick={() => setWholeInstrument(v => !v)} data-testid="ms-whole-instrument">{wholeInstrument ? "Zoom to stage" : "Whole instrument"}</button>}</div></div>
             </div>
             <aside className="ss-panel" aria-label={`Stage ${stage}: ${info.title}`} data-testid="step-panel" key={`panel-${stage}`}>
               <p className="ss-kicker">Stage {stage} of {MS_STAGES.length}</p>
               <h3 className="ss-ptitle" data-testid="step-title">{info.title}</h3>
-              <div className="ss-pbody"><Stage.Panel /></div>
+              <div className="ss-pbody"><Stage.Panel hidePathway={showingCloseup} /></div>
               <TeacherDisclosure>{Stage.TEACHER}</TeacherDisclosure>
             </aside>
           </div>

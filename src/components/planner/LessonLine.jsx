@@ -8,9 +8,9 @@ import { lessonText, MONTHS, DAYS, parseIso, weekday, todayIso } from "../../lib
 import { copyText } from "../../lib/planner/clipboard.js";
 
 // One look for every planner list: a blue date card, the class chip(s), the title on one line, then Teach / Edit / more.
-export const chipCls = "inline-flex shrink-0 items-center rounded-md bg-[#e3ecff] px-2.5 py-1 text-[13px] font-bold text-[#1d4fd0] dark:bg-[#1b2b4a] dark:text-[#8db4ff]";
-export const blueBtn = "inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#2647C4] px-5 text-sm font-bold text-white hover:bg-[#1f3ba5]";
-export const plainBtn = "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#cfdaec] bg-white px-4 text-sm font-semibold text-[#2b3a57] hover:border-[#2647C4] dark:border-[#2a3750] dark:bg-transparent dark:text-[#cdd7ea]";
+export const chipCls = "inline-flex max-w-full break-words items-center rounded-md bg-[var(--color-indigo-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--color-indigo)]";
+export const blueBtn = "inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--color-action-indigo)] px-4 text-sm font-semibold text-white hover:brightness-110";
+export const plainBtn = "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-[var(--color-control-line)] bg-[var(--color-paper-raised)] px-3 text-sm font-semibold text-[var(--color-ink)] hover:border-[var(--color-indigo)]";
 export const Chip = ({ children, ...p }) => <span className={chipCls} {...p}>{children}</span>;
 
 export function DateCard({ date, today = todayIso(), muted = false }) {
@@ -44,10 +44,10 @@ export default function LessonLine({ plan, classes = [], reload, inClass = null,
   return (
     <li className={`flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border p-3.5 shadow-sm ${isToday ? "border-[#8fb0f5] bg-[#eef3ff] dark:border-[#2f5be0] dark:bg-[#0e1a33]" : "border-[#d8e1ef] bg-white dark:border-[#1f2a3d] dark:bg-[#0f1522]"} ${done ? "opacity-80" : ""}`} data-testid="lesson-line" data-plan-id={plan.id}>
       <DateCard date={plan.planned_date} today={today} muted={done} />
-      <div className="min-w-[220px] flex-1">
-        <div className="flex min-w-0 items-center gap-2">
+      <div className="min-w-[min(100%,160px)] flex-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {chips.map((c) => <Chip key={c} data-testid="class-chip">{c}</Chip>)}
-          <p className="truncate text-[18px] font-bold text-[var(--color-ink)]" title={plan.title} data-testid="line-title">{plan.title}</p>
+          <p className="w-full break-words text-base font-semibold text-[var(--color-ink)]" title={plan.title} data-testid="line-title">{plan.title}</p>
         </div>
         <p className="mt-1 truncate text-sm text-[#1d4fd0] dark:text-[#7ea6ff]" data-testid="line-topics">{codes.slice(0, 2).map(codeLabel).join(", ") || "No topic yet"}{codes.length > 2 ? ` +${codes.length - 2}` : ""}</p>
       </div>
@@ -56,7 +56,7 @@ export default function LessonLine({ plan, classes = [], reload, inClass = null,
       <div className="relative">
         <button type="button" className={plainBtn} aria-label={`More for ${plan.title}`} aria-expanded={menu} onClick={() => setMenu((v) => !v)} data-testid="line-more"><MoreHorizontal size={17} /></button>
         {menu && (
-          <div role="menu" className="absolute right-0 z-30 mt-1 w-64 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-1 shadow-lg">
+          <div role="menu" className="elab-ui-menu absolute right-0 z-30 mt-1 w-64 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-1 shadow-lg">
             {items.map(([l, fn, id]) => <button key={id} role="menuitem" type="button" data-testid={id} onClick={() => { setMenu(false); fn(); }} className={`flex min-h-[44px] w-full items-center rounded-lg px-3 text-left text-sm hover:bg-black/5 ${id === "menu-delete" ? "text-red-600" : "text-[var(--color-ink)]"}`}>{l}</button>)}
           </div>)}
       </div>
@@ -86,7 +86,7 @@ function LineDialog({ kind, plan, labels, classes, inClass, onClose, onGo }) {
         e.preventDefault();
         if (kind === "share") onGo({ type: "share", labels: picked }); else if (kind === "copy") onGo({ type: "copy", cls: cls.trim(), date });
         else if (kind === "remove") onGo({ type: "remove", labels: labels.filter((l) => !rm.includes(l)) }); else onGo({ type: "delete" });
-      }} className="w-full max-w-md rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
+      }} className="elab-ui-dialog w-full max-w-md rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
         <p className="text-base font-bold text-[var(--color-ink)]">{title}</p>
         <p className="mt-1 truncate text-sm text-[var(--color-ink-faint)]">{plan.title}</p>
         {kind === "share" && <><p className="mt-3 text-sm text-[var(--color-ink-soft)]">One lesson, shown in every class you tick. Edit it once and it changes everywhere.</p>

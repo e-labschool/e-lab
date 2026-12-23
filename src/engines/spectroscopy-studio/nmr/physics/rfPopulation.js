@@ -26,7 +26,7 @@
 //
 // Time: T1 is a few ten milliseconds in this illustrative model, far too fast to watch. The display clock is therefore stretched:
 // 1 s of animation = MODEL_SECONDS_PER_DISPLAY_SECOND of model time (chosen so that tau on resonance is IRRADIATION_TAU_DISPLAY_S of animation).
-import { CW, cwAbsorption } from "./cwResponse.js";
+import { CW, cwAbsorption, cwRegion } from "./cwResponse.js";
 
 /** Animation seconds in which the population difference relaxes by a factor 1/e on resonance. */
 export const IRRADIATION_TAU_DISPLAY_S = 0.9;
@@ -66,4 +66,12 @@ export const equalisationProgress = (d) => 1 - d;
 export function stateFractions(polarisation, d) {
   const pd = polarisation * d;
   return { alpha: (1 + pd) / 2, beta: (1 - pd) / 2 };
+}
+
+
+// A REPRESENTATIVE energy-state transition, not a prediction of the trajectory
+// or state of a particular proton. Illustrative display duration only; ensemble
+// populations remain the independent Bloch/rate-equation model above.
+export function representativeSpinState(offsetHz, displaySeconds) {
+  return cwRegion(offsetHz) === "on" && displaySeconds >= 1.25 ? "beta" : "alpha";
 }

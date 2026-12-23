@@ -1,3 +1,4 @@
+import "../../../styles/student-workspace.css";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { CheckCircle2, XCircle, HelpCircle, ArrowRight } from "lucide-react";
@@ -23,14 +24,16 @@ export default function ChallengeReport() {
   const [rows, setRows] = useState([]);
   const [questionsMap, setQuestionsMap] = useState(new Map());
   const [loading, setLoading] = useState(true);
-  const [reviewing, setReviewing] = useState(false);
+  const [reviewing, setReviewing] = useState(false);const [loadError,setLoadError]=useState("");const [retry,setRetry]=useState(0);
 
   useEffect(() => {
-    if (!supabase) return;
+    let live=true;setLoading(true);setLoadError("");setReviewing(false);
+    if (!supabase){setLoading(false);setLoadError("Assessment service unavailable.");return;}
     Promise.all([
       supabase.from("student_challenges").select("*").eq("id", challengeId).single(),
       getChallengeQuestions(challengeId),
-    ]).then(async ([{ data: c }, qRows]) => {
+    ]).then(async ([{ data: c,error }, qRows]) => {
+      if(error||!c)throw Error("Report unavailable.");
       // Same rule as ChallengeSession: pinned rows are hydrated from
       // their exact question_versions snapshot, never the legacy JS bank
       // merely because an id matches — the report must show exactly what
@@ -63,12 +66,13 @@ export default function ChallengeReport() {
         }
       }
 
+      if(!live)return;
       setQuestionsMap(hydrated);
       setChallenge(c);
       setRows(qRows);
-      setLoading(false);
-    });
-  }, [challengeId]);
+    }).catch(()=>{if(live)setLoadError("Could not load this assessment report. Please try again.");}).finally(()=>{if(live)setLoading(false);});
+    return()=>{live=false;};
+  }, [challengeId,retry]);
 
   // Best-effort, non-blocking: refreshes the Estimated IB Grade snapshot
   // after a genuine submission. Deliberately isolated from the data load
@@ -99,6 +103,7 @@ export default function ChallengeReport() {
   const areasToReview = byTopic.filter((t) => t.pct < 50);
 
   if (loading) return <div className="flex min-h-[60vh] items-center justify-center"><ELabLoader /></div>;
+  if(loadError)return <div className="p-10 text-center"><p role="alert" className="text-[var(--color-coral)]">{loadError}</p><button className="sw-control mt-4" onClick={()=>setRetry(n=>n+1)}>Retry report</button></div>;
   if (!challenge) return <p className="p-10 text-center text-sm text-[var(--color-ink-faint)]">Challenge not found.</p>;
 
   const pct = challenge.max_score > 0 ? Math.round((challenge.score / challenge.max_score) * 100) : null;
@@ -108,22 +113,22 @@ export default function ChallengeReport() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-6 py-10">
-      <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-ink-faint)]">Challenge Complete</p>
-      <div className="mt-3 flex items-end gap-3">
+    <div className="sw-report mx-auto max-w-3xl px-4 sm:px-6 py-8">
+      <h1 className="elab-ui-page-title font-display text-2xl font-bold text-[var(--color-ink)]">Challenge complete</h1>
+      <div className="sw-panel mt-4 flex flex-wrap items-end gap-3 p-5">
         <p className="font-display text-4xl font-semibold text-[var(--color-ink)]">{challenge.score ?? 0} / {challenge.max_score ?? 0}</p>
         {pct != null && <p className="pb-1 text-lg text-[var(--color-ink-faint)]">{pct}%</p>}
       </div>
 
       <div className="mt-6 grid grid-cols-2 gap-3">
-        <div className="rounded-lg border border-[var(--color-line)] p-4"><p className="text-xs text-[var(--color-ink-faint)]">Time</p><p className="mt-1 text-lg font-semibold text-[var(--color-ink)]">{formatDuration(challenge.duration_seconds)}</p></div>
-        <div className="rounded-lg border border-[var(--color-line)] p-4"><p className="text-xs text-[var(--color-ink-faint)]">Questions</p><p className="mt-1 text-lg font-semibold text-[var(--color-ink)]">{challenge.question_count}</p></div>
+        <div className="sw-panel p-4"><p className="text-xs text-[var(--color-ink-faint)]">Time</p><p className="mt-1 text-lg font-semibold text-[var(--color-ink)]">{formatDuration(challenge.duration_seconds)}</p></div>
+        <div className="sw-panel p-4"><p className="text-xs text-[var(--color-ink-faint)]">Questions</p><p className="mt-1 text-lg font-semibold text-[var(--color-ink)]">{challenge.question_count}</p></div>
       </div>
 
       <p className="mt-8 text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-faint)]">Performance by Topic</p>
       <div className="mt-3 flex flex-col gap-2">
         {byTopic.map((t) => (
-          <div key={t.code} className="rounded-md border border-[var(--color-line)] p-3">
+          <div key={t.code} className="sw-panel p-3">
             <div className="flex items-center justify-between text-sm">
               <span className="font-medium text-[var(--color-ink)]">{t.code}</span>
               <span className="text-[var(--color-ink-faint)]">{t.correct} / {t.total} &middot; {t.pct}%</span>
@@ -150,9 +155,9 @@ export default function ChallengeReport() {
         </div>
       )}
 
-      <div className="mt-8 flex gap-3">
+      <div className="mt-8 flex flex-wrap gap-3">
         <Button onClick={() => setReviewing(true)}>Review Answers</Button>
-        <Button variant="secondary" onClick={() => navigate("/student/solve")}>Back to Solve</Button>
+        <Button variant="secondary" onClick={() => navigate("/student/solve")}>Back to Assess</Button>
       </div>
     </div>
   );
@@ -166,7 +171,7 @@ function ReviewAnswers({ rows, questionsMap, onBack }) {
   return (
     <div className="mx-auto max-w-2xl px-6 py-10">
       <button type="button" onClick={onBack} className="text-sm text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]">&larr; Back to report</button>
-      <h1 className="mt-3 font-display text-2xl font-semibold text-[var(--color-ink)]">Review Answers</h1>
+      <h1 className="elab-ui-page-title mt-3 font-display text-2xl font-semibold text-[var(--color-ink)]">Review Answers</h1>
 
       <div className="mt-6 flex flex-col gap-5">
         {rows.map((row) => {

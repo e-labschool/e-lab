@@ -1,6 +1,8 @@
+import "../../../styles/student-workspace.css";
+import LoadingState from "../../../components/ui/LoadingState.jsx";
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Flame, ArrowRight, Loader2, PenTool, AlertTriangle } from "lucide-react";
+import { Flame, ArrowRight, Loader2, PenTool, AlertTriangle, Clock, Target } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext.jsx";
 import { getChallengeStats, getChallengeHistory, getActiveChallenge, getChallengeQuestions, abandonChallenge } from "../../../lib/challengeService.js";
 import { getStreak } from "../../../lib/challengeService.js";
@@ -10,7 +12,7 @@ import Button from "../../../components/ui/Button.jsx";
 import EmptyStatePanel from "../../../components/ui/EmptyStatePanel.jsx";
 
 export default function SolveHome() {
-  const { isConfigured } = useAuth();
+  const { isConfigured,user } = useAuth();
   const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [streak, setStreak] = useState(null);
@@ -20,11 +22,14 @@ export default function SolveHome() {
   const [activeResumable, setActiveResumable] = useState(null);
   const [discarding, setDiscarding] = useState(false);
   const [loading, setLoading] = useState(isConfigured);
+  const [error,setError]=useState(""); const [retry,setRetry]=useState(0); const [actionError,setActionError]=useState("");
 
   useEffect(() => {
     if (!isConfigured) return;
+    let live=true;setLoading(true);setError("");setActiveResumable(null);
     Promise.all([getChallengeStats(), getStreak(), getChallengeHistory(5), getActiveChallenge()])
       .then(async ([s, streakData, h, a]) => {
+        if(!live)return;
         setStats(s);
         setStreak(streakData);
         setHistory(h);
@@ -38,18 +43,19 @@ export default function SolveHome() {
           try {
             const rows = await getChallengeQuestions(a.id);
             const hydrated = await hydrateChallengeQuestions(rows);
-            setActiveResumable(rows.length > 0 && rows.every((r) => hydrated.get(r.id)));
+            if(live)setActiveResumable(rows.length > 0 && rows.every((r) => hydrated.get(r.id)));
           } catch {
-            setActiveResumable(false);
+            if(live)setActiveResumable(false);
           }
         }
       })
-      .finally(() => setLoading(false));
-  }, [isConfigured]);
+      .catch(()=>{if(live)setError("Could not load your assessment history. Please try again.");}).finally(() => {if(live)setLoading(false);});
+    return()=>{live=false;};
+  }, [isConfigured,user?.id,retry]);
 
   async function handleDiscardStaleChallenge() {
     if (!active) return;
-    setDiscarding(true);
+    setDiscarding(true);setActionError("");
     try {
       // Reuses the existing abandon path exactly as-is — same RLS-backed
       // update ("Users can update own challenges"), same terminal status,
@@ -57,31 +63,25 @@ export default function SolveHome() {
       await abandonChallenge(active.id);
       setActive(null);
       setActiveResumable(null);
-    } finally {
+    } catch{setActionError("Could not discard this challenge. Please try again.");} finally {
       setDiscarding(false);
     }
   }
 
   return (
-    <Container className="py-8 md:py-10">
+    <Container className="sw-solve py-8 md:py-10">
       <div className="max-w-3xl">
-        <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-ink-faint)]">Solve</p>
-        <h1 className="mt-1.5 font-display text-[32px] font-bold tracking-tight text-[var(--color-ink)]">Solve</h1>
-        <p className="mt-2 text-[15px] text-[var(--color-ink-soft)]">Challenge yourself. Build a practice session from any part of IB DP Chemistry.</p>
+        <h1 className="elab-ui-page-title mt-1.5 font-display text-[32px] font-bold tracking-tight text-[var(--color-ink)]">Practise & Assess</h1>
+        <p className="mt-2 text-[15px] text-[var(--color-ink-soft)]">Choose focused question practice or a timed exam-style challenge.</p>
       </div>
 
       {loading ? (
-        <div className="mt-8 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-[var(--color-ink-faint)]" /></div>
-      ) : !isConfigured ? (
+        <LoadingState className="mt-8" label="Loading practice" />
+      ) : error ? <div className="sw-panel mt-6 p-5"><p role="alert">{error}</p><button className="sw-control mt-3" onClick={()=>setRetry(n=>n+1)}>Retry</button></div> : !isConfigured ? (
         <div className="mt-8"><EmptyStatePanel icon={PenTool} title="Solve requires Supabase to be connected" /></div>
       ) : (
         <>
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <StatCard tone="amber" label="Challenge Streak" value={`\uD83D\uDD25 ${streak?.current_streak ?? 0} Day${(streak?.current_streak ?? 0) === 1 ? "" : "s"}`} />
-            <StatCard tone="indigo" label="Questions Solved" value={stats?.questionsSolved ?? 0} />
-            <StatCard tone="teal" label="Overall Accuracy" value={stats?.accuracy != null ? `${stats.accuracy}%` : "\u2014"} />
-            <StatCard tone="violet" label="Challenges Completed" value={stats?.challengesCompleted ?? 0} />
-          </div>
+
 
           {active && activeResumable ? (
             <div className="mt-6 rounded-xl border border-[var(--color-indigo)]/30 bg-[var(--color-indigo-soft)] p-5">
@@ -95,22 +95,28 @@ export default function SolveHome() {
               <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--color-coral)]"><AlertTriangle size={13} /> Challenge unavailable</p>
               <p className="mt-1.5 text-sm font-medium text-[var(--color-ink)]">This earlier challenge can no longer be resumed.</p>
               <p className="text-xs text-[var(--color-ink-faint)]">Some of its questions are no longer available. This can happen with sessions started before a recent update.</p>
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
                 <Button size="sm" variant="secondary" onClick={handleDiscardStaleChallenge} disabled={discarding}>
                   {discarding ? <Loader2 className="h-4 w-4 animate-spin" /> : "Discard Challenge"}
                 </Button>
-                <Button size="sm" onClick={() => navigate("/student/solve/new")}>Start New Challenge <ArrowRight size={14} /></Button>
+                {actionError&&<p role="alert" className="text-sm text-[var(--color-coral)]">{actionError}</p>}
               </div>
             </div>
           ) : active && activeResumable === null ? (
-            <div className="mt-6 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-[var(--color-ink-faint)]" /></div>
+            <LoadingState className="mt-6" compact label="Loading challenge" />
           ) : (
-            <div className="mt-6 rounded-2xl border border-[var(--color-indigo)]/15 bg-gradient-to-br from-[var(--color-indigo-soft)] via-[var(--color-violet-soft)] to-[var(--color-paper-raised)] p-6 shadow-[0_2px_4px_rgba(20,30,80,0.06),0_8px_20px_-6px_rgba(20,30,80,0.12)]">
-              <p className="text-xl font-bold text-[var(--color-ink)]">Take a Challenge</p>
-              <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Choose your topics and build a focused chemistry challenge.</p>
-              <Button className="mt-4" onClick={() => navigate("/student/solve/new")}>Take a Challenge <ArrowRight size={15} /></Button>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <div className="sw-panel sw-practice-card"><span className="sw-feature-icon"><Target size={24}/></span><h2>Focused practice</h2><p>Choose topics and the number of questions to work on.</p><Button className="mt-4" onClick={()=>navigate("/student/solve/new?mode=questions&style=balanced")}>Start practice <ArrowRight size={15}/></Button></div>
+              <div className="sw-panel sw-practice-card"><span className="sw-feature-icon sw-exam-icon"><Clock size={24}/></span><h2>Exam-style challenge</h2><p>Work within a time limit with exam-ready questions.</p><Button className="mt-4" variant="secondary" onClick={()=>navigate("/student/solve/new?mode=time&style=exam_ready")}>Start timed challenge <ArrowRight size={15}/></Button></div>
             </div>
           )}
+
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <StatCard tone="amber" label="Challenge Streak" value={`${streak?.current_streak ?? 0} Day${(streak?.current_streak ?? 0) === 1 ? "" : "s"}`} />
+            <StatCard tone="indigo" label="Questions Solved" value={stats?.questionsSolved ?? 0} />
+            <StatCard tone="teal" label="Overall Accuracy" value={stats?.accuracy != null ? `${stats.accuracy}%` : "\u2014"} />
+            <StatCard tone="violet" label="Challenges Completed" value={stats?.challengesCompleted ?? 0} />
+          </div>
 
           {streak && streak.current_streak > 0 && (
             <p className="mt-2.5 flex items-center gap-1.5 text-xs text-[var(--color-ink-faint)]">
@@ -126,7 +132,7 @@ export default function SolveHome() {
               {history.map((c) => {
                 const pct = c.max_score > 0 ? Math.round((c.score / c.max_score) * 100) : null;
                 return (
-                  <div key={c.id} className="flex items-center justify-between rounded-md border border-[var(--color-line)] p-3.5">
+                  <div key={c.id} className="sw-panel flex flex-wrap items-center justify-between gap-3 p-3.5">
                     <div>
                       <p className="text-sm font-medium text-[var(--color-ink)]">{c.topic_codes.join(" + ")}</p>
                       <p className="text-xs text-[var(--color-ink-faint)]">

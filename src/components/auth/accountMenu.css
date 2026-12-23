@@ -1,0 +1,34 @@
+.account-menu-popup {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 60;
+  width: min(290px, calc(100vw - 24px));
+  max-height: min(550px, calc(100dvh - 145px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--color-control-line);
+  border-radius: var(--ui-radius-menu);
+  padding: 5px;
+  color: var(--color-ink);
+  background: var(--color-paper-raised);
+  box-shadow: var(--ui-shadow-menu);
+}
+.account-menu-identity { padding: 10px 11px; border-bottom: 1px solid var(--color-line); margin-bottom: 4px; }
+.account-menu-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 11px; min-height: 38px; font-size: 13px; font-weight: 550; color: var(--color-ink); text-decoration: none; border-radius: var(--ui-radius-control); }
+.account-menu-row:hover { background: var(--color-indigo-soft); }
+.account-menu-label { font-size: 11px; font-weight: 650; color: var(--color-ink-soft); margin: 0 0 7px; }
+.account-appearance { padding: 8px 11px 10px; }
+.account-theme-options { display: flex; gap: 5px; padding: 3px; border: 1px solid var(--color-control-line); border-radius: 9px; background: var(--color-paper); }
+.account-theme-options button { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; border: 1px solid transparent; border-radius: 6px; font-size: 12px; font-weight: 650; color: var(--color-ink-soft); }
+.account-theme-options button[aria-pressed="true"] { color: var(--color-indigo); background: var(--color-indigo-soft); border-color: var(--color-indigo); }
+.account-theme-options button:hover { border-color: var(--color-indigo); }
+.account-menu button:focus-visible, .account-menu a:focus-visible { outline: 2px solid var(--color-indigo); outline-offset: 2px; }
+.account-signout { border-top: 1px solid var(--color-line); padding-top: 4px; margin-top: 4px; }
+.account-display-panel { padding: 9px 10px 13px; }
+.account-display-back { padding: 6px 0; margin-bottom: 7px; min-height: 30px; color: var(--color-indigo); }
+@media(max-height: 400px) { .account-menu-popup { max-height: calc(100dvh - 85px); } }
+/* Public mobile navigation has a hamburger to the avatar's right. */
+@media(max-width:1279px) {
+  header:not(.portal-header) .account-menu-popup { width:min(290px, calc(100vw - 65px)); }
+}

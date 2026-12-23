@@ -137,3 +137,16 @@
 .ir-explstrip .ir-cand { min-height: 42px; padding: 3px 8px; }
 .ir-clue--verdict ul { font-size: 0.93em; }
 @container ssw (max-width: 1100px) { .ir-explstrip .ir-cands { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Batch 14: a broad wave + energy view above a readable, full-width
+   live response graph, with the molecule centred precisely on the beam. */
+.ir-absview { grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); grid-template-rows:minmax(0,1.35fr) minmax(0,1fr); grid-template-areas:"wave levels" "response response"; }
+.ir-wavepane { grid-area:wave; grid-row:1; }
+.ir-levelpane { grid-area:levels; }
+.ir-graphpane { grid-area:response; }
+.ir-wavemol { left:30%; right:auto; width:40%; top:19%; bottom:19%; }
+.ir-response-readout { flex:0 0 auto; display:flex; justify-content:center; flex-wrap:wrap; gap:5px 18px; padding:4px 8px 6px; font-size:var(--sd-fs-sm); color:var(--ss-muted); border-top:1px solid var(--ss-line); }
+.ir-response-readout b { color:var(--ss-teal); font-variant-numeric:tabular-nums; }
+[data-testid="spectroscopy-workspace"][data-layout="stacked"] .ir-absview { grid-template-areas:"wave" "levels" "response"; grid-template-columns:minmax(0,1fr); grid-template-rows:1fr 1fr 1.1fr; }
+[data-testid="spectroscopy-workspace"][data-layout="stacked"] .ir-wavepane { grid-row:1; }
+[data-testid="spectroscopy-workspace"][data-layout="stacked"] .ss-viz.ss-viz--irabs { height:clamp(770px,190cqw,920px); }

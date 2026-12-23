@@ -36,7 +36,6 @@ const DEFAULT_VIEW = { space: false, labels: true, orbitals: false, pi: false, p
 const MODES_OK = (v) => v === "learn" || v === "explore"; const TABS_OK = (v) => TABS.some((t) => t.id === v); const CTX_OK = (v) => CTX.some((t) => t.id === v);
 const pic = (key) => { const t = template(key); const ids = t.graph.atoms.map((a) => a.id); return { atoms: t.graph.atoms.map((a) => ({ el: a.el, x: t.coords[a.id][0], y: t.coords[a.id][2], z: t.coords[a.id][1] })), bonds: t.graph.bonds.map((b) => [ids.indexOf(b.a), ids.indexOf(b.b)]) }; };
 const FIT_TIGHT = { radius: 2.5, halfW: 5 }; const FIT_WIDE = { radius: 3.2, halfW: 5.6 }; // module constants: a new object every render would re-run the camera effect
-const clampPos = (p) => [Math.max(-8, Math.min(8, p[0])), Math.max(-4.6, Math.min(4.6, p[1])), 0];
 
 function Shell({ config }) {
   const { frameRef, simulationId, isViewport } = useSimulationPresentation(); const rootRef = useRef(null); const size = useElementSize(rootRef); const layout = layoutClass(size.width); const reduced = useReducedMotion(); const dark = useIsDark();
@@ -64,11 +63,18 @@ function Shell({ config }) {
     { id: "re", title: "Reagents", tiles: trayKeys.re.map((k) => { const a = TRAY.reagents.find((x) => x.key === k); const p = pic(k); return { id: `re-${k}`, data: { key: k }, label: a.label, name: a.name, picture: <MiniPicture atoms={p.atoms} bonds={p.bonds} size={46} /> }; }) },
   ], [trayKeys]);
   const onTile = (tile, ev) => {
-    const sc = scenes.current.explore; setExploreMsg(null); if (!sc.canAdd()) { setExploreMsg("The canvas is full: delete a molecule or press Clear."); return; }
-    let pos = null; const api = apiRef.current; if (ev.overCanvas && api?.worldAt) pos = clampPos(api.worldAt(ev.clientX, ev.clientY)); if (!pos || [...sc.bodies.values()].some((b) => Math.hypot(b.pos[0] - pos[0], b.pos[1] - pos[1]) < 2.4)) pos = sc.freeSpot();
-    const id = sc.addSpecies(tile.data.key, pos); const body = sc.bodies.get(id); sc.selectMol(body.atoms[0]);
+    const sc = scenes.current.explore; setExploreMsg(null);
+    const key = tile.data.key;
+    if (!sc.canAdd(key)) { setExploreMsg("The canvas is full: delete a molecule or press Clear."); return; }
+    const api = apiRef.current;
+    const requested = ev?.overCanvas && api?.worldAt ? api.worldAt(ev.clientX, ev.clientY) : null;
+    const pos = sc.findPlacement(key, requested);
+    if (!pos) { setExploreMsg("No clear space for this molecule. Move or delete a molecule, or press Clear."); return; }
+    const id = sc.addSpecies(key, pos); const body = sc.bodies.get(id); sc.selectMol(body.atoms[0]);
+    // Reframe after insertion, not while the pupil is manipulating a reaction.
+    api?.fitScene?.();
   };
-  const clearAll = () => { const sc = scenes.current.explore; sc.runId = (sc.runId ?? 0) + 1; sc.reset(); setExploreMsg(null); setDrawer(false); };
+  const clearAll = () => { const sc = scenes.current.explore; sc.runId = (sc.runId ?? 0) + 1; sc.reset(); apiRef.current?.fitScene?.(); setExploreMsg(null); setDrawer(false); };
   // ---- the mechanism drawer: follows the reaction shown ---------------------------------------------------------------------------------------------------------
   const evKey = `${scene.events.length}|${scene.cxs.map((c) => `${c.plan.kind}${c.plan.atoms.join()}`).join(";")}|${lesson?.id ?? ""}`;
   const frames = useMemo(() => { if (learn) { if (!lesson?.steps.length) return []; const r = simulateLesson(lesson); return r.ok ? framesFromEvents(r.events, lesson.steps.map((s) => s.note)) : []; }

@@ -1,6 +1,8 @@
+import "../../styles/teacher-workspace.css";
+import LoadingState from "../ui/LoadingState.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, ChevronRight, Folder, Search, Play, Eye, Lock, Download, Loader2, BookOpen, CalendarPlus } from "lucide-react";
+import { ChevronDown, ChevronRight, Folder, Search, Play, Eye, Lock, Download, BookOpen, CalendarPlus, X } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useSettings } from "../../context/SettingsContext.jsx";
 import { sessionKey, useSessionState } from "../../lib/sessionState.js";
@@ -36,20 +38,20 @@ function SessionCard({session,onDownload,downloadsEnabled,initialOpen,onSchedule
   const [open,setOpen]=useSessionState(browseKey,initialOpen,{validate:v=>typeof v==="boolean"});
   const groups=groupSessionFiles(session.files), slides=groups.filter(g=>g.role==="slides"), resources=groups.filter(g=>g.role!=="slides");
   const first=slides.find(g=>g.preview.preview_count>0);
-  return <article className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-4 md:p-5">
+  return <article className="tw-session elab-ui-panel rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-4 md:p-5">
     <div className="flex flex-wrap items-start gap-3">
       <button onClick={()=>setOpen(v=>!v)} className="flex min-w-[175px] flex-1 items-start gap-3 text-left" aria-expanded={open}>
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]"><Folder size={22}/></span>
         <span><span className="block text-base font-bold">{session.name}</span><span className={"mt-1 block text-xs "+subtle}>{session.files.length} source files{session.level?" · "+session.level:""}{session.code?" · "+session.code:""}</span></span>
       </button>
       {onSchedule&&<button type="button" className={primary} data-testid="schedule-session" onClick={()=>onSchedule(session)}><CalendarPlus size={16}/> Schedule session</button>}
-      {!onSchedule&&!open&&first&&<Link className={primary} to={viewPath(first.preview)}><Play size={16}/> Start teaching</Link>}
-      <button aria-label={open?"Collapse session":"Expand session"} aria-expanded={open} onClick={()=>setOpen(v=>!v)} className={btn+" !px-2"}>{open?<ChevronDown size={17}/>:<ChevronRight size={17}/>}</button>
+      {!onSchedule&&first&&<Link className={primary} to={viewPath(first.preview)}><Play size={16}/> Start teaching</Link>}
+      <button title={open?"Hide session files":"Show session files"} aria-label={open?"Collapse session":"Expand session"} aria-expanded={open} onClick={()=>setOpen(v=>!v)} className={btn+" !px-2"}>{open?<ChevronDown size={17}/>:<ChevronRight size={17}/>}</button>
     </div>
     {open&&<div className="mt-4">
-      {slides.map(g=><div key={g.id} className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-[#bcd0fb] bg-[var(--color-indigo-soft)] p-3">
+      {slides.map(g=><div key={g.id} className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-[var(--color-line)] bg-[var(--color-indigo-soft)] p-3">
         <div className="min-w-[160px] flex-1"><p className="font-semibold">Teaching presentation</p><p className="mt-1 break-words text-xs text-[var(--color-ink-soft)]">{g.name}</p></div>
-        {onSchedule?<span className="text-sm text-[var(--color-ink-soft)]">{g.preview.preview_count} slides/pages</span>:g.preview.preview_count>0?<Link className={primary} to={viewPath(g.preview)}><Play size={16}/> Start teaching</Link>:<span className="text-sm">Preview unavailable</span>}
+        {onSchedule?<span className="text-sm text-[var(--color-ink-soft)]">{g.preview.preview_count} slides/pages</span>:g.preview.preview_count>0?<Link className={primary} to={viewPath(g.preview)}><Play size={16}/> Open presentation</Link>:<span className="text-sm">Preview unavailable</span>}
         {!onSchedule&&g.sources.filter(x=>downloadsEnabled&&x.download_allowed).map(f=><button className={btn} key={f.id} onClick={()=>onDownload(f)}><Download size={15}/>{f.extension.toUpperCase()}</button>)}
       </div>)}
       {resources.length>0&&<><h3 className="mb-2 text-sm font-semibold">Session resources</h3><div className="grid gap-2 md:grid-cols-2">{resources.map(g=><ResourceRow key={g.id} g={g} onDownload={onDownload} downloadsEnabled={downloadsEnabled} scheduleMode={!!onSchedule}/>)}</div></>}
@@ -70,8 +72,9 @@ export default function LibraryBrowser({onSchedule,initialCurriculum="ib-dp"}){
   const [mode,setMode]=useSessionState(browseKey("view"),"folder",{validate:v=>["folder","syllabus","topic"].includes(v)});
   function changeScope(set,value) { setSelected(null); setQuery(""); set(value); }
 
+  const [retry,setRetry]=useState(0);
   const [files,setFiles]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState("");
-  useEffect(()=>{let alive=true;setLoading(true);setFiles([]);setError("");listLibraryFiles({curriculum,subject}).then(f=>{if(alive)setFiles(f);}).catch(e=>{if(alive)setError(e.message);}).finally(()=>{if(alive)setLoading(false);});return()=>{alive=false;};},[curriculum,subject,user?.id]);
+  useEffect(()=>{let alive=true;setLoading(true);setFiles([]);setError("");listLibraryFiles({curriculum,subject}).then(f=>{if(alive)setFiles(f);}).catch(e=>{if(alive)setError(e.message);}).finally(()=>{if(alive)setLoading(false);});return()=>{alive=false;};},[curriculum,subject,user?.id,retry]);
   const sessions=useMemo(()=>buildSessions(files),[files]); const tree=useMemo(()=>topicFolders(sessions),[sessions]);
   useEffect(()=>{
     if(!loading&&!error&&selected&&!sessions.some(s=>s.key===selected||s.key.startsWith(selected+"/")))setSelected(null);
@@ -80,23 +83,23 @@ export default function LibraryBrowser({onSchedule,initialCurriculum="ib-dp"}){
   const topics=useMemo(()=>[...new Map(sessions.map(s=>[s.topicPath||s.key,{key:s.topicPath||s.key,name:(s.topicPath||s.key).split("/").at(-1)||"General resources",code:s.code}])).values()].sort((a,b)=>mode==="syllabus"?compareNatural(a.code,b.code)||compareNatural(a.name,b.name):compareNatural(a.name,b.name)),[sessions,mode]);
   const shown=sessions.filter(s=>(q?([s.key,...s.files.map(f=>f.filename)].join(" ").toLowerCase().includes(q)):(!selected||s.key===selected||s.key.startsWith(selected+"/"))));
   async function download(f){setNotice("");try{await downloadLibraryOriginal(f);}catch(e){setNotice(e.message);}}
-  return <section className="mt-5 grid gap-5 lg:grid-cols-[290px_minmax(0,1fr)]" data-testid="lesson-library">
-    <aside className="self-start rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-4">
+  return <section className="tw-library mt-5 grid gap-5 lg:grid-cols-[minmax(240px,275px)_minmax(0,1fr)]" data-testid="lesson-library">
+    <aside className="tw-library-nav elab-ui-panel self-start rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-4">
       <h2 className="mb-3 text-base font-semibold">Browse lesson folders</h2>
-      <label className="mb-2 block text-xs font-semibold">Curriculum<select className="mt-1 min-h-11 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-paper)] px-2 text-sm" value={curriculum} onChange={e=>changeScope(setCurriculum,e.target.value)}>{CURRICULA.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
-      <label className="mb-3 block text-xs font-semibold">Subject<select className="mt-1 min-h-11 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-paper)] px-2 text-sm" value={subject} onChange={e=>changeScope(setSubject,e.target.value)}>{SUBJECTS.map(s=><option key={s}>{s}</option>)}</select></label>
-      <label className="mb-3 flex items-center gap-2 rounded-lg border border-[var(--color-line)] px-2"><Search size={16}/><input className="min-h-11 w-full bg-transparent text-sm outline-none" placeholder="Search topic or session" value={query} onChange={e=>setQuery(e.target.value)}/></label>
+      <label className="mb-2 block text-xs font-semibold">Curriculum<select className="elab-ui-field elab-ui-filter mt-1 min-h-11 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-paper)] px-2 text-sm" value={curriculum} onChange={e=>changeScope(setCurriculum,e.target.value)}>{CURRICULA.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
+      <label className="mb-3 block text-xs font-semibold">Subject<select className="elab-ui-field elab-ui-filter mt-1 min-h-11 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-paper)] px-2 text-sm" value={subject} onChange={e=>changeScope(setSubject,e.target.value)}>{SUBJECTS.map(s=><option key={s}>{s}</option>)}</select></label>
       <div className="mb-3 flex rounded-lg border border-[var(--color-line)]" role="group" aria-label="Browse by">{[["folder","By folder"],["syllabus","By syllabus"],["topic","By topic"]].map(([k,l])=><button key={k} aria-pressed={mode===k} onClick={()=>setMode(k)} className={"min-h-10 flex-1 rounded-md px-1 text-[12px] font-semibold "+(mode===k?"bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]":"")}>{l}</button>)}</div>
       <button onClick={()=>{setSelected(null);setQuery("");}} className="mb-2 min-h-10 w-full rounded-md text-left text-sm font-semibold text-[var(--color-indigo)]">All sessions</button>
       {mode==="folder"?<Tree node={tree} selected={selected} onSelect={k=>{setQuery("");setSelected(k);}}/>:topics.map(t=><button key={t.key} onClick={()=>{setQuery("");setSelected(t.key);}} className={"block min-h-10 w-full rounded-lg px-2 text-left text-sm "+(selected===t.key?"bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]":"")}>{mode==="syllabus"&&t.code?t.code+" · ":""}{t.name}</button>)}
     </aside>
     <section className="min-w-0">
+      <div className="tw-search mb-4"><Search size={18}/><input aria-label="Search topic or session" placeholder="Search topics, sessions or files" value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button type="button" onClick={()=>setQuery("")} aria-label="Clear search"><X size={17}/></button>}</div>
       {notice&&<p role="alert" className="mb-2 text-sm text-[var(--color-coral)]">{notice}</p>}
-      {loading?<p className="flex items-center gap-2 text-sm"><Loader2 className="animate-spin" size={16}/> Loading lesson library…</p>:error?<div className="rounded-xl border border-[var(--color-line)] p-5"><p className="font-semibold">Lesson Library is unavailable right now.</p><p className="mt-1 text-sm text-[var(--color-ink-soft)]">Your existing teaching decks remain available.</p></div>:<>
+      {loading?<LoadingState compact label="Loading lesson library" />:error?<div className="rounded-xl border border-[var(--color-line)] p-5"><p className="font-semibold">Lesson Library is unavailable right now.</p><p className="mt-1 text-sm text-[var(--color-ink-soft)]">Please try again. Your editable teaching decks remain available.</p><button className="tw-secondary mt-3" onClick={()=>setRetry(n=>n+1)}>Retry</button></div>:<>
         <p className={"mb-2 text-xs break-words "+subtle}>{CURRICULA.find(c=>c.id===curriculum)?.label} › {subject}{selected?" › "+selected.replaceAll("/"," › "):""}</p>
         <h2 className="text-xl font-bold">{q?"Search results":selected?.split("/").at(-1)||"All sessions"}</h2>
         <p className={"mb-4 mt-1 text-sm "+subtle}>{shown.length} session{shown.length===1?"":"s"}</p>
-        {shown.length===0?<p className="rounded-xl border border-dashed border-[var(--color-line)] p-6 text-sm text-[var(--color-ink-soft)]">{q?"No matching lesson sessions.":"No published lessons in this selection yet."}</p>:<div className="flex flex-col gap-3">{shown.map((s,i)=><SessionCard key={curriculum+":"+subject+":"+s.key} session={s} initialOpen={i===0} browseKey={browseKey("session",curriculum,subject,s.key)} onDownload={download} downloadsEnabled={settings?.allow_resource_downloads!==false} onSchedule={onSchedule?s=>onSchedule({curriculum,subject,session:s}):undefined}/>)}</div>}
+        {shown.length===0?<p className="rounded-xl border border-dashed border-[var(--color-line)] p-6 text-sm text-[var(--color-ink-soft)]">{q?"No matching lesson sessions.":"No published lessons in this selection yet."}</p>:<div className="flex flex-col gap-3">{shown.map((s,i)=><SessionCard key={curriculum+":"+subject+":"+s.key} session={s} initialOpen={false} browseKey={browseKey("session",curriculum,subject,s.key)} onDownload={download} downloadsEnabled={settings?.allow_resource_downloads!==false} onSchedule={onSchedule?s=>onSchedule({curriculum,subject,session:s}):undefined}/>)}</div>}
       </>}
     </section>
   </section>;

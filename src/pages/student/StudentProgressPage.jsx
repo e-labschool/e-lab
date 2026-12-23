@@ -1,9 +1,13 @@
+import LoadingState from "../../components/ui/LoadingState.jsx";
 import { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronRight, Loader2, TrendingUp, TrendingDown, Minus, Sparkles, Flame, Info, ChevronDown, X } from "lucide-react";
+import { ChevronRight, TrendingUp, TrendingDown, Minus, Sparkles, Flame, Info, ChevronDown, X } from "lucide-react";
 import { getProgressOverview } from "../../lib/progressAnalytics.js";
 import { startNewCycle, gradeRangeForScore } from "../../lib/predictionEngine.js";
-import { getFirstConceptIdForSubtopicCode } from "../../lib/learn-tree.js";
+import { listPublishedLessonMeta } from "../../lib/learnContentService.js";
+import { getLearnCmsCurriculumTree } from "../../data/learnCmsCurriculum.js";
+import { practiceTopicPath,publishedLessonForTopic } from "../../lib/workspacePresentation.js";
+import "../../styles/student-workspace.css";
 import { STATUS_LABELS, PROGRESS_CONFIG } from "../../lib/progressConfig.js";
 import Container from "../../components/ui/Container.jsx";
 import Button from "../../components/ui/Button.jsx";
@@ -23,27 +27,39 @@ export default function StudentProgressPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(null);
+  const [loadError,setLoadError]=useState("");const [lessons,setLessons]=useState([]);const [retry,setRetry]=useState(0);
 
-  const reload = useCallback(() => {
-    setLoading(true);
-    getProgressOverview(studentLevel).then(setData).finally(() => setLoading(false));
-  }, [studentLevel]);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
+  const reload = useCallback(()=>setRetry(n=>n+1),[]);
+  useEffect(()=>{
+    let live=true;setLoading(true);setLoadError("");setData(null);setLessons([]);
+    Promise.all([getProgressOverview(studentLevel),listPublishedLessonMeta(studentLevel||"SL").catch(()=>[])])
+      .then(([overview,meta])=>{if(live){setData(overview);setLessons(meta);}})
+      .catch(()=>{if(live)setLoadError("Could not load your progress. Your saved work has not been changed.");})
+      .finally(()=>{if(live)setLoading(false);});
+    return()=>{live=false;};
+  },[studentLevel,user?.id,retry]);
 
   if (loading) {
-    return <div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-[var(--color-ink-faint)]" /></div>;
+    return <LoadingState className="min-h-[50vh]" label="Loading progress" />;
   }
 
+  if(loadError||!data)return <Container className="py-10"><div className="sw-panel p-6"><p role="alert">{loadError||"Progress is temporarily unavailable."}</p><Button className="mt-4" onClick={reload}>Retry</Button></div></Container>;
+  const curriculum=getLearnCmsCurriculumTree();
+  const lessonFor=code=>publishedLessonForTopic(lessons,curriculum,code,studentLevel);
   const hasAnyLearn = data.overallLearnedPercent > 0;
   const hasAnySolve = data.overallAssessedPercent != null;
 
   return (
-    <Container className="py-8 md:py-10">
-      <h1 className="font-display text-[32px] font-bold tracking-tight text-[var(--color-ink)]">Your Progress</h1>
-      <p className="mt-1.5 text-[15px] text-[var(--color-ink-soft)]">See what you've learned, how you're performing, and what to focus on next.</p>
+    <Container className="sw-progress py-8 md:py-10">
+      <div className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="elab-ui-page-title font-display text-[32px] font-bold tracking-tight text-[var(--color-ink)]">Your Progress</h1><p className="mt-1.5 text-[15px] text-[var(--color-ink-soft)]">Track independent learning and practice. Class assignment marks are separate.</p></div><Link to="/student/classes?view=marks" className="sw-control">Class marks & feedback <ChevronRight size={15}/></Link></div>
+
+      {/* Top summary metrics */}
+      <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <MetricCard tone="indigo" value={hasAnyLearn ? `${data.overallLearnedPercent}%` : "0%"} label="Learning Progress" />
+        <MetricCard tone="teal" value={data.accuracy != null ? `${data.accuracy}%` : "\u2014"} label="Accuracy" />
+        <MetricCard tone="violet" value={data.questionsAttempted} label="Questions Attempted" />
+        <MetricCard tone="amber" value={`${data.streak?.current_streak ?? 0} Day${(data.streak?.current_streak ?? 0) === 1 ? "" : "s"}`} label="Challenge Streak" />
+      </div>
 
       {/* Estimated IB Grade — the visual headline of this page */}
       <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,0.42fr)_minmax(0,0.58fr)]">
@@ -53,20 +69,12 @@ export default function StudentProgressPage() {
 
       <PredictionCycleControls userId={user?.id} data={data} onCycleChanged={reload} />
 
-      {/* Top summary metrics */}
-      <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <MetricCard tone="indigo" value={hasAnyLearn ? `${data.overallLearnedPercent}%` : "0%"} label="Learning Progress" />
-        <MetricCard tone="teal" value={data.accuracy != null ? `${data.accuracy}%` : "\u2014"} label="Accuracy" />
-        <MetricCard tone="violet" value={data.questionsAttempted} label="Questions Attempted" />
-        <MetricCard tone="amber" value={`\uD83D\uDD25 ${data.streak?.current_streak ?? 0} Day${(data.streak?.current_streak ?? 0) === 1 ? "" : "s"}`} label="Challenge Streak" />
-      </div>
-
       {/* Syllabus map overview */}
       <div className="mt-8 grid grid-cols-3 gap-2.5 sm:grid-cols-6">
         {data.topicStats.map((t) => (
           <button
             key={t.code}
-            onClick={() => setExpanded(t.code === expanded ? null : t.code)}
+            aria-pressed={expanded===t.code} onClick={() => {setExpanded(t.code===expanded?null:t.code);document.getElementById("progress-topic-detail")?.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});}}
             className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3 text-center shadow-[0_1px_2px_rgba(20,30,80,0.05)] transition-transform hover:-translate-y-px"
           >
             <p className="text-xs font-bold" style={{ color: TOPIC_TEXT[t.code] }}>{t.code}</p>
@@ -76,9 +84,9 @@ export default function StudentProgressPage() {
       </div>
 
       {/* Two-panel: Learning Progress | Assessment Performance */}
-      <div className="mt-8 grid gap-5 lg:grid-cols-2">
+      <div id="progress-topic-detail" className="mt-8 grid gap-5 lg:grid-cols-2 sw-progress-jump">
         {/* LEFT — Learning Progress */}
-        <div className="rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5 shadow-[0_1px_2px_rgba(20,30,80,0.05),0_4px_12px_-4px_rgba(20,30,80,0.08)]">
+        <div className="elab-ui-panel rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5 shadow-[0_1px_2px_rgba(20,30,80,0.05),0_4px_12px_-4px_rgba(20,30,80,0.08)]">
           <p className="text-lg font-bold text-[var(--color-ink)]">Learning Progress</p>
           <p className="text-xs text-[var(--color-ink-faint)]">IB DP Chemistry &middot; {data.overallLearnedPercent}% complete</p>
           <ProgressBar percent={data.overallLearnedPercent} colorHex="#3654D6" className="mt-2" />
@@ -86,7 +94,7 @@ export default function StudentProgressPage() {
           <div className="mt-4 flex flex-col gap-1.5">
             {data.topicStats.map((t) => (
               <div key={t.code}>
-                <button onClick={() => setExpanded(t.code === expanded ? null : t.code)} className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 hover:bg-[var(--color-line)]/15">
+                <button aria-expanded={expanded===t.code} onClick={() => setExpanded(t.code === expanded ? null : t.code)} className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 hover:bg-[var(--color-line)]/15">
                   <span className="flex items-center gap-2 text-sm font-medium text-[var(--color-ink)]">
                     <ChevronRight size={13} className={`shrink-0 text-[var(--color-ink-faint)] transition-transform ${expanded === t.code ? "rotate-90" : ""}`} />
                     {t.label}
@@ -99,9 +107,9 @@ export default function StudentProgressPage() {
                 {expanded === t.code && (
                   <div className="ml-5 flex flex-col gap-1 border-l border-[var(--color-line)] py-1 pl-3">
                     {t.subtopics.map((s) => {
-                      const conceptId = getFirstConceptIdForSubtopicCode(s.code);
+                      const conceptId = lessonFor(s.code);
                       return (
-                        <div key={s.code} className="flex items-center justify-between gap-2 py-1 text-xs">
+                        <div key={s.code} className="flex flex-wrap items-center justify-between gap-2 py-1 text-xs">
                           <span className="text-[var(--color-ink-soft)]">{s.code} {s.label}</span>
                           <span className="flex items-center gap-2">
                             <span className="font-medium text-[var(--color-ink)]">{s.learnedPercent}%</span>
@@ -123,7 +131,7 @@ export default function StudentProgressPage() {
         </div>
 
         {/* RIGHT — Assessment Performance, now with Grade Readiness */}
-        <div className="rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5 shadow-[0_1px_2px_rgba(20,30,80,0.05),0_4px_12px_-4px_rgba(20,30,80,0.08)]">
+        <div className="elab-ui-panel rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5 shadow-[0_1px_2px_rgba(20,30,80,0.05),0_4px_12px_-4px_rgba(20,30,80,0.08)]">
           <p className="text-lg font-bold text-[var(--color-ink)]">Assessment Performance</p>
           <p className="text-xs text-[var(--color-ink-faint)]">{hasAnySolve ? `${data.overallAssessedPercent}% overall` : "Not assessed yet"}</p>
 
@@ -160,16 +168,16 @@ export default function StudentProgressPage() {
           </p>
           <div className="mt-3 flex gap-2.5">
             {data.recommendation.kind === "continue" ? (
-              <Button size="sm" onClick={() => { const cid = getFirstConceptIdForSubtopicCode(data.recommendation.subtopic.code); if (cid) navigate(`/student/learn/${cid}`); }}>Continue Learning</Button>
+              <Button size="sm" onClick={() => { const cid = lessonFor(data.recommendation.subtopic.code); navigate(cid?`/student/learn/${cid}`:"/student/learn"); }}>Continue Learning</Button>
             ) : (
-              <Button size="sm" onClick={() => navigate("/student/solve/new")}>Practice Topic</Button>
+              <Button size="sm" onClick={() => navigate(practiceTopicPath(data.recommendation.subtopic.code))}>Practice Topic</Button>
             )}
           </div>
         </div>
       )}
 
       {/* Learning x Performance */}
-      <div className="mt-8 rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5 shadow-[0_1px_2px_rgba(20,30,80,0.05)]">
+      <div className="elab-ui-panel mt-8 rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5 shadow-[0_1px_2px_rgba(20,30,80,0.05)]">
         <p className="text-lg font-bold text-[var(--color-ink)]">Learning &amp; Performance</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {data.subtopicStats.filter((s) => s.learnedPercent > 0 || s.attemptCount > 0).map((s) => (
@@ -214,7 +222,7 @@ export default function StudentProgressPage() {
           ) : (
             <div className="mt-2 flex flex-col gap-2.5">
               {data.areasToStrengthen.map((s) => {
-                const conceptId = getFirstConceptIdForSubtopicCode(s.code);
+                const conceptId = lessonFor(s.code);
                 return (
                   <div key={s.code} className="rounded-lg bg-[var(--color-paper-raised)]/60 p-2.5 text-sm">
                     <p className="font-medium text-[var(--color-ink)]">{s.code} {s.label}</p>
@@ -222,9 +230,9 @@ export default function StudentProgressPage() {
                       Learn: {s.learnedPercent}% &middot; Assessment: {s.assessedPercent}%
                       {s.attemptCount >= PROGRESS_CONFIG.minAttemptsForInsight && ` \u00b7 Grade ${gradeRangeForScore(s.assessedPercent).low} readiness`}
                     </p>
-                    <div className="mt-1.5 flex gap-2">
+                    <div className="mt-1.5 flex flex-wrap gap-2">
                       {conceptId && <Button size="sm" variant="secondary" onClick={() => navigate(`/student/learn/${conceptId}`)}>Review Concept</Button>}
-                      <Button size="sm" onClick={() => navigate("/student/solve/new")}>Practice Topic</Button>
+                      <Button size="sm" onClick={() => navigate(practiceTopicPath(s.code))}>Practice Topic</Button>
                     </div>
                   </div>
                 );
@@ -240,7 +248,7 @@ export default function StudentProgressPage() {
       {/* Question Outcomes — every value here reconciles exactly with the
           top metrics above, since both come from the same computation in
           progressAnalytics.js, not two separately-hand-calculated numbers. */}
-      <div className="mt-8 rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
+      <div className="elab-ui-panel mt-8 rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
         <p className="text-sm font-bold text-[var(--color-ink)]">Question Outcomes</p>
         <p className="text-[11px] text-[var(--color-ink-faint)]">
           Across {data.questionsAttempted + data.questionsUnattempted} questions in your submitted challenges
@@ -269,7 +277,7 @@ export default function StudentProgressPage() {
 
       {/* Performance trend + Recent activity */}
       <div className="mt-8 grid gap-5 lg:grid-cols-2">
-        <div className="rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
+        <div className="elab-ui-panel rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
           <p className="flex items-center gap-1.5 text-sm font-bold text-[var(--color-ink)]"><TrendingUp size={15} /> Challenge Performance</p>
           {data.trend.length < 2 ? (
             <p className="mt-3 text-sm text-[var(--color-ink-faint)]">Complete a few more challenges to see a trend.</p>
@@ -277,7 +285,7 @@ export default function StudentProgressPage() {
             <TrendChart points={data.trend} />
           )}
         </div>
-        <div className="rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
+        <div className="elab-ui-panel rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
           <p className="text-sm font-bold text-[var(--color-ink)]">Recent Activity</p>
           {data.recentActivity.length === 0 ? (
             <p className="mt-3 text-sm text-[var(--color-ink-faint)]">No activity yet.</p>
@@ -314,7 +322,7 @@ function GradePlacard({ prediction, predictionTrend }) {
   if (!prediction?.hasEstimate) {
     const remainingChallenges = Math.max(0, (prediction?.requiredChallenges ?? 0) - (prediction?.evidenceChallenges ?? 0));
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-6 text-center shadow-[0_1px_2px_rgba(20,30,80,0.05),0_4px_12px_-4px_rgba(20,30,80,0.08)]">
+      <div className="elab-ui-panel flex flex-col items-center justify-center rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-6 text-center shadow-[0_1px_2px_rgba(20,30,80,0.05),0_4px_12px_-4px_rgba(20,30,80,0.08)]">
         <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-faint)]">Estimated IB Grade</p>
         <p className="mt-2 font-display text-6xl font-bold text-[var(--color-ink-faint)]">&mdash;</p>
         <p className="mt-2 text-sm font-semibold text-[var(--color-ink-soft)]">Building Estimate</p>
@@ -332,7 +340,7 @@ function GradePlacard({ prediction, predictionTrend }) {
   const gradeDisplay = prediction.isRange ? `${prediction.estimatedGradeLow}\u2013${prediction.estimatedGradeHigh}` : prediction.estimatedGrade;
 
   return (
-    <div className="relative flex flex-col items-center justify-center rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-6 text-center shadow-[0_1px_2px_rgba(20,30,80,0.05),0_4px_12px_-4px_rgba(20,30,80,0.08)]">
+    <div className="elab-ui-panel relative flex flex-col items-center justify-center rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-6 text-center shadow-[0_1px_2px_rgba(20,30,80,0.05),0_4px_12px_-4px_rgba(20,30,80,0.08)]">
       <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-faint)]">Estimated IB Grade</p>
       <p className="mt-1 font-display font-bold leading-none text-[var(--color-ink)]" style={{ fontSize: "5rem" }}>{gradeDisplay}</p>
 
@@ -359,7 +367,7 @@ function GradePlacard({ prediction, predictionTrend }) {
 function InfoModal({ onClose }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div className="max-w-sm rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5 text-left shadow-lg" onClick={(e) => e.stopPropagation()}>
+      <div className="elab-ui-panel max-w-sm rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5 text-left shadow-lg" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <p className="text-sm font-bold text-[var(--color-ink)]">About your Estimated IB Grade</p>
           <button type="button" onClick={onClose} className="shrink-0 text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]"><X size={16} /></button>
@@ -381,7 +389,7 @@ function SupportingPerformancePanel({ data }) {
     .slice(-6);
 
   return (
-    <div className="rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5 shadow-[0_1px_2px_rgba(20,30,80,0.05),0_4px_12px_-4px_rgba(20,30,80,0.08)]">
+    <div className="elab-ui-panel rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5 shadow-[0_1px_2px_rgba(20,30,80,0.05),0_4px_12px_-4px_rgba(20,30,80,0.08)]">
       <p className="text-sm font-bold text-[var(--color-ink)]">Current Performance</p>
       <div className="mt-3 flex flex-col gap-2.5">
         <SupportingRow label="Challenge Performance" value={prediction.hasEstimate ? `${Math.round(prediction.overallPerformance)}%` : "\u2014"} />
@@ -458,7 +466,7 @@ function PredictionCycleControls({ userId, data, onCycleChanged }) {
 
       {showConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => !starting && setShowConfirm(false)}>
-          <div className="max-w-sm rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5 text-left shadow-lg" onClick={(e) => e.stopPropagation()}>
+          <div className="elab-ui-panel max-w-sm rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5 text-left shadow-lg" onClick={(e) => e.stopPropagation()}>
             <p className="text-sm font-bold text-[var(--color-ink)]">Start a new prediction cycle?</p>
             <p className="mt-2 text-sm leading-relaxed text-[var(--color-ink-soft)]">
               Your Learn progress, Challenge history and previous results will remain saved. Only new Challenge performance will be used to build your current Estimated IB Grade.
@@ -484,7 +492,7 @@ function PreviousCyclesSection({ allCycles, activeCycle }) {
   if (previous.length === 0) return null;
 
   return (
-    <div className="mt-8 rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
+    <div className="elab-ui-panel mt-8 rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
       <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between text-left">
         <span className="text-sm font-bold text-[var(--color-ink)]">Previous Prediction Cycles</span>
         <ChevronDown size={15} className={`text-[var(--color-ink-faint)] transition-transform ${open ? "rotate-180" : ""}`} />

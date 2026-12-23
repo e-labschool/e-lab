@@ -52,7 +52,7 @@ export default function InteractiveFrame({ title, subtitle, children, compact = 
   const [focus, setFocus] = useState(false);
   const activeFocus = Boolean(focusLayout && isViewport && focus);
   const presentation = { mode: isFullscreen ? "fullscreen" : standalone ? "standalone" : "embedded", isEmbedded: !isViewport, isViewport, isFullscreen, isStandalone: !isFullscreen && standalone, frameRef, simulationId, focusLayout, isFocus: activeFocus, toggleFocus: () => setFocus(v => !v) };
-  const presentationAttrs = { "data-sim-id": simulationId ?? undefined, "data-presentation-viewport": isViewport ? "true" : "false", "data-presentation-focus": activeFocus ? focusLayout : undefined };
+  const presentationAttrs = { "data-sim-id": simulationId ?? undefined, "data-embedded-lesson": compact && !isViewport ? "true" : undefined, "data-presentation-viewport": isViewport ? "true" : "false", "data-presentation-focus": activeFocus ? focusLayout : undefined };
   const showFullHeader = !compact || isViewport;
 
   if (dashboard) {

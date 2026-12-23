@@ -1,0 +1,8 @@
+# Portal refinement after Simulation Phase 2 Batch 13
+
+- The approved landing page, Teacher and Student welcome cards, role-specific tabs, logo/Home/back navigation, content and routing remain intact.
+- Shared signed-in portal header: a compact current-subject control replaces the role pill. Chemistry is the only available subject; Physics and Biology are informational, not links to unavailable content. Account role is still shown in the avatar menu. The current curriculum and subject routing are unchanged.
+- Profile menu: Light/Dark selection and the existing five display preferences (text size, content width, side spacing, line spacing, contrast) are now grouped together. Display settings opens an in-menu panel with return and reset; saved preferences continue to use the existing storage and defaults. Profile and Sign out are unchanged. Admin and authenticated public headers also use the profile's theme controls. Public visitors retain theme access before sign-in.
+- The sign-in card keeps its original layout and form, using a faint existing chemistry laboratory background with dark-mode treatment.
+- No changes to authentication rules, payment/access policies, Supabase migrations, existing curriculum content, simulations, or teaching/classroom features.
+- Verification: mounted DOM checks for both roles, persistent theme/display controls and profile navigation; full existing signup/profile/navigation tests; palette contrast checks; production build and artifact security inspection. A complete visual browser viewport review is still required because Chromium is unavailable in this execution environment.

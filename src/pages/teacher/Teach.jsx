@@ -1,3 +1,6 @@
+import { useAuth } from "../../context/AuthContext.jsx";
+import { sessionKey, useSessionState } from "../../lib/sessionState.js";
+import "../../styles/teacher-workspace.css";
 import { useState, useEffect } from "react";
 import { useOutletContext, Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Presentation, ChevronRight, Plus, Loader2 } from "lucide-react";
@@ -94,9 +97,8 @@ function LegacyTeach() {
   return (
     <Container className="py-8 md:py-10">
       <div className="max-w-2xl">
-        <p className="text-xs font-medium uppercase tracking-wide text-[var(--color-ink-faint)]">Teach</p>
-        <h1 className="mt-1.5 font-display text-[32px] font-bold tracking-tight text-[var(--color-ink)]">
-          Teach {subject.label} visually
+        <h1 className="elab-ui-page-title mt-1.5 font-display text-[32px] font-bold tracking-tight text-[var(--color-ink)]">
+          Editable {subject.label} decks
         </h1>
         <p className="mt-2 text-[15px] text-[var(--color-ink-soft)]">
           Browse the full syllabus, or explore classroom-ready teaching experiences below.
@@ -104,7 +106,7 @@ function LegacyTeach() {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[260px_1fr]">
-        <div className="rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-4">
+        <div className="elab-ui-panel rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-4">
           <CurriculumSwitch className="mb-3" value={cur} onChange={(c) => { setCur({ ...c }); setSelectedSubtopic(null); }} />
           <p className="mb-3 text-[11px] text-[var(--color-ink-faint)]" data-testid="igcse-note">Cambridge IGCSE (0620) is being added; pick it here when it appears.</p>
           <div className="mb-3 inline-flex overflow-hidden rounded-lg border border-[var(--color-line)]" role="group" aria-label="Browse by">
@@ -113,7 +115,7 @@ function LegacyTeach() {
                 className={`min-h-[40px] px-3 text-xs font-semibold ${view === k ? "bg-[#eaf1ff] text-[#1d5fd0]" : "text-[var(--color-ink-soft)]"}`}>{l}</button>))}
           </div>
           {view === "topic" && <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search topics" aria-label="Search topics"
-            className="mb-3 w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-1.5 text-sm" data-testid="teach-topic-search" />}
+            className="elab-ui-field elab-ui-filter mb-3 w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-1.5 text-sm" data-testid="teach-topic-search" />}
           <SyllabusNav sections={sections} view={view} query={query} selected={selectedSubtopic} onSelect={setSelectedSubtopic} />
         </div>
 
@@ -194,7 +196,7 @@ function AddToClassButton({ subtopic }) {
     <div className="mt-4">
       <Button size="sm" onClick={() => setOpen((v) => !v)}><Plus size={13} /> Add to Class</Button>
       {open && (
-        <div className="mx-auto mt-3 max-w-xs rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3 text-left">
+        <div className="elab-ui-panel mx-auto mt-3 max-w-xs rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3 text-left">
           {plans === null ? (
             <div className="flex justify-center py-3"><Loader2 className="h-4 w-4 animate-spin text-[var(--color-ink-faint)]" /></div>
           ) : (
@@ -216,13 +218,15 @@ function AddToClassButton({ subtopic }) {
 }
 
 export default function Teach() {
-  const [mode,setMode]=useState("library");
+  const {user}=useAuth();
+  const [mode,setMode]=useSessionState(user?.id?sessionKey("teacher",user.id,"teach-mode"):null,"library",{validate:v=>v==="library"||v==="legacy"});
   return <>
-    <Container className="pt-6">
-      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Teaching library view">
-        {[["library","Session folders"],["legacy","Editable decks"]].map(([k,label])=><button key={k} type="button" role="tab" aria-selected={mode===k} onClick={()=>setMode(k)} className={`min-h-[44px] rounded-lg border px-4 text-sm font-semibold ${mode===k?"border-[var(--color-indigo)] bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]":"border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{label}</button>)}
+    <Container className={mode==="library"?"pt-7 pb-8 tw-teach":"pt-7 tw-teach"}>
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-5"><div><h1 className="elab-ui-page-title font-display text-[32px] font-bold tracking-tight">Teaching Decks</h1><p className="mt-1 text-sm text-[var(--color-ink-soft)]">Choose a session and start teaching instantly.</p></div><Link to="/teacher/class-planner" className="tw-secondary">Class Planner <ArrowRight size={15}/></Link></div>
+      <div className="tw-switch mb-4 flex flex-wrap gap-1" role="tablist" aria-label="Teaching library view">
+        {[["library","Lesson Library"],["legacy","Editable decks"]].map(([k,label])=><button key={k} type="button" role="tab" aria-selected={mode===k} onClick={()=>setMode(k)} className={`min-h-[44px] rounded-lg border px-4 text-sm font-semibold ${mode===k?"border-[var(--color-indigo)] bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]":"border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{label}</button>)}
       </div>
-      {mode==="library"&&<><h1 className="font-display text-[32px] font-bold tracking-tight">Teaching Decks</h1><p className="mt-1 text-[15px] text-[var(--color-ink-soft)]">Open a session and start teaching. No class or date is required.</p><LibraryBrowser /></>}
+      {mode==="library"&&<LibraryBrowser />}
     </Container>
     {mode==="legacy"&&<LegacyTeach />}
   </>;

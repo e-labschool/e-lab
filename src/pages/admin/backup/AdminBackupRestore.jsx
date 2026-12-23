@@ -556,6 +556,9 @@ function DisasterBackupSection() {
         Create a portable recovery package containing e-Lab's educational content, media and recoverable application data — a single
         .zip, not just a JSON dump of URLs.
       </p>
+      <div role="note" className="mt-3 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm text-[var(--color-ink)]">
+        <strong>Classroom backup scope:</strong> the new classroom submissions, released marks, page comments and uploaded classroom documents are not included in this portable recovery package. Before using assessed classroom work in production, arrange a database backup and a separate private Storage backup for the classroom-files bucket. Do not rely on this ZIP alone for student work.
+      </div>
 
       <div className="mt-3 flex items-start gap-2 rounded-md border border-[#A5362A]/40 bg-[#A5362A]/5 p-3 text-xs text-[var(--color-ink-soft)]">
         <Lock size={14} className="mt-0.5 shrink-0 text-[#A5362A]" />

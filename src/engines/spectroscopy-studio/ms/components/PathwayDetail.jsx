@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createFrameClock } from "../../../../lib/frameTime.js";
-import { useReducedMotion, useStudio } from "../../state/StudioContext.jsx";
+import { useReducedMotion, useStudio, useStudioActions } from "../../state/StudioContext.jsx";
 import { useMs, useMsActions } from "../state/MsContext.jsx";
 import MolGlyph, { GlyphGradients } from "./MolGlyph.jsx";
 import { demoFrame, chainDuration } from "../model/journey.js";
@@ -13,7 +13,7 @@ import { candidateIons } from "../model/ions.js";
  * Slow-motion replay runs at a quarter of the speed. The clock is local, honours Pause and the speed setting, and ends on the finished picture.
  */
 export default function PathwayDetail({ exp, mz, title = "Pathway", testId = "pathway-detail", compact = false }) {
-  const a = useMsActions(); const token = useMs((s) => s.detail.token); const slow = useMs((s) => s.detail.slow);
+  const a = useMsActions(); const studio = useStudioActions(); const glyphId = `pd-${useId().replace(/[^a-zA-Z0-9-]/g, "")}`; const token = useMs((s) => s.detail.token); const slow = useMs((s) => s.detail.slow);
   const paused = useStudio((s) => s.paused); const speed = useStudio((s) => s.speed); const reduced = useReducedMotion();
   const sim = exp.sim; const chainIds = mz ? chainTo(sim.id, mz) : null; const chain = chainIds ? chainIds.map((id) => sim.pathById[id]) : [];
   const last = chain[chain.length - 1] ?? null; const dur = chainDuration(chain);
@@ -35,8 +35,8 @@ export default function PathwayDetail({ exp, mz, title = "Pathway", testId = "pa
       <figcaption className="ms-pd-title">{title}{slow && <span className="ms-pd-slow"> · slow motion</span>}</figcaption>
       <div className="ms-pd-svgwrap">
         <svg viewBox="-150 -88 300 176" className="ms-pd-svg" role="img" aria-label={last ? `Animation: ${last.eq}` : `Structure of ${ion?.label ?? "the molecular ion"}`} data-testid={`${testId}-svg`} data-t={tt.toFixed(2)}>
-          <GlyphGradients id="pd" />
-          <MolGlyph gid="pd" geo={sim.geo} frame={frame} cat={exp.cat} scale={scale} k={1.15} showCharges showLabels labelPx={11} hi={tt < 2.2 ? hi : null} testId={`${testId}-mol`} ariaLabel="Molecular ion and its fragments" />
+          <GlyphGradients id={glyphId} />
+          <MolGlyph gid={glyphId} geo={sim.geo} frame={frame} cat={exp.cat} scale={scale} k={1.15} showCharges showLabels labelPx={11} hi={tt < 2.2 ? hi : null} testId={`${testId}-mol`} ariaLabel="Molecular ion and its fragments" />
         </svg>
       </div>
       {last ? (
@@ -62,8 +62,8 @@ export default function PathwayDetail({ exp, mz, title = "Pathway", testId = "pa
         </p>
       )}
       <div className="ms-pd-btns">
-        <button type="button" className="sim-btn ss-chipbtn" onClick={() => a.replayDetail(false)} data-testid={`${testId}-replay`}>Replay</button>
-        <button type="button" className="sim-btn ss-chipbtn" onClick={() => a.replayDetail(true)} data-testid={`${testId}-slow`} disabled={!last}>Slow-motion replay</button>
+        <button type="button" className="sim-btn ss-chipbtn" onClick={() => { a.replayDetail(false); studio.setPaused(false); }} data-testid={`${testId}-replay`}>Replay</button>
+        <button type="button" className="sim-btn ss-chipbtn" onClick={() => { a.replayDetail(true); studio.setPaused(false); }} data-testid={`${testId}-slow`} disabled={!last}>Slow-motion replay</button>
       </div>
     </figure>
   );

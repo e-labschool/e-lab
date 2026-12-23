@@ -78,4 +78,33 @@ test("every alkene x every reagent of the tray (HBr, HCl, HI, Br2, Cl2, H3O+): e
       const sub = sc.species().find((x) => ["cation", "halonium"].includes(x.role)); const nuc = sc.species().find((x) => x.role === "halide" || x.role === "water"); assert.ok(sub && nuc, `${a.key}+${r} intermediate`); const b1 = sc.bodyOfAtom(sub.ids[0]); const b2 = sc.bodyOfAtom(nuc.ids[0]); const i2 = pairInfo(sc.graph, b1.atoms, b2.atoms); assert.ok(!i2.unsupported, `${a.key}+${r} step 2`);
       const r2 = sc.stageApproach(specsFor(i2)[0], i2, { engage: true }); assert.ok(r2.ok, `${a.key}+${r} step 2 approach: ${r2.reason}`); sc.setXi(0, 1); sc.endDrag(); assert.ok(sc.events.at(-1).conserved, `${a.key}+${r} step 2 conserved`); assert.equal(validateAtoms(sc.graph, sc.graph.atoms.map((x) => x.id)).ok, true, `${a.key}+${r} valid atoms`); } }
   assert.ok(n >= 150, `${n} routes`); });
+console.log("Explore canvas placement");
+test("first tapped molecule is centred; subsequent large molecules do not overlap and occupied drops relocate", () => {
+  const sc = new Scene();
+  const a = sc.findPlacement("cyclohexene"); assert.deepEqual(a,[0,0,0]);
+  sc.addSpecies("cyclohexene",a);
+  const b = sc.findPlacement("Br2",a); assert.ok(b); assert.notDeepEqual(b,a);
+  sc.addSpecies("Br2",b);
+  const c = sc.findPlacement("HBr",a); assert.ok(c); assert.notDeepEqual(c,a); assert.notDeepEqual(c,b);
+  sc.addSpecies("HBr",c);
+  const bodies = [...sc.bodies.values()];
+  for (let i=0;i<bodies.length;i++) for(let j=i+1;j<bodies.length;j++) {
+    for(const x of bodies[i].atoms) for(const y of bodies[j].atoms) {
+      const p=sc.frame.coords[x], q=sc.frame.coords[y];
+      assert.ok(Math.hypot(p[0]-q[0],p[1]-q[1]) >= 1.3, "visual separation");
+    }
+  }
+});
+test("repeated inserts never fall back to an occupied spot and respect the atom limit", () => {
+  const sc=new Scene(); const seen=new Set();
+  for(let i=0;i<90;i++) {
+    const p=sc.findPlacement("cyclohexene");
+    if(!p) break;
+    assert.ok(!seen.has(p.join(","))); seen.add(p.join(","));
+    sc.addSpecies("cyclohexene",p);
+    assert.ok(sc.graph.atoms.length <= 90);
+  }
+  assert.ok(seen.size >= 2); assert.equal(sc.findPlacement("cyclohexene"),null);
+  sc.reset(); assert.deepEqual(sc.findPlacement("ethene"),[0,0,0]);
+});
 console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

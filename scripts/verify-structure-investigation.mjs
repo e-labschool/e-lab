@@ -58,7 +58,7 @@ const geom = (p) => p.evaluate(() => {
 });
 
 async function suite(p, errs, tag, { w, shot }) {
-  const click = async (sel, wait = 250) => { await p.locator(sel).first().scrollIntoViewIfNeeded().catch(() => {}); await p.locator(sel).first().click(); await sleep(wait); };
+  const click = async (sel, wait = 250) => { const stepMatch = sel.match(/data-testid="step-([0-9]+)"/); if (stepMatch && await p.locator(T("compact-step-select")).isVisible()) { await p.locator(T("compact-step-select")).selectOption(stepMatch[1]); await sleep(wait); return; } await p.locator(sel).first().scrollIntoViewIfNeeded().catch(() => {}); await p.locator(sel).first().click(); await sleep(wait); };
   const count = (sel) => p.locator(sel).count();
   const text = async (sel) => (await p.locator(sel).first().innerText()).replace(/\s+/g, " ").trim();
   const go = async (n) => { await click(T(`step-${n}`), 500); };
@@ -79,7 +79,7 @@ async function suite(p, errs, tag, { w, shot }) {
 
 /** MS bars against data-rel and the compound's data; IR minima against the bands; NMR traces against the shifts. */
 async function alignment(p, tag, compound, d2o = false) {
-  const click = async (sel, wait = 400) => { await p.locator(sel).first().scrollIntoViewIfNeeded().catch(() => {}); await p.locator(sel).first().click(); await sleep(wait); };
+  const click = async (sel, wait = 400) => { const stepMatch = sel.match(/data-testid="step-([0-9]+)"/); if (stepMatch && await p.locator(T("compact-step-select")).isVisible()) { await p.locator(T("compact-step-select")).selectOption(stepMatch[1]); await sleep(wait); return; } await p.locator(sel).first().scrollIntoViewIfNeeded().catch(() => {}); await p.locator(sel).first().click(); await sleep(wait); };
   await click(T("step-2"), 700);
   const ms = await p.evaluate(() => { const svg = document.querySelector('[data-testid="ms-spectrum"]'); const bg = svg.querySelector("rect.ss-plot-bg").getBoundingClientRect();
     return [...svg.querySelectorAll("g.ms-peak")].map((g) => ({ mz: +g.dataset.mz, rel: +g.dataset.rel, px: (g.querySelector("rect.ms-bar").getBoundingClientRect().height / bg.height) * 100 })); });
@@ -109,7 +109,7 @@ async function alignment(p, tag, compound, d2o = false) {
 
 /** One complete investigation of the current unknown through the real UI. */
 async function investigate(p, errs, tag, level) {
-  const click = async (sel, wait = 250) => { await p.locator(sel).first().scrollIntoViewIfNeeded().catch(() => {}); await p.locator(sel).first().click(); await sleep(wait); };
+  const click = async (sel, wait = 250) => { const stepMatch = sel.match(/data-testid="step-([0-9]+)"/); if (stepMatch && await p.locator(T("compact-step-select")).isVisible()) { await p.locator(T("compact-step-select")).selectOption(stepMatch[1]); await sleep(wait); return; } await p.locator(sel).first().scrollIntoViewIfNeeded().catch(() => {}); await p.locator(sel).first().click(); await sleep(wait); };
   const count = (sel) => p.locator(sel).count(); const text = async (sel) => (await p.locator(sel).first().innerText()).replace(/\s+/g, " ").trim();
   const fill = async (sel, v) => { await p.locator(sel).first().scrollIntoViewIfNeeded().catch(() => {}); await p.locator(sel).first().fill(v); await sleep(120); };
   const id = compoundsOfLevel(level)[0]; const c = COMPOUNDS[id];

@@ -159,3 +159,12 @@
 [data-testid="spectroscopy-workspace"][data-layout="stacked"] .st-skel { flex: none; height: 96px; }
 @container ssw (max-width: 520px) { .st-choices { gap: 6px; } .st-choice { padding: 6px 7px; } .st-choicename { font-size: 13px; } .st-tbtn span { white-space: nowrap; } }
 @media (prefers-reduced-motion: reduce) { .st-root * { animation: none !important; transition: none !important; } }
+
+/* Batch 14: full spectrum presentation, evidence & notebook remain mounted.
+   Returning to evidence restores the current zoom, selection, and notes. */
+.st-meta-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.st-root { --st-panel-w:clamp(240px,28cqw,360px); }
+.st-body[data-spectrum-focus="true"] { grid-template-columns:minmax(0,1fr); }
+.st-body[data-spectrum-focus="true"] :is(.st-panel,.st-notebook) { display:none !important; }
+.st-body[data-spectrum-focus="true"] .st-plotcol { grid-column:1; }
+[data-testid="spectroscopy-workspace"][data-layout="stacked"] .st-body[data-spectrum-focus="true"] .st-plot { height:clamp(320px,82cqw,540px); }

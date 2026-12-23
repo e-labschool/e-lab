@@ -49,7 +49,7 @@ export default function ProtectedLibraryPage({fileId,page,pageCount,onPageChange
   const repaint=()=>draw(canvas.current,strokes(),active.current?.key===key?active.current.stroke:null,laser.current);
   useEffect(()=>{history.current.clear();active.current=null;laser.current=null;},[user?.id]);
   useEffect(()=>{active.current=null;laser.current=null;setRange(Math.floor((page-1)/3));},[key,page]);
-  useLayoutEffect(()=>{const el=viewport.current;if(!el)return;const read=()=>setBox({w:Math.max(1,el.clientWidth-24),h:Math.max(1,el.clientHeight-24)});read();const ro=new ResizeObserver(read);ro.observe(el);return()=>ro.disconnect();},[]);
+  useLayoutEffect(()=>{const el=viewport.current;if(!el)return;const read=()=>setBox({w:Math.max(1,el.clientWidth-12),h:Math.max(1,el.clientHeight-12)});read();const ro=new ResizeObserver(read);ro.observe(el);return()=>ro.disconnect();},[]);
   const size=natural?.url===current?.url?natural:null;
   const scale=size&&box.w&&box.h?Math.min(box.w/size.w,box.h/size.h)*zoom:0;
   const width=scale?size.w*scale:0,height=scale?size.h*scale:0;
@@ -66,7 +66,7 @@ export default function ProtectedLibraryPage({fileId,page,pageCount,onPageChange
   const undo=()=>{history.current.set(key,strokes().slice(0,-1));cancel();refresh(x=>x+1);};
   const start=Math.min(Math.max(0,range),Math.max(0,Math.ceil(pageCount/3)-1))*3+1;
   return <div className="flex h-full min-h-0 w-full flex-col" data-testid="protected-planner-page" onContextMenu={e=>e.preventDefault()}>
-    <div className="flex shrink-0 flex-wrap items-center justify-center gap-1.5 border-b border-white/10 px-2 py-1.5">
+    <div className="tw-page-tools flex shrink-0 flex-wrap items-center justify-center gap-1.5 border-b border-white/10 px-2 py-1.5">
       {onPageChange&&pageCount>1&&<button type="button" className={button} aria-expanded={slides} onClick={()=>{setSlides(v=>!v);setRange(Math.floor((page-1)/3));}}><LayoutGrid size={15}/> Slides</button>}
       <button type="button" className={button} aria-label="Zoom out" disabled={zoom<=1} onClick={()=>setZoom(z=>Math.max(1,z-.25))}><ZoomOut size={15}/></button>
       <button type="button" className={button} onClick={()=>setZoom(1)} title="Fit page" aria-label="Fit page">{zoom===1?"Fit":Math.round(zoom*100)+"%"}</button>
@@ -84,7 +84,7 @@ export default function ProtectedLibraryPage({fileId,page,pageCount,onPageChange
       {Array.from({length:Math.min(3,pageCount-start+1)},(_,i)=>start+i).map(n=><Thumb key={fileId+":"+n} fileId={fileId} page={n} current={current} selected={n===page} onClick={()=>onPageChange(n)}/>)}
       <button type="button" className={button} aria-label="Next thumbnails" disabled={start+2>=pageCount} onClick={()=>setRange(r=>r+1)}><ChevronRight size={16}/></button>
     </div>}
-    <div ref={viewport} className="relative flex min-h-0 flex-1 overflow-auto p-3">
+    <div ref={viewport} className="relative flex min-h-0 flex-1 overflow-auto p-1.5">
       {!current?<p role="status" className="m-auto flex items-center gap-2 text-white/80"><Loader2 size={20} className="animate-spin"/> Loading protected page…</p>:current.error?<div className="m-auto max-w-md rounded-xl border border-white/20 p-5 text-center"><p role="alert">{current.error}</p><button type="button" onClick={()=>setRetry(n=>n+1)} className={button+" mt-3"}><RefreshCw size={16}/> Retry</button></div>:
       <div className="relative m-auto shrink-0" style={width?{width,height}:{maxWidth:"100%",maxHeight:"100%"}}>
         <img src={current.url} alt={"Page "+page+" of "+pageCount} draggable={false} onLoad={e=>setNatural({url:current.url,w:e.currentTarget.naturalWidth,h:e.currentTarget.naturalHeight})} className="block select-none object-contain" style={width?{width,height}:{maxWidth:"100%",maxHeight:"100%"}}/>

@@ -277,3 +277,7 @@ deployment prerequisites remain; real-browser staging verification is pending.
 
 ### Simulation 2 · Phase 2 · Batch 13
 Voltaic, electrolytic and fuel cell classroom-focus views, directional charge transport, and model corrections. See [Batch 13 notes](docs/SIMULATION_2_PHASE_2_BATCH_13.md). Run `npm run test:batch13-cells` for the new regression checks.
+
+
+## Classroom Workspace Batch 2
+Assign existing student resources, Learn and simulations by reference; written submissions and completion only. Run the cumulative classroom SQL in docs/platform-sql before deploying. See [release and validation notes](docs/CLASSROOM_WORKSPACE_RELEASE.md).

@@ -20,7 +20,7 @@ function initialsFor(name, email) {
 }
 
 const inputClasses =
-  "w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 text-sm text-[var(--color-ink)] focus:border-[var(--color-indigo)] focus:outline-none focus:ring-2 focus:ring-[var(--color-indigo)]/30";
+  "elab-ui-field elab-ui-filter w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 text-sm text-[var(--color-ink)] focus:border-[var(--color-indigo)] focus:outline-none focus:ring-2 focus:ring-[var(--color-indigo)]/30";
 const labelClasses = "mb-1 block text-xs font-medium text-[var(--color-ink-soft)]";
 
 // One reusable profile view/edit card for both roles — role itself is
@@ -133,7 +133,7 @@ export default function ProfileCard({ role }) {
           {initialsFor(profile.full_name, user?.email)}
         </div>
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)]">{profile.full_name}</h1>
+          <h1 className="elab-ui-page-title font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)]">{profile.full_name}</h1>
           <p className="text-sm capitalize text-[var(--color-ink-faint)]">{profile.role}</p>
         </div>
       </div>

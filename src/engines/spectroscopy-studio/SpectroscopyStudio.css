@@ -325,3 +325,41 @@
 /* Focus ring for the segmented technique tabs: the shared ring colour is too faint on this dark panel in the light page theme. */
 [data-testid="spectroscopy-workspace"] .sd-tabs--segmented .sd-tab:focus-visible,
 .sd-root:has([data-testid="spectroscopy-workspace"]) .sd-tabs--segmented .sd-tab:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+
+/* Batch 14: preserve the four techniques, not a pile of crowded tabs.
+   Compact navigation remains keyboard-operable through a native stage selector.
+   The wide layout favours the actual visual and keeps interactive tasks available. */
+.ss-compact-step { display:none; flex:1 1 0; min-width:0; }
+.ss-compact-step select { width:100%; max-width:100%; min-height:40px; padding:0 9px; border-radius:9px; border:1.5px solid var(--ss-ctl); background:#1a3a78; color:var(--ss-ink); font-size:13px; font-weight:700; }
+.ss-compact-step select:focus-visible { outline:2px solid var(--ss-focus); outline-offset:2px; }
+@container ssw (max-width:1080px) {
+  .ss-compact-step { display:block; }
+  .ss-stepnav .ss-steps { display:none; }
+}
+@container ssw (max-width:1270px) {
+  .ir-root .ss-compact-step { display:block; }
+  .ir-root .ss-stepnav .ss-steps { display:none; }
+}
+[data-testid="spectroscopy-workspace"][data-layout="wide"] .ss-frame { grid-template-columns:minmax(0,1fr) clamp(245px,25%,350px); }
+[data-testid="spectroscopy-workspace"] .ss-panel > *, [data-testid="spectroscopy-workspace"] .ss-pbody > * { flex-shrink:0; }
+[data-testid="spectroscopy-workspace"][data-density="tight"][data-layout="wide"] .sd-col--chamber { overflow-y:auto; overscroll-behavior:contain; }
+[data-testid="spectroscopy-workspace"][data-density="tight"][data-layout="wide"] .ss-wb { min-height:520px; overflow:visible; }
+[data-testid="spectroscopy-workspace"][data-density="tight"] .ss-transport { gap:5px; }
+[data-testid="spectroscopy-workspace"][data-density="tight"] .ss-tbtn { min-height:29px; padding:0 8px; }
+.ss-rf-controls { align-items:center; }
+.ss-rf-controls .ss-bigslider { min-width:0; }
+.ss-rf-controls .ss-bigslider-top { flex-wrap:wrap; }
+.ss-rf-controls .ss-bigslider-badge { white-space:normal; overflow-wrap:anywhere; }
+.ss-pickwrap--strip { flex:1 1 210px; min-width:min(210px,100%); max-width:360px; position:relative; z-index:10; }
+.ss-pickwrap--strip .nm-picker-list { top:auto; bottom:calc(100% + 4px); width:min(360px, max(100%,280px)); max-width:calc(100cqw - 24px); }
+@container ssw (max-width:520px) {
+  .ss-pickwrap--strip { max-width:100%; }
+  .ss-rf-controls .ss-ticks span { font-size:10px; }
+}
+/* Focus hides notes in observation-only stages; when learner input is in the
+   explanation panel, keep that input (including the splitting controls) visible.
+   Specificity deliberately exceeds the generic shell focus rule. */
+.sd-frame[data-presentation-focus="spectroscopy"] [data-testid="spectroscopy-workspace"][data-layout="wide"] .ss-frame { grid-template-columns:minmax(0,1fr); }
+.sd-frame[data-presentation-focus="spectroscopy"] [data-testid="spectroscopy-workspace"][data-layout="wide"] :is(.nm-root:not(.ir-root):not(.ms-root)[data-stage="step-6"], .ir-root[data-stage="ir-7"], .ir-root[data-stage="ir-8"], .ms-root[data-stage="ms-6"]) .ss-frame { grid-template-columns:minmax(0,1fr) clamp(220px,21%,290px); }
+.sd-frame[data-presentation-focus="spectroscopy"] [data-testid="spectroscopy-workspace"] :is(.nm-root:not(.ir-root):not(.ms-root)[data-stage="step-6"], .ir-root[data-stage="ir-7"], .ir-root[data-stage="ir-8"], .ms-root[data-stage="ms-6"]) .ss-frame > .ss-panel { display:flex; }
+.sd-frame[data-presentation-focus="spectroscopy"] [data-testid="spectroscopy-workspace"] :is(.nm-root:not(.ir-root):not(.ms-root)[data-stage="step-6"], .ir-root[data-stage="ir-7"], .ir-root[data-stage="ir-8"], .ms-root[data-stage="ms-6"]) .ss-frame .ss-teacher { display:none; }

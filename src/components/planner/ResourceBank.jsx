@@ -42,7 +42,7 @@ export default function ResourceBank({ items: allItems, loading, topicCode, sele
     <aside className="flex flex-col gap-2.5" data-testid="bank" aria-label="Resource bank">
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex overflow-hidden rounded-lg border border-[var(--color-line)]" role="group" aria-label="Browse by">{seg("topic", "By topic")}{seg("syllabus", "By syllabus")}</div>
-        {view === "syllabus" && !curriculumId && <select aria-label="Syllabus" value={syl} onChange={(e) => setSyl(e.target.value)} className="min-h-[44px] rounded-lg border border-[var(--color-line)] bg-[var(--color-paper)] px-2 text-sm">{SYLLABI.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>}
+        {view === "syllabus" && !curriculumId && <select aria-label="Syllabus" value={syl} onChange={(e) => setSyl(e.target.value)} className="elab-ui-field elab-ui-filter min-h-[44px] rounded-lg border border-[var(--color-line)] bg-[var(--color-paper)] px-2 text-sm">{SYLLABI.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>}
       </div>
       <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Type">
         {["All", ...KINDS].map((k) => <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className={`min-h-[44px] rounded-lg border px-3 text-sm font-semibold ${kind === k ? "border-[#1d5fd0] bg-[#eaf1ff] text-[#1d5fd0]" : "border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{k}</button>)}

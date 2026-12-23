@@ -144,6 +144,7 @@ export default function Step6Molecules() {
   );
   const strip = (
     <div className="ss-controlrow ss-controlrow--sub">
+      <div className="ss-pickwrap ss-pickwrap--strip"><MoleculePicker value={molecule.id} onChange={(id) => { a.setMolecule(id); if (id !== molecule.id) a.setSub("environments"); }} compact testId="molecule-picker" /></div>
       <ol className="ss-subnav" aria-label="Interpretation stages" data-testid="sub-nav">
         {SUBSTAGES.map((s, i) => {
           const Icon = SUB_ICON[s.id];
@@ -227,6 +228,7 @@ export default function Step6Molecules() {
         {state.coupled && (
           <p className="ss-note" data-testid="first-order-note">First-order assumptions: the signals are far apart compared with J, equivalent neighbours share one J, and each neighbouring set splits by n + 1. O–H splitting is not seen because of rapid exchange.</p>
         )}
+
         <div className="ss-btnrow">
           <button type="button" className="sim-btn ss-chipbtn" aria-pressed={state.spinStates} onClick={() => a.patch("mol", { spinStates: !state.spinStates })} data-testid="spin-states-toggle">Why? Neighbouring spin states</button>
           {state.coupled && <button type="button" className="sim-btn ss-chipbtn" onClick={() => setFocusTick((n) => n + 1)} disabled={!selId} data-testid="zoom-signal">Zoom to this signal</button>}
@@ -248,7 +250,6 @@ export default function Step6Molecules() {
   );
   return (
     <StepFrame step={6} viz={viz} strip={strip} teacher={teacherText} vizClass="ss-viz--mol">
-      <div className="ss-pickwrap ss-pickwrap--top"><MoleculePicker value={molecule.id} onChange={(id) => { a.setMolecule(id); if (id !== molecule.id) a.setSub("environments"); }} compact testId="molecule-picker" /></div>
       <p className="ss-subtitle" data-testid="sub-title">Stage {String.fromCharCode(97 + si)}: <b>{SUBSTAGES[si].label}</b> · {molecule.name} ({molecule.formula}) at {freq.toFixed(1)} MHz</p>
       {body}
     </StepFrame>

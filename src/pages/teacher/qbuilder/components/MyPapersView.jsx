@@ -1,15 +1,16 @@
-import { useState } from "react";
-import { FolderOpen, Copy, Trash2, FolderOutput, Upload, Loader2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { FolderOpen, Copy, Trash2, FolderOutput, Upload, Loader2, Search, X, FileText } from "lucide-react";
 import { useQBuilder } from "../context/QBuilderContext.jsx";
 import { calcTotalMarks, formatDateStamp } from "../lib/paperUtils.js";
 import { loadLegacyLocalPapers, loadLegacyDraftPaper, clearLegacyLocalPapers } from "../lib/storage.js";
 import { createPaper, addItem } from "../lib/paperService.js";
 import Card from "../../../../components/ui/Card.jsx";
 import Button from "../../../../components/ui/Button.jsx";
+import Badge from "../../../../components/ui/Badge.jsx";
 import EmptyStatePanel from "../../../../components/ui/EmptyStatePanel.jsx";
 
-export default function MyPapersView({ onOpenPaper }) {
-  const { myPapers, duplicateSavedPaper, deleteSavedPaper, loadPaperIntoDraft } = useQBuilder();
+export default function MyPapersView({ onOpenPaper, onBrowse }) {
+  const { myPapers, duplicateSavedPaper, deleteSavedPaper, loadPaperIntoDraft, draft, paperReady, paperBusy, loadingPaper } = useQBuilder();
   const [legacyPapers, setLegacyPapers] = useState(() => {
     const local = loadLegacyLocalPapers();
     const draft = loadLegacyDraftPaper();
@@ -18,9 +19,14 @@ export default function MyPapersView({ onOpenPaper }) {
   });
   const [importing, setImporting] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  const [search, setSearch] = useState("");
+  const [importError, setImportError] = useState("");
+  const filtered = useMemo(() => myPapers.filter((p) => (p.title ?? "").toLowerCase().includes(search.trim().toLowerCase())), [myPapers, search]);
+  const disabled = importing || !!paperBusy || !paperReady;
 
   async function handleImportLocalPapers() {
     setImporting(true);
+    setImportError("");
     try {
       for (const legacy of legacyPapers) {
         // Every question from an old local paper becomes a frozen
@@ -38,23 +44,19 @@ export default function MyPapersView({ onOpenPaper }) {
       setLegacyPapers([]);
       window.location.reload(); // simplest reliable way to refresh myPapers from the context's own load-on-mount logic
     } catch {
+      setImportError("Import did not finish. Check your saved papers before trying again.");
       setImporting(false);
     }
   }
 
-  if (myPapers.length === 0 && legacyPapers.length === 0) {
-    return (
-      <EmptyStatePanel
-        icon={FolderOutput}
-        title="No saved papers yet"
-        description="Build a paper in the Question Bank, then save it from the Paper Builder to see it here."
-      />
-    );
+  if (loadingPaper) return null;
+  if (myPapers.length === 0 && legacyPapers.length === 0 && paperReady) {
+    return <div className="grid gap-4"><EmptyStatePanel icon={FolderOutput} title="No saved papers yet" description="Build a paper from the Question Bank and save it to access it here."/><div className="text-center"><Button onClick={onBrowse}>Browse question bank</Button></div></div>;
   }
 
-  function handleOpen(paperId) {
-    loadPaperIntoDraft(paperId);
-    onOpenPaper();
+  async function handleOpen(paperId) {
+    if (draft.questions.length && !window.confirm("Open this saved paper in place of the current workspace? Your existing paper items remain stored.")) return;
+    if (await loadPaperIntoDraft(paperId)) onOpenPaper();
   }
 
   return (
@@ -66,34 +68,28 @@ export default function MyPapersView({ onOpenPaper }) {
             <p className="text-xs text-[var(--color-ink-faint)]">Import them so they're available from any device, or dismiss if you don't need them.</p>
           </div>
           <div className="flex gap-2">
-            <Button size="sm" onClick={handleImportLocalPapers} disabled={importing}>
+            <Button size="sm" onClick={handleImportLocalPapers} disabled={disabled}>
               {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Upload size={13} /> Import local papers</>}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setDismissed(true)} disabled={importing}>Dismiss</Button>
+            <Button size="sm" variant="ghost" onClick={() => setDismissed(true)} disabled={disabled}>Dismiss</Button>
           </div>
         </div>
       )}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {myPapers.map((paper) => (
-        <Card key={paper.id} className="flex flex-col gap-3 p-5">
-          <div>
-            <p className="text-base font-medium text-[var(--color-ink)]">{paper.title}</p>
-            <p className="text-xs text-[var(--color-ink-faint)]">{formatDateStamp(paper.created_at)}</p>
+      {importError && <p className="qb-alert" role="alert">{importError}</p>}
+      {myPapers.length > 0 && <div className="qb-bank-top"><div className="qb-search max-w-md"><Search size={17}/><input type="search" aria-label="Search saved papers" placeholder="Search saved papers" value={search} onChange={(e)=>setSearch(e.target.value)}/>{search&&<button type="button" className="qb-icon-button" aria-label="Clear search" onClick={()=>setSearch("")}><X size={15}/></button>}</div></div>}
+      {search && filtered.length===0 && <EmptyStatePanel icon={Search} title="No matching papers" description="Try another paper title."/>}
+      <div className="qb-result-grid">
+      {filtered.map((paper) => (
+        <Card key={paper.id} className="qb-question-card">
+          <div className="flex items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]"><FileText size={20}/></span>
+            <div className="min-w-0"><p className="text-base font-semibold text-[var(--color-ink)] break-words">{paper.title||"Untitled paper"}</p><p className="text-xs text-[var(--color-ink-soft)]">{formatDateStamp(paper.created_at)}</p></div>
           </div>
-          <div className="flex gap-4 text-sm text-[var(--color-ink-soft)]">
-            <span>{paper.questions.length} questions</span>
-            <span>{calcTotalMarks(paper.questions)} marks</span>
-          </div>
-          <div className="mt-1 flex flex-wrap gap-2 border-t border-[var(--color-line)] pt-3">
-            <button type="button" onClick={() => handleOpen(paper.id)} className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-line)] px-2.5 py-1.5 text-xs text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]">
-              <FolderOpen size={13} /> Open
-            </button>
-            <button type="button" onClick={() => duplicateSavedPaper(paper.id)} className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-line)] px-2.5 py-1.5 text-xs text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]">
-              <Copy size={13} /> Duplicate
-            </button>
-            <button type="button" onClick={() => deleteSavedPaper(paper.id)} className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-[var(--color-line)] px-2.5 py-1.5 text-xs text-[var(--color-amber)] hover:border-[var(--color-amber)]">
-              <Trash2 size={13} /> Delete
-            </button>
+          <div className="flex flex-wrap gap-2"><Badge tone="indigo">{paper.questions.length} questions</Badge><Badge tone="teal">{calcTotalMarks(paper.questions)} marks</Badge></div>
+          <div className="qb-card-actions">
+            <Button size="sm" disabled={disabled} onClick={()=>handleOpen(paper.id)}><FolderOpen size={15}/> Open</Button>
+            <Button size="sm" variant="secondary" disabled={disabled} onClick={()=>duplicateSavedPaper(paper.id)}><Copy size={15}/> Duplicate</Button>
+            <button type="button" className="qb-icon-button qb-icon-button--danger ml-auto" disabled={disabled} aria-label={`Delete ${paper.title}`} onClick={()=>{if(window.confirm("Delete this saved paper and its paper items?"))deleteSavedPaper(paper.id);}}><Trash2 size={16}/></button>
           </div>
         </Card>
       ))}

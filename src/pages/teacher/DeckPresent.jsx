@@ -1,46 +1,58 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { X, ChevronLeft, ChevronRight, StickyNote } from "lucide-react";
+import { X, ChevronLeft, ChevronRight, StickyNote, Maximize, Minimize, LayoutGrid } from "lucide-react";
 import { backToAdmin } from "../../lib/adminNavigation.jsx";
 import { useDeckUserId } from "../../lib/decks/useDeckUser.js";
 import { getDeck } from "../../lib/decks/deckService.js";
 import SlideView from "../../components/decks/SlideView.jsx";
 import Filmstrip from "../../components/decks/Filmstrip.jsx";
+import { usePresentationFullscreen } from "../../components/lesson-library/usePresentationFullscreen.js";
 import "../../components/decks/deck.css";
+import "../../styles/teacher-workspace.css";
 
+const control="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-[var(--deck-line)] px-3 text-sm font-medium disabled:opacity-40";
 export default function DeckPresent() {
-  const { deckId } = useParams(); const nav = useNavigate(); const location=useLocation(); const admin=location.pathname.startsWith("/admin/"); const exit=()=>admin?backToAdmin(nav,location,`/admin/decks/${deckId}`):((window.history.state?.idx??0)>0?nav(-1):nav("/teacher/teach",{replace:true})); const uid = useDeckUserId();
-  const [deck, setDeck] = useState(undefined); useEffect(() => { let on = true; getDeck(uid, deckId).then((d) => on && setDeck(d)); return () => { on = false; }; }, [uid, deckId]); const slides = deck?.slides ?? [];
-  const [i, setI] = useState(0); const [notes, setNotes] = useState(false); const [strip, setStrip] = useState(false);
-  const go = useCallback((n) => setI((v) => Math.max(0, Math.min(slides.length - 1, typeof n === "function" ? n(v) : n))), [slides.length]);
-  useEffect(() => {
-    const k = (e) => { if (e.target.closest?.("input,textarea,select,[contenteditable]")) return; if (e.key === "ArrowRight" || e.key === "PageDown") go((v) => v + 1); else if (e.key === "ArrowLeft" || e.key === "PageUp") go((v) => v - 1); else if (e.key === "Escape") exit(); };
-    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
-  }, [go, nav, location]);
-  if (deck === undefined) return <div className="p-10">Loading…</div>;
-  if (!deck) return <div className="p-10">Deck not found.</div>;
-  const s = slides[i];
-  return (
-    <div className="deck-theme deck-dark flex h-[100dvh] flex-col bg-[var(--deck-bg)] text-[var(--deck-ink)]" data-testid="deck-present">
-      <header className="flex items-center gap-3 px-4 py-2">
-        <button type="button" onClick={() => setStrip((v) => !v)} className="min-h-[44px] rounded-lg border border-[var(--deck-line)] px-3 text-sm" data-testid="deck-strip-toggle">Slides</button>
-        <span className="font-semibold">{deck.title}</span><span className="flex-1" />
-        <span className="text-sm text-[var(--deck-soft)]" data-testid="deck-counter">{i + 1} / {slides.length}</span>
-        <button type="button" onClick={() => setNotes((v) => !v)} aria-pressed={notes} className="flex min-h-[44px] items-center gap-1 rounded-lg border border-[var(--deck-line)] px-3 text-sm" data-testid="deck-notes-toggle"><StickyNote size={16} /> Notes</button>
-        <button type="button" onClick={exit} className="flex min-h-[44px] items-center gap-1 rounded-lg border border-[var(--deck-line)] px-3 text-sm" data-testid="deck-exit"><X size={16} /> Exit</button>
-      </header>
-      <div className="flex min-h-0 flex-1">
-        {strip && <Filmstrip slides={slides} index={i} onPick={go} />}
-        <main className="relative min-h-0 flex-1 overflow-auto" data-testid="deck-stage">
-          <div className={s?.type === "simulation" ? "h-full" : "h-full"}>{s && <SlideView key={s.id} slide={s} present scope={`present:${deck.id}`} />}</div>
-        </main>
-        {notes && <aside className="w-[280px] shrink-0 overflow-auto border-l border-[var(--deck-line)] bg-[var(--deck-panel)] p-4 text-sm leading-relaxed" data-testid="deck-notes">{s?.note || <span className="text-[var(--deck-soft)]">No notes for this slide.</span>}</aside>}
-      </div>
-      <footer className="flex items-center justify-between gap-3 px-4 py-3">
-        <button type="button" onClick={() => go(i - 1)} disabled={i === 0} className="flex min-h-[56px] min-w-[120px] items-center justify-center gap-2 rounded-xl border border-[var(--deck-line)] text-lg font-semibold disabled:opacity-40" data-testid="deck-back"><ChevronLeft /> Back</button>
-        <div className="flex gap-1.5" aria-hidden="true">{slides.map((x, k) => <i key={x.id} className={`h-2.5 w-2.5 rounded-full ${k === i ? "bg-white" : "bg-white/30"}`} />)}</div>
-        <button type="button" onClick={() => go(i + 1)} disabled={i === slides.length - 1} className="flex min-h-[56px] min-w-[140px] items-center justify-center gap-2 rounded-xl bg-white text-lg font-semibold text-[#14233a] disabled:opacity-40" data-testid="deck-next">Next <ChevronRight /></button>
-      </footer>
+  const { deckId }=useParams(); const nav=useNavigate(); const location=useLocation();
+  const admin=location.pathname.startsWith("/admin/");
+  const exit=useCallback(()=>admin?backToAdmin(nav,location,`/admin/decks/${deckId}`):((window.history.state?.idx??0)>0?nav(-1):nav("/teacher/teach",{replace:true})),[nav,admin,location,deckId]);
+  const uid=useDeckUserId();
+  const {stage,full,fullError,fullscreen}=usePresentationFullscreen();
+  const [result,setResult]=useState(null),[retry,setRetry]=useState(0);
+  const key=JSON.stringify([uid,deckId,retry]);
+  const current=result?.key===key?result:null;
+  const deck=current?.deck, slides=deck?.slides??[];
+  const [i,setI]=useState(0),[notes,setNotes]=useState(false),[strip,setStrip]=useState(false);
+  useEffect(()=>{let live=true;setI(0);getDeck(uid,deckId).then(deck=>{if(live)setResult({key,deck});}).catch(()=>{if(live)setResult({key,error:"This deck could not be loaded."});});return()=>{live=false;};},[uid,deckId,key]);
+  const go=useCallback(n=>setI(v=>Math.max(0,Math.min(slides.length-1,typeof n==="function"?n(v):n))),[slides.length]);
+  useEffect(()=>{
+    const k=e=>{if(e.target.closest?.('input,textarea,select,[contenteditable],iframe,[data-testid="deck-stage"] button'))return;
+      if(e.key==="ArrowRight"||e.key==="PageDown"){e.preventDefault();go(v=>v+1);}
+      else if(e.key==="ArrowLeft"||e.key==="PageUp"){e.preventDefault();go(v=>v-1);}
+      else if(e.key==="Escape"&&!document.fullscreenElement)exit();
+    };window.addEventListener("keydown",k);return()=>window.removeEventListener("keydown",k);
+  },[go,exit]);
+  const s=slides[i];
+  const narrow=()=>window.matchMedia("(max-width:767px)").matches;
+  return <div ref={stage} className="tw-present deck-theme deck-dark flex h-[100dvh] flex-col bg-[var(--deck-bg)] text-[var(--deck-ink)]" data-testid="deck-present">
+    <header className="flex items-center gap-2 border-b border-[var(--deck-line)]">
+      <button type="button" onClick={exit} className={control} data-testid="deck-exit"><X size={16}/> Exit</button>
+      <span className="min-w-0 flex-1 truncate text-sm font-semibold" title={deck?.title}>{deck?.title||"Teaching deck"}</span>
+      <button type="button" onClick={()=>{setStrip(v=>!v);if(narrow())setNotes(false);}} aria-pressed={strip} className={control} data-testid="deck-strip-toggle"><LayoutGrid size={16}/> Slides</button>
+      <button type="button" onClick={()=>{setNotes(v=>!v);if(narrow())setStrip(false);}} aria-pressed={notes} className={control} data-testid="deck-notes-toggle"><StickyNote size={16}/> Notes</button>
+      <button type="button" onClick={fullscreen} className={control} aria-label={full?"Exit full screen":"Full screen"} title={full?"Exit full screen":"Full screen"}>{full?<Minimize size={16}/>:<Maximize size={16}/>}<span className="hidden lg:inline">{full?"Exit full screen":"Full screen"}</span></button>
+    </header>
+    <div className="tw-present-stage">
+      {strip&&slides.length>0&&<div className="tw-deck-strip"><Filmstrip slides={slides} index={i} onPick={n=>{go(n);if(narrow())setStrip(false);}}/></div>}
+      <main className="relative min-h-0 min-w-0 flex-1 overflow-auto" data-testid="deck-stage">
+        {!current?<p role="status" className="grid h-full place-items-center">Loading deck…</p>:current.error?<div className="grid h-full place-content-center gap-3 text-center"><p role="alert">{current.error}</p><button className={control} onClick={()=>setRetry(n=>n+1)}>Retry</button></div>:!deck?<p className="grid h-full place-items-center">Deck not found.</p>:!s?<p className="grid h-full place-items-center">This deck has no slides yet.</p>:<div className="h-full"><SlideView key={s.id} slide={s} present scope={`present:${deck.id}`}/></div>}
+      </main>
+      {notes&&<aside className="tw-deck-notes shrink-0 overflow-auto border-l border-[var(--deck-line)] bg-[var(--deck-panel)] p-4 text-sm leading-relaxed" data-testid="deck-notes"><div className="mb-3 flex items-center justify-between font-semibold">Presenter notes<button className={control} onClick={()=>setNotes(false)} aria-label="Close notes"><X size={15}/></button></div>{s?.note||<span className="text-[var(--deck-soft)]">No notes for this slide.</span>}</aside>}
     </div>
-  );
+    {fullError&&<p role="status" className="px-3 text-xs text-white/75">{fullError}</p>}
+    <footer className="flex items-center justify-between border-t border-[var(--deck-line)]">
+      <button type="button" onClick={()=>go(i-1)} disabled={i===0||!slides.length} className={control} data-testid="deck-back"><ChevronLeft size={18}/> Back</button>
+      <div className="min-w-0 flex-1 max-w-[240px] text-center"><div className="text-xs tabular-nums text-[var(--deck-soft)]" data-testid="deck-counter">{slides.length?i+1:0} / {slides.length}</div><div className="tw-present-progress mt-1"><div style={{width:`${slides.length?(i+1)/slides.length*100:0}%`}}/></div></div>
+      <button type="button" onClick={()=>go(i+1)} disabled={i>=slides.length-1||!slides.length} className={control+" bg-white !text-[#14233a]"} data-testid="deck-next">Next <ChevronRight size={18}/></button>
+    </footer>
+  </div>;
 }

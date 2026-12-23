@@ -16,6 +16,7 @@ import ProtectedLibraryPage from "../../components/lesson-library/ProtectedLibra
 import { usePresentationFullscreen } from "../../components/lesson-library/usePresentationFullscreen.js";
 import SlideView from "../../components/decks/SlideView.jsx";
 import "../../components/decks/deck.css";
+import "../../styles/teacher-workspace.css";
 
 const TIMER_KEY = "planner:timer-hidden";
 const mmss = (s) => `${s < 0 ? "+" : ""}${Math.floor(Math.abs(s) / 60)}:${String(Math.abs(s) % 60).padStart(2, "0")}`;
@@ -36,7 +37,7 @@ export default function PresentClass() {
   const { planId } = useParams(); const navigate = useNavigate(); const uid = useDeckUserId(); const [q] = useSearchParams();
   const {stage,full,fullError,fullscreen}=usePresentationFullscreen();
   const [loadError,setLoadError]=useState("");
-  const [plan, setPlan] = useState(null); const [steps, setSteps] = useState(null); const [i, setI] = useState(0); const [list, setList] = useState(true); const [flash, setFlash] = useState(""); const [pack, setPack] = useState(false);
+  const [plan, setPlan] = useState(null); const [steps, setSteps] = useState(null); const [i, setI] = useState(0); const [list, setList] = useState(()=>window.matchMedia("(min-width:1024px)").matches); const [flash, setFlash] = useState(""); const [pack, setPack] = useState(false);
   const [secs, setSecs] = useState(0); const t0 = useRef(Date.now()); const [timerOff, setTimerOff] = useState(() => { try { return localStorage.getItem(TIMER_KEY) === "1"; } catch { return false; } });
   useEffect(() => {
     let on = true;setLoadError("");setSteps(null);
@@ -54,7 +55,8 @@ export default function PresentClass() {
   const n = steps?.length ?? 0;
   const leave = useCallback(() => navigate("/teacher/class-planner"), [navigate]);
   const go = useCallback((to) => setI((v) => Math.max(0, Math.min(n - 1, typeof to === "function" ? to(v) : to))), [n]);
-  const finish = useCallback(async () => { await markTaught(planId, todayIso()); leave(); }, [planId, leave]);
+  const finishing=useRef(false); const [saving,setSaving]=useState(false); const [finishError,setFinishError]=useState("");
+  const finish = useCallback(async () => { if(finishing.current)return; finishing.current=true;setSaving(true);setFinishError("");try{await markTaught(planId, todayIso());leave();}catch{setFinishError("Could not save lesson completion. Try again.");}finally{finishing.current=false;setSaving(false);}}, [planId, leave]);
   useEffect(() => {
     const k = (e) => { if (e.target.closest?.("input,textarea,select,[contenteditable],iframe")) return; if (e.key === "ArrowRight" || e.key === "PageDown") go((v) => v + 1); else if (e.key === "ArrowLeft" || e.key === "PageUp") go((v) => v - 1); else if (e.key.toLowerCase() === "l") setList((v) => !v); else if (e.key === "Escape" && !document.fullscreenElement) leave(); };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
@@ -69,7 +71,7 @@ export default function PresentClass() {
   const last = i >= n - 1;
 
   return (
-    <div ref={stage} className="deck-theme deck-dark flex h-[100dvh] flex-col bg-[var(--deck-bg)] text-[var(--deck-ink)]" data-testid="present-class">
+    <div ref={stage} className="tw-present deck-theme deck-dark flex h-[100dvh] flex-col bg-[var(--deck-bg)] text-[var(--deck-ink)]" data-testid="present-class">
       <header className="flex flex-wrap items-center gap-3 border-b border-[var(--deck-line)] px-4 py-2">
         <button type="button" onClick={leave} className="flex min-h-[44px] items-center gap-1 rounded-lg border border-[var(--deck-line)] px-3 text-sm" data-testid="pc-exit"><X size={16} /> Exit</button>
         {planClasses(plan).map((c) => <span key={c} className="hidden rounded-md bg-[#1b2b4a] px-2.5 py-1 text-[13px] font-bold text-[#8db4ff] sm:inline" data-testid="pc-class">{c}</span>)}
@@ -81,7 +83,7 @@ export default function PresentClass() {
         <button type="button" onClick={fullscreen} title={full?"Exit full screen":"Full screen"} aria-label={full?"Exit full screen":"Full screen"} className="min-h-[44px] rounded-lg border border-[var(--deck-line)] px-3">{full?<Minimize size={18}/>:<Maximize size={18}/>}</button>
         <button type="button" onClick={() => setList((v) => !v)} aria-pressed={list} aria-label={list ? "Hide the lesson list" : "Show the lesson list"} title="Lesson list (L)" className="min-h-[44px] rounded-lg border border-[var(--deck-line)] px-3" data-testid="pc-strip-toggle">{list ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}</button>
       </header>
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         <main className="relative min-h-0 flex-1 overflow-auto" data-testid="pc-stage" data-kind={s?.kind}>
           {!s && <p className="p-10 text-lg text-[var(--deck-soft)]">{loadError||"No classroom resources are available in this lesson."}</p>}
           {s?.kind === "library-page" && <ProtectedLibraryPage fileId={s.fileId} page={s.page} pageCount={s.pageCount} onPageChange={p=>go(i+p-s.page)}/>}
@@ -103,20 +105,21 @@ export default function PresentClass() {
           {s?.kind === "text" && <div className="flex h-full flex-col items-center justify-center gap-4 p-10 text-center"><p className="text-sm font-bold uppercase tracking-wide text-[var(--deck-soft)]">{s.blockType}</p><h2 className="max-w-3xl font-display text-4xl font-bold">{s.label}</h2>{s.body ? <p className="max-w-3xl whitespace-pre-line text-2xl leading-snug">{s.body}</p> : null}</div>}
         </main>
         {list && (
-          <nav className="w-[min(36vw,300px)] shrink-0 overflow-auto border-l border-[var(--deck-line)] p-3" aria-label="Today's lesson" data-testid="pc-outline">
+          <nav className="tw-present-outline w-[min(36vw,300px)] shrink-0 overflow-auto border-l border-[var(--deck-line)] p-3" aria-label="Today's lesson" data-testid="pc-outline">
             <p className="px-1 pb-2 text-xs font-bold uppercase tracking-widest text-[var(--deck-soft)]">Today’s lesson</p>
             <ol className="flex flex-col gap-2">{groups.map((g, k) => { const end = groups[k + 1]?.index ?? n; const cur = k === gi; const done = k < gi; const isFile = steps[g.index].kind === "file";
-              return <li key={g.blockId}><button type="button" onClick={() => go(g.index)} aria-current={cur ? "step" : undefined} data-testid="pc-item" data-state={cur ? "current" : done ? "done" : "next"} className={`flex min-h-[56px] w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${cur ? "border-[#4a76ff] bg-[#12203d]" : "border-[var(--deck-line)]"}`}>
+              return <li key={g.blockId}><button type="button" onClick={() => {go(g.index);if(window.matchMedia("(max-width:767px)").matches)setList(false);}} aria-current={cur ? "step" : undefined} data-testid="pc-item" data-state={cur ? "current" : done ? "done" : "next"} className={`flex min-h-[56px] w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${cur ? "border-[#4a76ff] bg-[#12203d]" : "border-[var(--deck-line)]"}`}>
                 <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${done ? "bg-green-600 text-white" : cur ? "bg-[#4a76ff] text-white" : "bg-[#1b2b4a]"}`}>{done ? <Check size={14} /> : k + 1}</span>
                 <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{g.title}</span><span className="block truncate text-xs text-[var(--deck-soft)]">{sub(g, steps, end)}</span></span>
                 {isFile && <span className="rounded-md bg-[#222f47] px-2 py-0.5 text-[11px] font-bold text-[#9fb0cf]">PRINT</span>}</button></li>; })}</ol>
           </nav>)}
       </div>
+      {finishError&&<p role="alert" className="px-4 py-1 text-xs text-amber-300">{finishError}</p>}
       {fullError&&<p role="status" className="px-4 text-xs text-white/75">{fullError}</p>}
       <footer className="flex items-center justify-between gap-3 border-t border-[var(--deck-line)] px-4 py-3">
         <button type="button" onClick={() => go(i - 1)} disabled={i === 0} className="flex min-h-[56px] min-w-[84px] sm:min-w-[120px] items-center justify-center gap-2 rounded-xl border border-[var(--deck-line)] text-lg font-semibold disabled:opacity-40" data-testid="pc-back"><ChevronLeft /> Back</button>
         <p className="text-sm text-[var(--deck-soft)]"><span data-testid="pc-counter">{n ? `${i + 1} / ${n}` : "0 / 0"}</span>{here ? <span className="hidden sm:inline"> · Item {gi + 1} of {groups.length}</span> : null}</p>
-        <button type="button" disabled={!n} onClick={() => (last ? finish() : go(i + 1))} className="flex min-h-[56px] min-w-[84px] sm:min-w-[140px] items-center justify-center gap-2 rounded-xl bg-[#2647C4] text-lg font-semibold text-white disabled:opacity-40" data-testid="pc-next">{last ? "Finish lesson" : <>Next <ChevronRight /></>}</button>
+        <button type="button" disabled={!n||saving} onClick={() => (last ? finish() : go(i + 1))} className="flex min-h-[56px] min-w-[84px] sm:min-w-[140px] items-center justify-center gap-2 rounded-xl bg-[#2647C4] text-lg font-semibold text-white disabled:opacity-40" data-testid="pc-next">{last ? (saving?"Saving…":"Finish lesson") : <>Next <ChevronRight /></>}</button>
       </footer>
     </div>
   );

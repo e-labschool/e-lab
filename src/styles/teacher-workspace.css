@@ -1,0 +1,37 @@
+/* Teacher workspace — token-aware, no global palette overrides. */
+.tw-secondary{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:42px;border:1px solid var(--color-control-line);border-radius:10px;padding:.5rem .9rem;background:var(--color-paper-raised);color:var(--color-ink);font-size:.85rem;font-weight:600;text-decoration:none}
+.tw-secondary:hover{border-color:var(--color-indigo);color:var(--color-indigo)}
+.tw-switch{width:fit-content;max-width:100%;padding:4px;border:1px solid var(--color-line);border-radius:13px;background:var(--color-paper-raised)}
+.tw-switch button{border-color:transparent!important;min-height:40px!important}
+.tw-switch button[aria-selected=true]{background:var(--color-indigo-soft);color:var(--color-indigo)}
+.tw-session{border:1px solid var(--color-line);border-radius:14px;background:var(--color-paper-raised);box-shadow:0 3px 12px rgba(25,40,70,.045)}
+.tw-search{display:flex;align-items:center;gap:.65rem;min-height:46px;padding:0 .85rem;border:1px solid var(--color-line);border-radius:11px;background:var(--color-paper-raised);color:var(--color-ink-soft)}
+.tw-search:focus-within{outline:2px solid var(--color-indigo);outline-offset:2px}
+.tw-search input{width:100%;min-width:0;min-height:44px;background:transparent;color:var(--color-ink);outline:none}
+.tw-search button{display:grid;place-items:center;min-width:32px;height:36px}
+.tw-library-nav{min-width:0}
+.tw-planner [data-testid="lesson-line"]{background:var(--color-paper-raised);border-color:var(--color-line);border-radius:14px;gap:12px}
+.tw-plan-search{min-height:44px;flex:1;max-width:320px;min-width:160px;padding:.55rem .8rem;background:var(--color-paper-raised);border:1px solid var(--color-line);border-radius:10px;color:var(--color-ink)}
+.tw-planner [data-testid="new-lesson"],.tw-planner [data-testid="ready-to-teach"]{min-height:94px;border-radius:14px}
+.tw-planner [data-testid="ready-to-teach"]{background:var(--color-paper-raised);border-color:var(--color-line)}
+.tw-planner [data-testid="ready-to-teach"]:hover{border-color:var(--color-indigo)}
+.tw-present{color-scheme:dark;min-width:0;overflow:hidden}
+.tw-present:fullscreen{width:100%;height:100dvh}
+.tw-present>header,.tw-present>footer{flex-shrink:0;padding:5px 10px;gap:8px}
+.tw-present>header button,.tw-present>footer button{min-height:40px;font-size:13px}
+.tw-present>footer button{min-width:0}
+.tw-present .tw-page-tools{padding-block:4px}
+.tw-present .tw-page-tools button{min-height:32px}
+.tw-present-stage{position:relative;min-width:0;min-height:0;flex:1;display:flex}
+.tw-deck-strip{display:flex;min-height:0;flex-shrink:0}
+.tw-deck-notes{width:min(27vw,300px);min-width:0}
+.tw-present-progress{height:4px;background:rgba(255,255,255,.16);overflow:hidden;border-radius:10px}
+.tw-present-progress>div{height:100%;background:#83b5ff;border-radius:10px;transition:width .16s}
+@media (min-width:1024px){.tw-library-nav{position:sticky;top:calc(var(--portal-header-height,64px) + 14px);max-height:calc(100dvh - var(--portal-header-height,64px) - 30px);overflow:auto;overscroll-behavior:contain}}
+@media(max-width:767px){.tw-deck-strip,.tw-deck-notes,.tw-present-outline{position:absolute!important;top:0;bottom:0;z-index:5;max-width:82vw;box-shadow:0 0 22px #0008;background:var(--deck-panel,#18243a)}.tw-deck-strip{left:0}.tw-deck-notes,.tw-present-outline{right:0;width:min(300px,82vw)!important}.tw-present>header{flex-wrap:wrap}.tw-present>header button{min-height:40px;padding-inline:8px}.tw-plan-search{max-width:100%;width:100%}}
+@media(max-height:540px){.tw-present>header,.tw-present>footer{padding-block:3px}.tw-present>header button,.tw-present>footer button{min-height:32px}.tw-present .tw-page-tools button{min-height:30px}}
+.tw-plan-workspace [data-testid="lesson-block"]>div{min-width:0;background:var(--color-paper-raised);border-color:var(--color-line)}
+.tw-plan-workspace [data-testid="lesson-block"] p{overflow-wrap:anywhere}
+.tw-plan-workspace input,.tw-plan-workspace select{min-width:0}
+.tw-schedule-dialog input,.tw-schedule-dialog select{min-width:0}
+@media(max-width:480px){.tw-schedule-dialog [data-testid="schedule-submit"]{min-width:0}.tw-session button,.tw-session a{max-width:100%}.tw-planner [data-testid="line-more"]+div{max-width:min(256px,75vw)}}

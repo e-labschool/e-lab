@@ -288,3 +288,20 @@
 .ea-root[data-layout="wide"] .ea-visualgrid > .mt-drawer[data-mech-focus="0"] {position:relative;inset:auto;width:100%;min-width:0;box-shadow:none;border:1px solid var(--ea-line);border-radius:12px;}
 .ea-root:not([data-layout="wide"]) .ea-visualgrid > .mt-drawer {width:100%;}
 .ea-check-buttons button,.ea-check-select select { min-height:44px; }
+
+/* Container-based layout: Learn may be narrow on a large desktop. */
+.ea-root[data-layout="medium"] .ea-main.has-left { grid-template-columns: minmax(170px, 24%) minmax(0,1fr); }
+.ea-root[data-layout="medium"] .ea-main.has-left.tray-closed { grid-template-columns: 56px minmax(0,1fr); }
+.ea-root[data-layout="narrow"] .ea-main.has-left,
+.ea-root[data-layout="narrow"] .ea-main.has-left.tray-closed {
+  grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(340px,1fr); overflow-y: auto;
+}
+.ea-root[data-layout="narrow"] .ea-main > :is(.le-learnlist,.le-tray) { max-height: 180px; overflow: auto; }
+.ea-root[data-layout="narrow"] .ea-ws { grid-template-rows: minmax(340px,1fr) auto; }
+.ea-root[data-layout="narrow"] .ea-stagewrap { min-height: 340px; }
+.ea-root[data-layout="narrow"] .ea-main .le-tray-scroll { flex-direction: row; overflow-x: auto; }
+.ea-root[data-layout="narrow"] .ea-main .le-tile { min-width: 160px; }
+.ea-root:not([data-layout="wide"]) .ea-tabs { flex-basis: 100%; order: 3; justify-content: flex-start; }
+.ea-root:not([data-layout="wide"]) .ea-tab { padding: 5px 11px; min-height: 36px; }
+.ea-root[data-viewport="0"][data-layout="narrow"] { height: auto; min-height: 650px; grid-template-rows: auto auto auto; overflow: visible; }
+.ea-root[data-viewport="0"][data-layout="narrow"] .ea-main { overflow: visible; }

@@ -1,6 +1,7 @@
+import LoadingState from "../ui/LoadingState.jsx";
 import { useMemo, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
-import { Search, Folder, ChevronRight, Loader2, FolderOpen, X } from "lucide-react";
+import { Search, Folder, ChevronRight, FolderOpen, X } from "lucide-react";
 import FolderTree from "./FolderTree.jsx";
 import ResourceRow from "./ResourceRow.jsx";
 import EmptyStatePanel from "../ui/EmptyStatePanel.jsx";
@@ -21,7 +22,7 @@ const inputBase = "rounded-md border border-[var(--color-line)] bg-[var(--color-
  * accessPolicy (invisible while everything is free).
  */
 export default function ResourceBrowser({
-  role, resources, resourcesLoading = false, resourcesError = null, initialFolderRef = null, redirectIfUnknown = null,
+  role, resources, resourcesLoading = false, resourcesError = null, initialFolderRef = null, redirectIfUnknown = null, assignedResourceRef = null,
   emptyTitle = "Resources will be added here soon.", emptyDescription, accessConfig = null,
 }) {
   const { folders, tree, loading: foldersLoading, source } = useResourceFolders(role);
@@ -84,6 +85,15 @@ export default function ResourceBrowser({
       />
     );
   };
+  // A classroom reference uses the exact same audience/level-filtered rows and
+  // folder/access-policy checks as the resource browser. It cannot grant access.
+  if (assignedResourceRef) {
+    const assigned = resources.find(r => r.id === assignedResourceRef);
+    return <section className="elab-ui-panel rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-4" aria-label="Assigned resource">
+      <h2 className="mb-3 text-lg font-semibold text-[var(--color-ink)]">Assigned resource</h2>
+      {loading ? <LoadingState compact label="Loading resource" /> : resourcesError ? <p role="alert">Could not load the assigned resource. Please try again.</p> : assigned ? <ul className="m-0 p-0">{rowFor(assigned)}</ul> : <EmptyStatePanel icon={FolderOpen} title="Resource unavailable" description="This resource is no longer available to your account. Ask your teacher for help."/>}
+    </section>;
+  }
   const nothing = view.folders.length === 0 && view.files.length === 0;
 
   return (
@@ -147,7 +157,7 @@ export default function ResourceBrowser({
           )}
 
           {loading ? (
-            <div className="mt-16 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-[var(--color-ink-faint)]" /></div>
+            <LoadingState className="mt-16" label="Loading resources" />
           ) : nothing ? (
             <div className="mt-6">
               {searching

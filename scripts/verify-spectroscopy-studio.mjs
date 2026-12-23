@@ -57,7 +57,7 @@ for (const [w, h] of SIZES) {
   const text = async (sel) => (await p.locator(sel).first().evaluate((el) => el.innerText ?? el.textContent)).replace(/\s+/g, " ").trim();
   const attr = async (sel, a) => p.locator(sel).first().getAttribute(a);
   const setRange = (sel, v) => p.locator(sel).first().evaluate((el, val) => { const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value"); d.set.call(el, String(val)); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }, v);
-  const goStep = async (n) => { await p.click(T(`step-${n}`)); await sleep(500); };
+  const goStep = async (n) => { if (await p.locator(T("compact-step-select")).isVisible()) await p.locator(T("compact-step-select")).selectOption(String(n)); else await p.click(T(`step-${n}`)); await sleep(500); };
   const waitFor = async (fn, ms = 7000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch { /* retry */ } await sleep(150); } return false; };
   const geom = async (label) => {
     const m = await p.evaluate(() => {
@@ -401,17 +401,17 @@ if (!ONLY || ONLY.includes("1366x768")) {
   console.log("reduced motion 1366x768");
   const { ctx, p, errs } = await open(1366, 768, { reducedMotion: "reduce" });
   const attr = async (sel, a) => p.locator(sel).first().getAttribute(a);
-  await p.click(T("step-1")); await p.click(T("show-sample")); await sleep(300);
+  if (await p.locator(T("compact-step-select")).isVisible()) await p.locator(T("compact-step-select")).selectOption("1"); else await p.click(T("step-1")); await p.click(T("show-sample")); await sleep(300);
   check(Number(await attr(T("sample-state"), "data-progress")) >= 0.99, "reduced motion: the sample transition should jump to its end");
   await sleep(500); check((await attr(T("three-canvas"), "data-motion")) === "static", "reduced motion: step 1 proton models must not spin");
-  await p.click(T("step-2")); await p.click(T("apply-field")); await sleep(300);
+  if (await p.locator(T("compact-step-select")).isVisible()) await p.locator(T("compact-step-select")).selectOption("2"); else await p.click(T("step-2")); await p.click(T("apply-field")); await sleep(300);
   check(Number(await attr(T("levels-diagram"), "data-p")) >= 0.99, "reduced motion: Apply B0 should jump to its end");
   await sleep(600); { const a0 = await attr(T("three-canvas"), "data-prec-angle"); await sleep(500); check((await attr(T("three-canvas"), "data-motion")) === "static" && (await attr(T("three-canvas"), "data-prec-angle")) === a0 && a0 !== null, "reduced motion: step 2 must not precess or spin, but still draw the alpha / beta arrows"); }
   { const pxl = await p.locator(T("three-canvas")).screenshot(); check(pxl.length > 20000, "reduced motion: step 2 canvas should still show the static arrows"); }
-  await p.click(T("step-3")); await sleep(300); { const w0 = await p.locator(T("rf-wave-line")).getAttribute("points"); await sleep(500); check((await p.locator(T("rf-wave-line")).getAttribute("points")) === w0, "reduced motion: the RF wave must be still"); check((await p.locator(T("moment-arrow")).count()) === 1 && (await p.locator(T("level-alpha")).count()) === 1, "reduced motion: step 3 must keep its arrows and labels"); }
-  await p.click(T("step-5")); await p.click(T("transform-btn")); await sleep(300);
+  if (await p.locator(T("compact-step-select")).isVisible()) await p.locator(T("compact-step-select")).selectOption("3"); else await p.click(T("step-3")); await sleep(300); { const w0 = await p.locator(T("rf-wave-line")).getAttribute("points"); await sleep(500); check((await p.locator(T("rf-wave-line")).getAttribute("points")) === w0, "reduced motion: the RF wave must be still"); check((await p.locator(T("moment-arrow")).count()) === 1 && (await p.locator(T("level-alpha")).count()) === 1, "reduced motion: step 3 must keep its arrows and labels"); }
+  if (await p.locator(T("compact-step-select")).isVisible()) await p.locator(T("compact-step-select")).selectOption("5"); else await p.click(T("step-5")); await p.click(T("transform-btn")); await sleep(300);
   check((await attr(T("signal-graph"), "data-mode")) === "freq", "reduced motion: the transform should jump to the spectrum");
-  await p.click(T("step-4")); await p.click(T("next-stage")); await sleep(300);
+  if (await p.locator(T("compact-step-select")).isVisible()) await p.locator(T("compact-step-select")).selectOption("4"); else await p.click(T("step-4")); await p.click(T("next-stage")); await sleep(300);
   check(Number(await attr(T("instrument-view"), "data-progress")) >= 0.99, "reduced motion: the instrument operation should jump to its end");
   check(errs.length === 0, `reduced motion: console errors: ${errs.slice(0, 3).join(" | ")}`);
   await ctx.close();

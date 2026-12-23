@@ -1,3 +1,4 @@
+import "../../../styles/student-workspace.css";
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useParams, useNavigate, useBlocker } from "react-router-dom";
 import { Flag, Loader2, Calculator as CalculatorIcon, Sigma, AlertTriangle, Maximize, Table2, BookOpen, Clock } from "lucide-react";
@@ -278,6 +279,7 @@ export default function ChallengeSession() {
     blocker.proceed?.();
   }
 
+  const [navigatorOpen,setNavigatorOpen]=useState(false);
   if (loading) return <div className="flex min-h-screen items-center justify-center bg-[var(--color-paper)]"><ELabLoader /></div>;
   if (error) return <p className="p-10 text-center text-sm text-[var(--color-coral)]">{error}</p>;
   if (!challenge || !current) {
@@ -301,9 +303,9 @@ export default function ChallengeSession() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--color-paper)]">
+    <div className="sw-assessment flex min-h-screen flex-col bg-[var(--color-paper)]">
       {/* Top assessment toolbar */}
-      <header className="sticky top-0 z-30 border-b border-[var(--color-line)] bg-[var(--color-paper)]/95 px-4 py-2.5 backdrop-blur">
+      <header className="sw-assessment-toolbar sticky top-0 z-30 border-b border-[var(--color-line)] bg-[var(--color-paper)]/95 px-4 py-2.5 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold text-[var(--color-ink)]">e-Lab Challenge</p>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -326,29 +328,30 @@ export default function ChallengeSession() {
             question panel itself stays calm/light — reduces stimulation on the
             content that actually matters, per the assessment-calm requirement,
             without losing the "strongly contrasting" panel this brief asks for. */}
-        <aside className="w-full shrink-0 border-b border-[#1B2436] bg-[#0B1220] p-4 lg:w-[220px] lg:border-b-0 lg:border-r">
+        <aside className="sw-assessment-side w-full shrink-0 border-b border-[#1B2436] bg-[#0B1220] p-4 lg:w-[220px] lg:border-b-0 lg:border-r">
           <div className="flex items-center gap-2 text-[#8C97B8]">
             <Clock size={15} />
             <span className="text-xs font-semibold uppercase tracking-wide">Time Remaining</span>
           </div>
           {remainingSeconds != null ? (
-            <p role="timer" aria-live="polite" className={`mt-1 font-mono text-3xl font-bold ${remainingSeconds < 60 ? "text-[#E0917E]" : "text-white"}`}>
+            <p role="timer" aria-live="polite" className={`sw-timer-value mt-1 font-mono text-3xl font-bold ${remainingSeconds < 60 ? "text-[#E0917E]" : "text-white"}`}>
               {formatClock(remainingSeconds)}
             </p>
           ) : (
-            <p className="mt-1 text-sm text-[#8C97B8]">Untimed</p>
+            <p className="sw-timer-value mt-1 text-sm text-[#8C97B8]">Untimed</p>
           )}
 
-          <div className="mt-4 flex items-center justify-between text-xs text-[#8C97B8]">
+          <button type="button" className="sw-nav-toggle items-center gap-1 rounded-md border border-white/20 px-3 py-2 text-xs font-semibold text-white" aria-expanded={navigatorOpen} aria-controls="assessment-question-grid" onClick={()=>setNavigatorOpen(v=>!v)}>Questions ({answeredCount}/{questions.length})</button>
+          <div className="sw-navigation-label mt-4 flex items-center justify-between text-xs text-[#8C97B8]">
             <span className="font-semibold uppercase tracking-wide">Question Navigation</span>
           </div>
-          <div className="mt-2 grid grid-cols-5 gap-1.5 lg:grid-cols-4">
+          <div id="assessment-question-grid" data-open={navigatorOpen} className="sw-question-nav mt-2 grid grid-cols-5 gap-1.5 lg:grid-cols-4">
             {rows.map((r, i) => {
               const isAnswered = answers[r.question_id] != null && answers[r.question_id] !== "" && !(Array.isArray(answers[r.question_id]?.atoms) && !answers[r.question_id].atoms.length && !answers[r.question_id].note);
               const isFlagged = flagged.has(r.question_id);
               return (
                 <button
-                  key={r.question_id} type="button" onClick={() => goTo(i)}
+                  key={r.question_id} type="button" onClick={() => {goTo(i);setNavigatorOpen(false);}}
                   aria-current={i === index ? "true" : undefined}
                   aria-label={`Question ${i + 1}${isAnswered ? ", answered" : ", unanswered"}${isFlagged ? ", flagged" : ""}`}
                   title={`Question ${i + 1}${isAnswered ? " \u2014 answered" : " \u2014 unanswered"}${isFlagged ? " \u2014 flagged" : ""}`}
@@ -365,7 +368,7 @@ export default function ChallengeSession() {
             })}
           </div>
 
-          <div className="mt-4 rounded-md border border-white/10 bg-white/5 p-3 text-xs text-[#8C97B8]">
+          <div className="sw-count-card mt-4 rounded-md border border-white/10 bg-white/5 p-3 text-xs text-[#8C97B8]">
             <p className="font-semibold text-white">{questions.length} Questions</p>
             <p className="mt-1">Answered {answeredCount}</p>
             <p>Unanswered {unansweredCount}</p>
@@ -377,20 +380,20 @@ export default function ChallengeSession() {
 
           <button
             type="button" onClick={() => setConfirmMode("end")}
-            className="mt-4 w-full rounded-md border border-white/15 px-3 py-2 text-xs font-semibold text-[#8C97B8] hover:border-[#E0917E] hover:text-[#E0917E]"
+            className="sw-end-challenge mt-4 w-full rounded-md border border-white/15 px-3 py-2 text-xs font-semibold text-[#8C97B8] hover:border-[#E0917E] hover:text-[#E0917E]"
           >
             End Challenge
           </button>
         </aside>
 
         {/* CENTRAL — the question itself, comfortably wide but never full-bleed */}
-        <main className="mx-auto w-full max-w-[880px] flex-1 px-4 py-6 sm:py-8">
-          <div className="mb-3 flex items-center justify-between text-xs text-[var(--color-ink-faint)]">
+        <main className="mx-auto min-w-0 w-full max-w-[1000px] flex-1 px-4 py-6 sm:py-8">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-ink-faint)]">
             <span>{challenge.topic_codes.join(" + ")}</span>
             <span>Question {index + 1} of {questions.length}</span>
           </div>
 
-          <div className="rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-6 shadow-[0_1px_2px_rgba(20,30,80,0.05),0_4px_14px_-4px_rgba(20,30,80,0.08)] sm:p-8">
+          <div className="sw-question-card rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-6 shadow-[0_1px_2px_rgba(20,30,80,0.05),0_4px_14px_-4px_rgba(20,30,80,0.08)] sm:p-8">
             <QuestionRenderer
               question={current}
               questionNumber={index + 1}
@@ -400,8 +403,8 @@ export default function ChallengeSession() {
             />
           </div>
 
-          <div className="mt-4 flex items-center justify-between">
-            <button type="button" onClick={toggleFlag} className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-medium ${flagged.has(currentRow.question_id) ? "border-[var(--color-amber)] bg-[var(--color-amber-soft)] text-[var(--color-amber)]" : "border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <button type="button" onClick={toggleFlag} aria-pressed={flagged.has(currentRow.question_id)} className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-medium ${flagged.has(currentRow.question_id) ? "border-[var(--color-amber)] bg-[var(--color-amber-soft)] text-[var(--color-amber)]" : "border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
               <Flag size={14} /> {flagged.has(currentRow.question_id) ? "Flagged" : "Flag Question"}
             </button>
             <div className="flex items-center gap-2.5">

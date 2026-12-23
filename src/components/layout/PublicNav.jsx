@@ -69,6 +69,7 @@ function AuthControls({ onNavigate, stacked = false }) {
 }
 
 export default function PublicNav() {
+  const { user } = useAuth();
   const items = useNavItems();
   const location = useLocation();
   const navigate = useNavigate();
@@ -94,8 +95,8 @@ export default function PublicNav() {
         <CurriculaMenu />
       </nav>
       <div className="flex items-center gap-2">
-        <ThemeToggle />
-        <div className="hidden xl:block"><AuthControls /></div>
+        {!user && <ThemeToggle />}
+        <div className={user ? "" : "hidden xl:block"}><AuthControls /></div>
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="public-mobile-menu" aria-label={open ? "Close menu" : "Open menu"}
           className="rounded-md p-2 text-[var(--color-ink)] hover:bg-[var(--color-line)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-indigo)] xl:hidden">
           {open ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
@@ -107,7 +108,7 @@ export default function PublicNav() {
             <CurriculaMenu stacked onNavigate={() => setOpen(false)} />
             {items.map((it) => <Link key={it.label} to={it.to} onClick={(e) => onItemClick(e, it.to)} className={`${linkCls} py-2.5`}>{it.label}</Link>)}
           </nav>
-          <div className="mt-3 border-t border-[var(--color-line)] pt-3"><AuthControls stacked onNavigate={() => setOpen(false)} /></div>
+          {!user && <div className="mt-3 border-t border-[var(--color-line)] pt-3"><AuthControls stacked onNavigate={() => setOpen(false)} /></div>}
         </div>
       )}
     </>

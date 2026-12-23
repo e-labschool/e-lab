@@ -16,7 +16,7 @@ import "../components/auth/signup.css";
 import { classifySignUp, savePending, loadPending, clearPending } from "../lib/signupFlow.js";
 
 const inputClasses =
-  "w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2.5 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-faint)] focus:border-[var(--color-indigo)] focus:outline-none focus:ring-2 focus:ring-[var(--color-indigo)]/30";
+  "elab-ui-field elab-ui-filter w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2.5 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-faint)] focus:border-[var(--color-indigo)] focus:outline-none focus:ring-2 focus:ring-[var(--color-indigo)]/30";
 const labelClasses = "mb-1.5 block text-xs font-medium text-[var(--color-ink-soft)]";
 
 function PasswordInput({ id, value, onChange, autoComplete, placeholder, inputRef }) {
@@ -149,8 +149,9 @@ export default function AuthPage() {
 
   return (
     <>
+      <section className="auth-signin-backdrop">
       <Container className="flex min-h-[calc(100vh-4rem)] items-center justify-center py-12">
-      <div className="w-full max-w-md rounded-lg border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-8 shadow-sm">
+      <div className="auth-signin-card w-full max-w-md rounded-lg border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-6 sm:p-8 shadow-sm">
         <div className="flex flex-col items-center text-center">
           <Wordmark />
           <h1 className="mt-5 font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)]">
@@ -203,6 +204,7 @@ export default function AuthPage() {
         </div>
       </div>
       </Container>
+      </section>
       <CopyrightNotice />
     </>
   );

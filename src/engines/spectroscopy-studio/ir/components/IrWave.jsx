@@ -1,10 +1,10 @@
 /**
- * The incoming infrared wave (stage 3): the electric field of a travelling wave approaching the molecule from the left and leaving it on the right, weaker by
- * the fraction the molecule absorbs. The molecule itself is drawn by the 3D scene laid over the middle of this SVG. The number of cycles across the picture
+ * The incoming infrared wave (stage 3): the electric field of a travelling wave approaching the molecule from the left and leaving it on the right, illustratively weaker when
+ * the normalised relative absorption response increases. The molecule itself is drawn by the 3D scene laid over the middle of this SVG. The number of cycles across the picture
  * grows with the wavenumber (wavelength = 1 / wavenumber): that is the only thing the slider changes about the wave.
  */
 export default function IrWave({ nu, absorbed = 0, phase = 0, width = 600, height = 200, state = "off" }) {
-  const W = Math.max(200, width); const H = Math.max(110, height); const cy = H * 0.5; const A = Math.min(H * 0.3, 46);
+  const W = Math.max(200, width); const H = Math.max(110, height); const cy = H * 0.5; const A = Math.min(H * 0.30, 62);
   const cycles = Math.max(1.2, Math.min(11, nu / 380)); const lambda = W / cycles;
   const mid0 = W * 0.38; const mid1 = W * 0.62; const ramp = W * 0.05;
   const speed = 130; // px per second
@@ -18,8 +18,10 @@ export default function IrWave({ nu, absorbed = 0, phase = 0, width = 600, heigh
       <path d={out} fill="none" stroke={tCol} strokeWidth="3" strokeLinejoin="round" opacity={0.55 + 0.45 * (1 - absorbed)} data-testid="ir-wave-out" />
       <path d={`M${W * 0.25 - 14},${H - 12} h28 m-8,-6 l8,6 l-8,6`} fill="none" stroke="#fb923c" strokeWidth="2.2" />
       <text x={W * 0.25 + 22} y={H - 8} className="ss-svgtext ss-svgtext--sm">travelling IR wave</text>
-      <text x="10" y="16" className="ss-svgtext ss-svgtext--b">Infrared radiation {Math.round(nu)} cm⁻¹</text>
-      <text x={W - 10} y="16" textAnchor="end" className="ss-svgtext ss-svgtext--sm" data-testid="wave-out-label">{absorbed > 0.5 ? "weaker after the molecule (absorbed)" : "leaves almost unchanged"}</text>
+      <text x="10" y="16" className="ss-svgtext ss-svgtext--b">Incoming IR</text>
+      <text x={W - 10} y="16" textAnchor="end" className="ss-svgtext ss-svgtext--b">Outgoing IR</text>
+      <text x="10" y="30" className="ss-svgtext ss-svgtext--sm">{Math.round(nu)} cm⁻¹</text>
+      <text x={W - 10} y="30" textAnchor="end" className="ss-svgtext ss-svgtext--sm" data-testid="wave-out-label">{absorbed > 0.5 ? "Weaker (schematic)" : "Little attenuation"}</text>
     </svg>
   );
 }

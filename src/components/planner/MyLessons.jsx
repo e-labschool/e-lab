@@ -62,7 +62,7 @@ export default function MyLessons({ plans, folders, reload }) {
         {shown.length === 0 ? <p className="rounded-xl border border-dashed border-[var(--color-line)] p-8 text-center text-sm text-[var(--color-ink-faint)]">No lessons here yet. Use “New lesson”, then Save it into this folder.</p> : (
           <ul className="flex flex-col gap-2">
             {shown.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3" data-testid="lesson-row">
+              <li key={p.id} className="elab-ui-panel flex flex-wrap items-center gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3" data-testid="lesson-row">
                 <button type="button" role="checkbox" aria-checked={!!ticked[p.id]} aria-label={`Select ${p.title}`} data-testid="lesson-tick" onClick={() => setTicked((t) => ({ ...t, [p.id]: !t[p.id] }))} className="flex h-11 w-9 items-center justify-center"><span className={`flex h-5 w-5 items-center justify-center rounded border text-xs font-bold ${ticked[p.id] ? "border-[#1d5fd0] bg-[#1d5fd0] text-white" : "border-[var(--color-line)]"}`}>{ticked[p.id] ? "✓" : ""}</span></button>
                 <div className="min-w-[200px] flex-1">
                   <p className="text-sm font-bold text-[var(--color-ink)]">{p.title}</p>
@@ -74,7 +74,7 @@ export default function MyLessons({ plans, folders, reload }) {
                 <div className="relative">
                   <button type="button" className={btn} aria-label={`More for ${p.title}`} aria-expanded={menu === p.id} onClick={() => setMenu(menu === p.id ? null : p.id)} data-testid="lesson-more"><MoreHorizontal size={17} /></button>
                   {menu === p.id && (
-                    <div role="menu" className="absolute right-0 z-20 mt-1 w-56 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-1 shadow-lg">
+                    <div role="menu" className="elab-ui-menu absolute right-0 z-20 mt-1 w-56 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-1 shadow-lg">
                       {[["Duplicate", () => guard(async () => { await duplicateClassPlan(p.id, { title: `${p.title} (copy)`, plannedDate: null }); say("Duplicated"); })],
                         ["Copy to another class", () => setDialog({ kind: "copy", plan: p })], ["Move to a folder", () => setDialog({ kind: "move", plan: p })], ["Copy to ManageBac", () => copyMb(p)], ["Delete", () => setAsking({ kind: "deleteLessons", ids: [p.id], name: p.title })]].map(([l, fn]) => (
                         <button key={l} role="menuitem" type="button" onClick={() => { setMenu(null); fn(); }} className="flex min-h-[44px] w-full items-center rounded-lg px-3 text-left text-sm hover:bg-black/5">{l}</button>))}
@@ -102,7 +102,7 @@ export default function MyLessons({ plans, folders, reload }) {
 }
 
 function Shell({ label, children, onClose, testid }) {
-  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}><div role="dialog" aria-label={label} data-testid={testid} onClick={(e) => e.stopPropagation()} className="w-full max-w-sm rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">{children}</div></div>;
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}><div role="dialog" aria-label={label} data-testid={testid} onClick={(e) => e.stopPropagation()} className="elab-ui-dialog w-full max-w-sm rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">{children}</div></div>;
 }
 const inp = "min-h-[44px] w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 text-sm";
 function AskDialog({ ask, onClose, onGo }) {

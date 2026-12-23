@@ -23,7 +23,7 @@ export function Strip() {
     </div>
   );
 }
-export function Panel() {
+export function Panel({ hidePathway = false } = {}) {
   const { molId, seed, n, selPath, track } = useMsShallow((s) => ({ molId: s.molId, seed: s.seed, n: s.n, selPath: s.selPath, track: s.track }));
   const exp = buildExperiment({ molId, seed, n }); const cur = effectivePath(exp, selPath, track); const path = exp.sim.pathById[cur];
   const tally = exp.outcomeTally; const M = exp.spec.byMz[exp.spec.mMz];
@@ -39,7 +39,7 @@ export function Panel() {
       </ul>
       {mine && <p className="ss-prompt" data-testid="my-outcome">Tracked molecule {m.label}: {mine}.</p>}
       <p className="ss-note" data-testid="population-note">{POPULATION_NOTE}</p>
-      <PathwayDetail exp={exp} mz={path.mz} title={`Pathway to m/z ${path.mz}: ${exp.cat[path.mz].label}`} />
+      {!hidePathway && <PathwayDetail exp={exp} mz={path.mz} title={`Pathway to m/z ${path.mz}: ${exp.cat[path.mz].label}`} />}
       <p data-testid="s3-weak"><b>Why can the molecular ion be weak or missing?</b> A molecular ion that has a very easy way to break (a weak bond, or a very stable fragment such as CH₃CO⁺) fragments quickly, so few survive to be detected. Here M⁺• is {Math.round(M.rel)} % of the base peak; in some compounds, such as many alcohols and highly branched alkanes, it is tiny or absent.</p>
       <Key compact />
     </>
@@ -51,3 +51,14 @@ export const TEACHER = (
     <p><b>Which pathways are shown?</b> Only routes that are standard textbook processes for this molecule and whose products match the m/z of a peak in the spectrum; the scripts check the atom bookkeeping (charged mass + neutral mass = parent mass). α-cleavage is the usual route for ketones and alcohols; the charge ends up on whichever fragment can stabilise it better. Rearrangements (McLafferty) are not offered because they are not possible for these molecules.</p>
   </>
 );
+
+/** Same verified pathway as the small panel, with a full-size demonstration. */
+export function Closeup() {
+  const { molId, seed, n, selPath, track } = useMsShallow((s) => ({ molId: s.molId, seed: s.seed, n: s.n, selPath: s.selPath, track: s.track }));
+  const exp = buildExperiment({ molId, seed, n });
+  const path = exp.sim.pathById[effectivePath(exp, selPath, track)];
+  return <div className="ms-closeup" data-testid="fragment-closeup">
+    <PathwayDetail exp={exp} mz={path.mz} title={`Fragmentation · m/z ${path.mz}`} testId="closeup-pathway" />
+    <p className="ms-closeup-note">The same starting molecular ion can produce different charged fragments. Select another pathway below to follow a different outcome.</p>
+  </div>;
+}

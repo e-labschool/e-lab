@@ -20,7 +20,17 @@ const SNAP = 0.92; // a release this close to the end completes the step (a drag
 const QI = [0, 0, 0, 1]; const BOUNDS = [9, 5, 5]; const YLO = -3.6; const MAX_ATOMS = 90;
 const clampV = (p) => [Math.max(-BOUNDS[0], Math.min(BOUNDS[0], p[0])), Math.max(YLO, Math.min(BOUNDS[1], p[1])), Math.max(-BOUNDS[2], Math.min(BOUNDS[2], p[2]))];
 const clone = (x) => JSON.parse(JSON.stringify(x));
-const SPOTS = [[0, -0.4, 0], [-5.4, 2.4, 0], [5.4, 2.4, 0], [0, 3.6, 0], [-5.6, -2.4, 0], [5.6, -2.4, 0], [0, -3.2, 0], [-3.2, 3.8, 0], [3.2, 3.8, 0]];
+// Conservative visual footprint, including the rendered atom radius. Use
+// connected/engaged groups rather than only molecule origin points.
+const footprint = (points) => {
+  const centre = [0, 1, 2].map((i) => (Math.min(...points.map(p => p[i])) + Math.max(...points.map(p => p[i]))) / 2);
+  return { centre, radius: Math.max(...points.map(p => Math.hypot(...sub(p, centre)))) + 0.65 };
+};
+const placementCandidates = [[0, 0, 0]];
+for (let x = -7; x <= 7; x += 0.5) for (let y = -3.5; y <= 3.5; y += 0.5) {
+  if (x || y) placementCandidates.push([x, y, 0]);
+}
+placementCandidates.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]) || b[1] - a[1] || b[0] - a[0]);
 export const KIND_LABEL = { protonation: "Protonation of the alkene", halonium: "Halonium ion formation", capture: "Attack on the carbocation", opening: "Ring opening (anti attack)", transfer: "Proton transfer" };
 
 export class Scene {
@@ -36,9 +46,27 @@ export class Scene {
     const prefix = `m${++this.uid}.`; const inst = instantiate(template(key), prefix); this.graph = { ...this.graph, atoms: [...this.graph.atoms, ...inst.atoms], bonds: [...this.graph.bonds, ...inst.bonds] };
     const body = { id: `body${this.uid}`, atoms: inst.atoms.map((a) => a.id), pos: [...pos], quat: [...quat], local: inst.local, tag: tag ?? key }; this.bodies.set(body.id, body); this._f = null; this._dg = null; this.notify(); return body.id;
   }
-  /** A free place on the canvas for a tapped tile. */
-  freeSpot() { const cs = [...this.bodies.values()].map((b) => b.pos); return SPOTS.find((s) => cs.every((c) => Math.hypot(c[0] - s[0], c[1] - s[1]) > 3.4)) ?? [(this.uid % 5) * 2 - 4, 4.2, 0]; }
-  canAdd() { return this.graph.atoms.length < MAX_ATOMS; }
+  /** Place a new species without colliding with existing visual footprints.
+   * A first tap uses the centre. Drops are honoured if clear; later taps
+   * search outward from the centre. Engaged complexes count as occupied too.
+   * Return null rather than falling back to an already occupied point. */
+  findPlacement(key, requested = null) {
+    if (!this.canAdd(key)) return null;
+    const shape = footprint(Object.values(template(key).coords));
+    const co = this.frame.coords;
+    const groups = [...this.bodies.values()].map(b => b.atoms).concat(this.cxs.map(cx => cx.plan.atoms));
+    const occupied = groups.map(ids => ids.map(id => co[id]).filter(Boolean)).filter(ps => ps.length).map(footprint);
+    const safe = (p) => {
+      const c = add(p, shape.centre);
+      return occupied.every(o => Math.hypot(c[0] - o.centre[0], c[1] - o.centre[1]) >= shape.radius + o.radius + 0.35);
+    };
+    if (requested?.length === 3 && requested.every(Number.isFinite)) {
+      const p = [Math.max(-7, Math.min(7, requested[0])), Math.max(-3.5, Math.min(3.5, requested[1])), 0];
+      if (safe(p)) return p;
+    }
+    return placementCandidates.find(safe)?.slice() ?? null;
+  }
+  canAdd(key) { return this.graph.atoms.length + (key ? template(key).graph.atoms.length : 1) <= MAX_ATOMS; }
   bodyOfAtom(id) { for (const b of this.bodies.values()) if (b.atoms.includes(id)) return b; return null; }
   entryOfAtom(id) { return this.cxs.findIndex((e) => e.plan.atoms.includes(id)); }
   removeBody(id) { const b = this.bodies.get(id); if (!b) return; const s = new Set(b.atoms); this.graph = { ...this.graph, atoms: this.graph.atoms.filter((a) => !s.has(a.id)), bonds: this.graph.bonds.filter((x) => !s.has(x.a) && !s.has(x.b)) }; this.bodies.delete(id); this._f = null; this._dg = null; this.notify(); }

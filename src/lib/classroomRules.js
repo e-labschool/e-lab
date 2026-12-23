@@ -13,7 +13,7 @@ export function assignmentLinkProblem(path) {
   const p = String(path ?? "").trim();
   if (!p.startsWith("/") || p.startsWith("//")) return "The link must be a page inside e-Lab, starting with /";
   if (/\s/.test(p) || p.length > 300) return "That link is not valid.";
-  if (/^\/(admin|auth)(\/|$)/.test(p)) return "Choose a student page (for example /student/simulations).";
+  if (!/^\/student\/(learn|simulations|solve|resources|progress|classes)(?:\/[A-Za-z0-9_-]+)*\/?$/.test(p)) return "Choose a student page (for example /student/simulations).";
   return null;
 }
 
@@ -21,8 +21,8 @@ export function linkFor(kind, ref) {
   switch (kind) {
     case "simulation": return `/student/simulations/${ref}`;
     case "lesson": return `/student/learn/${ref}`;
-    case "practice": return "/student/solve";
-    case "resource": return "/student/resources";
+    case "practice": return ref === "new" ? "/student/solve/new" : "/student/solve";
+    case "resource": return ref ? `/student/resources/assigned-${ref}` : "/student/resources";
     default: return String(ref ?? "");
   }
 }
@@ -64,4 +64,11 @@ export function studentOverview(assignments, roster, progress, now = new Date())
     return { student: r, cells, done: cells.filter((c) => c.status === "done").length, overdue: cells.filter((c) => c.status === "overdue").length, total: assignments.length };
   });
   return rows.sort((a, b) => b.overdue - a.overdue || a.done - b.done || String(a.student.full_name).localeCompare(String(b.student.full_name)));
+}
+
+// The assignment stores only an existing resource ID in its internal route.
+export const RESOURCE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function assignedResourceId(categoryId) {
+  const match = /^assigned-(.+)$/.exec(categoryId || "");
+  return match && RESOURCE_ID.test(match[1]) ? match[1].toLowerCase() : null;
 }

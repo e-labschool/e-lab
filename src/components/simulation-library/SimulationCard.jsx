@@ -23,7 +23,7 @@ export default function SimulationCard({ entry, to, actionLabel = "Open", favour
   const meta = [code, entry.topic].filter(Boolean).join(" · ");
 
   return (
-    <article className={`group relative flex flex-col overflow-hidden rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] shadow-[0_1px_2px_rgba(20,30,80,0.05)] transition-shadow ${live ? "hover:shadow-[0_6px_18px_-6px_rgba(20,30,80,0.25)]" : "opacity-90"}`} data-sim-id={entry.id} data-live={live ? "true" : "false"}>
+    <article className={`sim-library-card group relative flex h-full flex-col overflow-hidden rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] shadow-[0_1px_2px_rgba(20,30,80,0.05)] transition-shadow ${live ? "hover:shadow-[0_6px_18px_-6px_rgba(20,30,80,0.25)]" : "opacity-90"}`} data-sim-id={entry.id} data-live={live ? "true" : "false"}>
       <div className="relative">
         <SimulationThumb id={entry.id} src={live ? entry.thumbnail : null} label={entry.label} />
         <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
@@ -41,7 +41,7 @@ export default function SimulationCard({ entry, to, actionLabel = "Open", favour
             onClick={() => onToggleFavourite(entry.id)}
             aria-pressed={favourite}
             aria-label={favourite ? `Remove ${entry.label} from favourites` : `Add ${entry.label} to favourites`}
-            className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#12161C] shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2647C4] focus-visible:ring-offset-1"
+            className="absolute right-2 top-2 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#12161C] shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2647C4] focus-visible:ring-offset-1"
           >
             <Star size={16} aria-hidden="true" className={favourite ? "fill-[#C96A21] text-[#C96A21]" : ""} />
           </button>
@@ -57,7 +57,7 @@ export default function SimulationCard({ entry, to, actionLabel = "Open", favour
         <div className="mt-auto flex items-center justify-between gap-2 pt-2 text-xs text-[var(--color-ink-faint)]">
           <span className="min-w-0 truncate" title={meta}>{meta}</span>
           {live ? (
-            <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--color-ink)]" aria-hidden="true">{actionLabel} <ArrowRight size={13} /></span>
+            <span className="sim-library-action inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--color-ink)]" aria-hidden="true">{actionLabel} <ArrowRight size={13} /></span>
           ) : (
             <span className="shrink-0 font-medium">Coming soon</span>
           )}

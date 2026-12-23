@@ -31,13 +31,13 @@ const REGION_LABEL = { reservoir: "sample reservoir", inlet: "sample inlet", "in
 export const regionLabel = (r) => REGION_LABEL[r] ?? r;
 
 /** The ONE persistent simulation workspace: the whole instrument is always in the picture, the camera and the emphasis follow the stage. */
-export default function JourneyScene({ exp, stage, t, started, fired = true, analyser, V, B, plan, showCharges, showLabels, track, cmp, selMz, onSelectMolecule, onWorld }) {
+export default function JourneyScene({ exp, stage, t, started, fired = true, analyser, V, B, plan, showCharges, showLabels, track, cmp, selMz, onSelectMolecule, onWorld, wholeInstrument = false }) {
   const [ref, size] = useBox({ w: 800, h: 360 });
   const reduced = useReducedMotion();
   const tall = size.w / size.h < 1.18 && size.w < 760;
   const world = useMemo(() => makeWorld({ tall, analyser }), [tall, analyser]);
   useEffect(() => { onWorld?.(world); }, [world]); // eslint-disable-line react-hooks/exhaustive-deps
-  const target = useMemo(() => fitCamera(cameraRect(world, stage), size.w, size.h), [world, stage, size.w, size.h]);
+  const target = useMemo(() => fitCamera(cameraRect(world, wholeInstrument ? 6 : stage), size.w, size.h), [world, stage, size.w, size.h, wholeInstrument]);
   const cam = useCamera(target, reduced); const k = cam.k || target.k;
   const gid = "jr";
   const cat = exp.cat; const geo = exp.sim.geo;
@@ -49,7 +49,7 @@ export default function JourneyScene({ exp, stage, t, started, fired = true, ana
   const fs = (px) => px / k;
   return (
     <div ref={ref} className="ms-scene ms-jscene" data-testid="journey-scene">
-      <svg width={size.w} height={size.h} viewBox={`${cam.x} ${cam.y} ${cam.w} ${cam.h}`} className="ms-journey-svg" role="group" data-testid="journey-svg" data-stage={stage} data-analyser={analyser} data-mode={tall ? "tall" : "wide"} data-t={stageT.toFixed(2)}
+      <svg width={size.w} height={size.h} viewBox={`${cam.x} ${cam.y} ${cam.w} ${cam.h}`} className="ms-journey-svg" role="group" data-testid="journey-svg" data-camera={wholeInstrument ? "whole" : "stage"} data-stage={stage} data-analyser={analyser} data-mode={tall ? "tall" : "wide"} data-t={stageT.toFixed(2)}
         aria-label={`Mass spectrometer, ${analyser === "tof" ? "time-of-flight analyser" : "magnetic-sector analyser"}. Stage ${stage} of 6. Illustrative, not to scale.`}>
         <GlyphGradients id={gid} />
         <Instrument world={world} stage={stage} k={k} V={V} B={Bnow} exp={exp} cat={cat} analyser={analyser} showLabels={showLabels} arcs={stage >= 4 && analyser === "sector"} selMz={selMz} />

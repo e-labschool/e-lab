@@ -2,120 +2,60 @@ import { useState } from "react";
 import { Eye, Copy, Check, Plus, Pencil, Trash2, ChevronDown, ChevronUp } from "lucide-react";
 import Card from "../../../../components/ui/Card.jsx";
 import Badge from "../../../../components/ui/Badge.jsx";
+import Button from "../../../../components/ui/Button.jsx";
 import { getQuestionMarks } from "../../../../data/questions/schema.js";
 import { getCurriculumCode } from "../lib/paperUtils.js";
+import { ScientificText } from "../../../../lib/scientificContent.jsx";
 
-export default function QuestionCard({
-  question,
-  inDraft,
-  onPreview,
-  onAddToPaper,
-  onEditCopy,
-  onEdit,
-  onDelete,
-}) {
+export default function QuestionCard({question, inDraft, addDisabled = false, onPreview, onAddToPaper, onEditCopy, onEdit, onDelete}) {
   const [markschemeOpen, setMarkschemeOpen] = useState(false);
+  const [addError, setAddError] = useState(false);
+  async function add() {
+    setAddError(false);
+    try { if (!(await onAddToPaper())) setAddError(true); }
+    catch { setAddError(true); }
+  }
   const marks = getQuestionMarks(question);
   const hasParts = Array.isArray(question.parts) && question.parts.length > 0;
   const hasVisual = question.stimulus && question.stimulus.type !== "text";
-
+  const stem = question.questionText ?? "";
+  const difficultyTone = { Easy:"green", Medium:"amber", Hard:"coral", Challenge:"violet" }[question.difficulty] ?? "neutral";
+  const markschemeAvailable = hasParts ? question.parts.some((p) => p.markscheme) : !!question.markscheme;
   return (
-    <Card className={`flex flex-col gap-3 p-5 transition-colors ${inDraft ? "border-[var(--color-teal)]/50" : ""}`}>
-      <div className="flex items-start justify-between gap-3">
-        <span className="inline-flex items-center rounded-md bg-[var(--color-indigo-soft)] px-2 py-0.5 font-mono text-xs font-medium text-[var(--color-indigo)]">
-          {getCurriculumCode(question)}
-        </span>
-        <div className="flex gap-1.5">
+    <Card as="article" className="qb-question-card" data-added={inDraft}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge tone="indigo">{getCurriculumCode(question)}</Badge>
+          {question.level && <Badge>{question.level}</Badge>}
           {hasVisual && <Badge tone="teal">Visual</Badge>}
           {question.status && question.status !== "published" && <Badge tone="amber">{question.status}</Badge>}
-          {question.isCustom && <Badge tone="indigo">Custom</Badge>}
+          {question.isCustom && <Badge tone="violet">Custom</Badge>}
         </div>
+        <Badge tone="teal">{marks} {marks === 1 ? "mark" : "marks"}</Badge>
       </div>
-
-      <p className="whitespace-pre-line text-sm text-[var(--color-ink)]">
-        {question.questionText.length > 140 ? `${question.questionText.slice(0, 140)}\u2026` : question.questionText}
-        {hasParts && <span className="ml-1 text-xs text-[var(--color-ink-faint)]">({question.parts.length} parts)</span>}
-      </p>
-
-      {question.questionType === "MCQ" && Array.isArray(question.options) && (
-        <ul className="flex flex-col gap-1 text-xs text-[var(--color-ink-soft)]">
-          {question.options.map((opt) => (
-            <li key={opt.id}>{opt.id}. {opt.text}</li>
-          ))}
-        </ul>
-      )}
-
-      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--color-ink-faint)]">
-        <span>{question.paper}</span>
-        <span>&middot;</span>
-        <span className="font-medium text-[var(--color-ink-soft)]">{marks} mark{marks === 1 ? "" : "s"}</span>
-        <span>&middot;</span>
-        <span>{question.difficulty}</span>
-        <span>&middot;</span>
-        <span>{question.questionType}</span>
-        <span>&middot;</span>
-        <span>{question.level}</span>
-      </div>
-
-      <button
-        type="button"
-        onClick={() => setMarkschemeOpen((v) => !v)}
-        className="inline-flex w-fit items-center gap-1 text-xs text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]"
-      >
-        {markschemeOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />} View Markscheme
+      <div className="qb-meta"><span>{question.paper}</span><span aria-hidden="true">·</span><span>{question.questionType}</span>{question.difficulty && <Badge tone={difficultyTone}>{question.difficulty}</Badge>}</div>
+      <p className="qb-question-stem"><ScientificText text={stem.length > 260 ? `${stem.slice(0,260)}…` : stem} />{hasParts && <span className="ml-1 text-xs text-[var(--color-ink-soft)]">({question.parts.length} parts)</span>}</p>
+      {question.questionType === "MCQ" && Array.isArray(question.options) && <ul className="grid gap-1.5 text-sm text-[var(--color-ink-soft)]">
+        {question.options.map((opt) => <li key={opt.id} className="flex items-start gap-2"><span className="font-semibold text-[var(--color-ink)]">{opt.id}.</span><span className="min-w-0"><ScientificText text={opt.text}/></span></li>)}
+      </ul>}
+      <button type="button" aria-expanded={markschemeOpen} onClick={() => setMarkschemeOpen((v) => !v)} className="inline-flex w-fit items-center gap-1.5 py-1 text-xs font-semibold text-[var(--color-indigo)]">
+        {markschemeOpen ? <ChevronUp size={14}/> : <ChevronDown size={14}/>} {markschemeOpen ? "Hide" : "View"} markscheme
       </button>
-      {markschemeOpen && (
-        <div className="rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] p-3 text-xs text-[var(--color-ink-soft)]">
-          {hasParts ? (
-            <div className="flex flex-col gap-2">
-              {question.parts.map((part, i) => (
-                <div key={part.id ?? i}>
-                  <p className="font-medium text-[var(--color-ink)]">({part.id ?? String.fromCharCode(97 + i)}) &mdash; {part.marks} mark{part.marks === 1 ? "" : "s"}</p>
-                  <p className="whitespace-pre-line">{part.markscheme}</p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="whitespace-pre-line">{question.markscheme}</p>
-          )}
-        </div>
-      )}
-
-      <div className="mt-1 flex flex-wrap items-center gap-2 border-t border-[var(--color-line)] pt-3">
-        <button type="button" onClick={onPreview} className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-line)] px-2.5 py-1.5 text-xs text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]">
-          <Eye size={13} /> Preview
-        </button>
-
-        {onAddToPaper && (
-          <button
-            type="button"
-            onClick={onAddToPaper}
-            disabled={inDraft}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed ${
-              inDraft ? "border-[var(--color-teal)] text-[var(--color-teal)]" : "border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]"
-            }`}
-          >
-            {inDraft ? <Check size={13} /> : <Plus size={13} />} {inDraft ? "Added" : "Add"}
-          </button>
-        )}
-
-        {onEditCopy && (
-          <button type="button" onClick={onEditCopy} className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-line)] px-2.5 py-1.5 text-xs text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]">
-            <Copy size={13} /> Edit Copy
-          </button>
-        )}
-
-        {onEdit && (
-          <button type="button" onClick={onEdit} className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-line)] px-2.5 py-1.5 text-xs text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]">
-            <Pencil size={13} /> Edit
-          </button>
-        )}
-
-        {onDelete && (
-          <button type="button" onClick={onDelete} className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-[var(--color-line)] px-2.5 py-1.5 text-xs text-[var(--color-amber)] hover:border-[var(--color-amber)]">
-            <Trash2 size={13} /> Delete
-          </button>
-        )}
+      {markschemeOpen && <div className="rounded-[10px] border border-[var(--color-line)] bg-[var(--color-paper)] p-3 text-sm text-[var(--color-ink-soft)]">
+        {!markschemeAvailable ? <p>Markscheme is not available in this view.</p> : hasParts ?
+          <div className="grid gap-3">{question.parts.map((part,i) => <div key={part.id ?? i}>
+            <p className="font-semibold text-[var(--color-ink)]">({part.id ?? String.fromCharCode(97+i)}) — {part.marks} {part.marks === 1 ? "mark" : "marks"}</p>
+            <p className="whitespace-pre-line"><ScientificText text={part.markscheme || "Not available"} /></p>
+          </div>)}</div> : <p className="whitespace-pre-line"><ScientificText text={question.markscheme}/></p>}
+      </div>}
+      {addError && !inDraft && <p className="text-xs text-[var(--color-coral)]" role="alert">Question not added. Please try again.</p>}
+      <div className="qb-card-actions">
+        {onAddToPaper && (inDraft ? <span className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-teal-soft)] px-3 py-2 text-sm font-semibold text-[var(--color-teal)]"><Check size={15}/> Added</span> :
+          <Button size="sm" onClick={add} disabled={addDisabled}><Plus size={15}/> Add to paper</Button>)}
+        <Button size="sm" variant="secondary" onClick={onPreview}><Eye size={15}/> Preview</Button>
+        {onEditCopy && <Button size="sm" variant="ghost" onClick={onEditCopy}><Copy size={15}/> Edit copy</Button>}
+        {onEdit && <Button size="sm" variant="ghost" onClick={onEdit}><Pencil size={15}/> Edit</Button>}
+        {onDelete && <button type="button" className="qb-icon-button qb-icon-button--danger ml-auto" aria-label="Delete custom question" onClick={onDelete}><Trash2 size={16}/></button>}
       </div>
     </Card>
   );

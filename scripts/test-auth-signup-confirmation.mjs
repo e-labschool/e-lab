@@ -707,9 +707,11 @@ for (const role of ["student","teacher"]) test(role + " welcome dashboard shares
     await waitForPortal(()=>text("#home-title")==="Welcome, Ebenezer!");
     assert.equal(text("#home-title"),"Welcome, Ebenezer!");
   }
-  await click($('[aria-label="Switch to dark mode"]'));
+  assert.equal(text(".portal-subject-trigger"),"Chemistry");
+  await click($('[aria-label="Account menu"]'));
+  await click(button("Dark"));
   assert.ok(document.documentElement.classList.contains("dark"));
-  await click($('[aria-label="Switch to light mode"]'));
+  await click(button("Light"));
   assert.ok(!document.documentElement.classList.contains("dark"));
   await unmount();
 });

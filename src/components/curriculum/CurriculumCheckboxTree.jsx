@@ -52,7 +52,7 @@ function Checkbox({ state, onClick, accentBg }) {
 }
 
 export default function CurriculumFilterTree({ selectedCodes, onChange, counts = {} }) {
-  const [expandedUnits, setExpandedUnits] = useState(() => new Set());
+  const [expandedUnits, setExpandedUnits] = useState(() => new Set(SECTIONS.flatMap(section=>section.units.filter(u=>u.subtopics.some(s=>selectedCodes.includes(s.code))).map(u=>u.unitCode))));
 
   function toggleUnitExpanded(unitCode) {
     setExpandedUnits((prev) => {

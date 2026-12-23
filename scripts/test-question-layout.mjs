@@ -63,8 +63,16 @@ t("stemColumns: spans, order, phone order", () => {
 t("LEGACY IDENTITY: student QuestionRenderer is byte-identical for every existing question shape", () => {
   for (const q of LEGACY_QUESTIONS) assert.equal(student(q), snap.student[q.id], q.id);
 });
-t("LEGACY IDENTITY: teacher preview modal is byte-identical", () => {
-  for (const q of LEGACY_QUESTIONS) assert.equal(modal(q), snap.modal[q.id], q.id);
+t("premium teacher preview keeps existing question stems, options, parts and visuals", () => {
+  for (const q of LEGACY_QUESTIONS) {
+    const doc = parse(modal(q));
+    assert.ok(doc.querySelector("dialog"));
+    assert.ok(doc.body.textContent.includes(q.questionText), q.id + " stem");
+    if (q.options) assert.equal(doc.querySelectorAll("li").length, q.options.length, q.id+" options");
+    for (const part of q.parts ?? []) assert.ok(doc.body.textContent.includes(part.questionText), q.id+" part");
+    if (q.stimulus?.type === "image") assert.ok(doc.querySelector("img"));
+    if (q.stimulus?.type === "table") assert.ok(doc.querySelector("table"));
+  }
 });
 t("LEGACY IDENTITY: printed paper preview is byte-identical", () => {
   assert.equal(renderToStaticMarkup(h(PP, { draft: LEGACY_DRAFT, totalMarks: 5 })), snap.paper);

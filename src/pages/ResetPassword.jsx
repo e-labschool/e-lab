@@ -54,7 +54,7 @@ export default function ResetPassword() {
             <label className="mb-1 block text-xs font-medium text-[var(--color-ink-soft)]" htmlFor="new-password">New password</label>
             <input
               id="new-password" type="password" required minLength={8} autoComplete="new-password"
-              className="w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 text-sm text-[var(--color-ink)] focus:border-[var(--color-indigo)] focus:outline-none focus:ring-2 focus:ring-[var(--color-indigo)]/30"
+              className="elab-ui-field elab-ui-filter w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 text-sm text-[var(--color-ink)] focus:border-[var(--color-indigo)] focus:outline-none focus:ring-2 focus:ring-[var(--color-indigo)]/30"
               value={password} onChange={(e) => setPassword(e.target.value)}
             />
           </div>
@@ -62,7 +62,7 @@ export default function ResetPassword() {
             <label className="mb-1 block text-xs font-medium text-[var(--color-ink-soft)]" htmlFor="confirm-password">Confirm new password</label>
             <input
               id="confirm-password" type="password" required autoComplete="new-password"
-              className="w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 text-sm text-[var(--color-ink)] focus:border-[var(--color-indigo)] focus:outline-none focus:ring-2 focus:ring-[var(--color-indigo)]/30"
+              className="elab-ui-field elab-ui-filter w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 text-sm text-[var(--color-ink)] focus:border-[var(--color-indigo)] focus:outline-none focus:ring-2 focus:ring-[var(--color-indigo)]/30"
               value={confirm} onChange={(e) => setConfirm(e.target.value)}
             />
           </div>

@@ -60,13 +60,13 @@ for (const mode of MODES) for (const [w, h] of SIZES) {
   const text = async (sel) => (await p.locator(sel).first().innerText()).replace(/\s+/g, " ").trim();
   const attr = (sel, a) => p.locator(sel).first().getAttribute(a);
   const count = (sel) => p.locator(sel).count();
-  const goStage = async (n) => { await click(T(`step-${n}`), 700); };
+  const goStage = async (n) => { if (await p.locator(T("compact-step-select")).isVisible()) { await p.locator(T("compact-step-select")).selectOption(String(n)); await sleep(700); } else await click(T(`step-${n}`), 700); };
   const setRange = (sel, v) => p.locator(sel).first().evaluate((el, val) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, String(val)); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }, v);
   const stageCheck = async (n, label = "") => {
     const g = await geom(p); const t = `${tag} stage ${n}${label}`;
     check(g.hx <= 1, `${t}: horizontal page overflow ${g.hx}px`); check(g.clipped.length === 0, `${t}: controls outside the workspace: ${g.clipped.join(", ")}`);
     check(g.covered.length === 0, `${t}: controls covered by other elements: ${g.covered.join(", ")}`);
-    check(g.jw[0] > 250 && g.jw[1] > 250, `${t}: journey workspace too small ${g.jw}`); check(g.svg[0] > 200 && g.svg[1] > 100, `${t}: scene too small ${g.svg}`); check(g.spec[0] > 150 && g.spec[1] > 50, `${t}: spectrum too small ${g.spec}`);
+    check(g.jw[0] > 250 && g.jw[1] > 250, `${t}: journey workspace too small ${g.jw}`); check(g.svg[0] > 200 && g.svg[1] > 100, `${t}: scene too small ${g.svg}`); if (n >= 3) check(g.spec[0] > 150 && g.spec[1] > 50, `${t}: spectrum too small ${g.spec}`);
     check((await count(T("instrument-overview"))) === (n === 6 ? 0 : 1), `${t}: instrument overview ${n === 6 ? "must be hidden at stage 6 (it shrank to an unreadable strip, BS-34)" : "missing"}`);
   };
 
@@ -103,7 +103,7 @@ for (const mode of MODES) for (const [w, h] of SIZES) {
   // reduced motion
   if (w === 1440) { const rm = await open(w, h, "newtab", { reducedMotion: "reduce" }); await goStageRM(rm.p); await rm.ctx.close(); }
 }
-async function goStageRM(p) { await p.click(T("step-3")); await sleep(800); const t = Number(await p.locator(T("journey-workspace")).getAttribute("data-t")); const d = Number(await p.locator(T("journey-workspace")).getAttribute("data-duration")); check(t >= d - 0.05, `reduced motion: stage 3 is at its end state at once (${t}/${d})`); }
+async function goStageRM(p) { if (await p.locator(T("compact-step-select")).isVisible()) await p.locator(T("compact-step-select")).selectOption("3"); else await p.click(T("step-3")); await sleep(800); const t = Number(await p.locator(T("journey-workspace")).getAttribute("data-t")); const d = Number(await p.locator(T("journey-workspace")).getAttribute("data-duration")); check(t >= d - 0.05, `reduced motion: stage 3 is at its end state at once (${t}/${d})`); }
 
 await browser.close(); if (server) server.kill();
 console.log(`\n${checks} checks, ${problems.length} problem(s)`); if (problems.length) { console.log(problems.join("\n")); process.exit(1); }

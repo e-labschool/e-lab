@@ -40,6 +40,8 @@ function hydrateItems(items, versionsById) {
       const snapshot = versionsById[item.question_version_id] ?? {};
       return {
         id: snapshot.id, topicCode: snapshot.topic_code, topicTitle: snapshot.topic_title,
+        syllabusSection: snapshot.curriculum_section, topic: snapshot.unit_title,
+        subtopic: snapshot.topic_code?.replace(/^[A-Z]/, ""),
         level: snapshot.level, paper: snapshot.paper, questionType: snapshot.question_type,
         difficulty: snapshot.difficulty, marks: item.marks_override ?? snapshot.marks,
         commandTerms: snapshot.command_terms ?? [], questionText: snapshot.question_content,
@@ -136,15 +138,15 @@ export async function createPaper({ title = "Untitled paper", paper = null, leve
 }
 
 export async function updatePaperMeta(paperId, patch) {
-  if (!supabase) return;
-  const { error } = await supabase.from("question_papers").update(patch).eq("id", paperId);
-  if (error) throw error;
+  if (!supabase) throw new Error("Not connected to Supabase.");
+  const { data, error } = await supabase.from("question_papers").update(patch).eq("id", paperId).select("id").single();
+  if (error || !data) throw error || new Error("Paper update was not confirmed.");
 }
 
 export async function deletePaper(paperId) {
-  if (!supabase) return;
-  const { error } = await supabase.from("question_papers").delete().eq("id", paperId);
-  if (error) throw error;
+  if (!supabase) throw new Error("Not connected to Supabase.");
+  const { data, error } = await supabase.from("question_papers").delete().eq("id", paperId).select("id").single();
+  if (error || !data) throw error || new Error("Paper deletion was not confirmed.");
 }
 
 /** A real, independent copy — its own paper row and its own item rows,
@@ -202,19 +204,31 @@ export async function addItem(paperId, { position, questionVersionId = null, cus
 }
 
 export async function removeItem(paperItemId) {
-  if (!supabase) return;
-  const { error } = await supabase.from("question_paper_items").delete().eq("id", paperItemId);
-  if (error) throw error;
+  if (!supabase) throw new Error("Not connected to Supabase.");
+  const { data, error } = await supabase.from("question_paper_items").delete().eq("id", paperItemId).select("id").single();
+  if (error || !data) throw error || new Error("Item deletion was not confirmed.");
 }
 
 export async function updateItemMarksOverride(paperItemId, marksOverride) {
-  if (!supabase) return;
-  const { error } = await supabase.from("question_paper_items").update({ marks_override: marksOverride }).eq("id", paperItemId);
-  if (error) throw error;
+  if (!supabase) throw new Error("Not connected to Supabase.");
+  const { data, error } = await supabase.from("question_paper_items").update({ marks_override: marksOverride }).eq("id", paperItemId).select("id").single();
+  if (error || !data) throw error || new Error("Mark update was not confirmed.");
 }
 
 /** Persists a full reordering — same pattern as Class Planner's lesson blocks. */
 export async function reorderItems(orderedPaperItemIds) {
-  if (!supabase) return;
-  await Promise.all(orderedPaperItemIds.map((id, i) => supabase.from("question_paper_items").update({ position: i }).eq("id", id)));
+  if (!supabase) throw new Error("Not connected to Supabase.");
+  const results = await Promise.all(orderedPaperItemIds.map((id, i) => supabase.from("question_paper_items").update({ position: i }).eq("id", id).select("id").single()));
+  const failed = results.find((result) => result.error || !result.data);
+  if (failed) throw failed.error || new Error("Question order update was not confirmed.");
+}
+
+// Only custom snapshots can be edited; canonical version-pinned rows are
+// excluded and existing RLS still authorizes ownership server-side.
+export async function updateCustomItem(paperItemId, snapshot) {
+  if (!supabase) throw new Error("Not connected to Supabase.");
+  const { data, error } = await supabase.from("question_paper_items")
+    .update({ custom_question: snapshot, marks_override: null })
+    .eq("id", paperItemId).is("question_version_id", null).select("id").single();
+  if (error || !data) throw error || new Error("This custom item cannot be edited.");
 }

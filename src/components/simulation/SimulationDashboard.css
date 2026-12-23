@@ -2,13 +2,10 @@
    Simulation Dashboard Layout (shared by every compact landscape simulation)
    Contract: docs/SIMULATION_DASHBOARD_LAYOUT.md
 
-   The dashboard is a fixed-size box (it NEVER grows with its content):
-     header (auto) / main row: Controls | Chamber | Graph / bottom row (fixed)
-   Layout, header style and density come from the dashboard's OWN measured size
-   (ResizeObserver in SimulationDashboard.jsx -> data-layout / data-header /
-   data-density), never from window width. Every grid/flex child that holds
-   text, SVG or canvas has min-height:0 / min-width:0 and overflow:hidden so
-   it can only shrink to fit.
+   Wide dashboards reserve a stable central stage and independently scroll
+   controls if needed. Stacked dashboards flow with the lesson; a viewport
+   can scroll internally when it is too short. Layout and density derive
+   from the measured dashboard size rather than the browser window.
    ========================================================================== */
 
 /* ---- Frame (InteractiveFrame `dashboard` mode) --------------------------- */
@@ -100,13 +97,13 @@
   --sd-fs-sm: 11px;
   --sd-fs-title: 14px;
 }
-/* Slider rows share spare column height (45-64 px per row) instead of leaving a gap below them. */
+/* Control rows have intrinsic height: labels, values and explanatory notes must all fit. */
 .sd-root[data-layout="wide"] .sd-rows > .sd-row:has(.sd-row-slider) {
-  flex: 1 1 auto;
-  max-height: calc(64px * var(--sd-s));
+  flex: 0 0 auto;
+  max-height: none;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
 }
 .sd-root[data-embedded="true"][data-layout="wide"] {
   height: var(--sd-embedded-h);
@@ -1227,3 +1224,33 @@
 /* Learn-page embeds: a sim is a fixed-size box whose header, toolbar and side panels stay put; wheel / touch scrolling inside a panel never chains to the page, and the sim's own area scrolls only when it must. */
 .sd-frame--embedded .elab-sim { overscroll-behavior: contain; }
 .sd-frame--embedded { scroll-margin-top: 8px; }
+
+/* Responsive lesson/fullscreen controls. Scroll the control column only when
+   its natural content cannot fit; never shrink a slider or its explanation. */
+.sd-root { container: sdworkspace / inline-size; }
+.sd-root[data-layout="wide"] .sd-col--controls { overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
+.sd-root[data-layout="wide"] .sd-col--controls > .sd-panel--grow { flex: 1 0 auto; }
+.sd-root[data-layout="wide"] .sd-col--controls .sd-panel-body { flex: 1 0 auto; overflow: visible; }
+.sd-root[data-layout="stacked"] .sd-col--controls .sd-panel-body { flex: 0 0 auto; overflow: visible; }
+.sd-root[data-layout="stacked"] .sd-col--chamber { order: -1; height: clamp(290px, 65cqw, 440px); }
+.sd-row-top { flex-wrap: wrap; }
+.sd-row-label { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.sd-row-slider { flex: 0 0 auto; min-height: 24px; }
+.sd-title, .sd-subtitle { white-space: normal; overflow: visible; }
+.sd-header-actions { flex-wrap: wrap; justify-content: flex-end; }
+.sd-root[data-header="one"] .sd-header { grid-template-columns: minmax(150px, 220px) minmax(0,1fr) auto; }
+.sd-root[data-header="two"] .sd-header-tabs { justify-self: stretch; }
+.sd-root[data-header="two"] .sd-header-tabs .sd-tabs {
+  width: 100%; grid-template-columns: repeat(auto-fit, minmax(min(100%, 116px), 1fr)) !important;
+}
+.sd-tab-main, .sd-tab-sub { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.sd-tabs--segmented { gap: 4px; padding: 3px; }
+.sd-tabs--segmented .sd-tab { min-height: 34px; padding: 5px 8px; }
+.sd-tabs--segmented .sd-tab:not([aria-selected="true"]):not([aria-checked="true"]) {
+  background: #fff; border-color: #bac9e3; color: #14226b;
+}
+@container sdworkspace (max-width: 530px) {
+  .sd-header { grid-template-columns: minmax(0,1fr); grid-template-areas: "title" "actions" "tabs"; }
+  .sd-header-actions { justify-content: flex-start; }
+  .sd-root[data-header="two"] .sd-header-tabs .sd-tabs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr)) !important; }
+}

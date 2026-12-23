@@ -22,7 +22,7 @@
   letter-spacing: 0.01em;
 }
 .sd-tabs[data-testid="mode-tabs"] .sd-tab-sub {
-  font-size: calc(var(--sd-fs-sm) - 1.4px);
+  font-size: var(--sd-fs-sm);
   font-weight: 600;
   line-height: 1.15;
   opacity: 0.9;
@@ -34,16 +34,16 @@
 .sd-root[data-header="two"] .sd-tabs[data-testid="mode-tabs"] {
   display: grid;
   width: 100%;
-  grid-template-columns: repeat(4, auto) !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
 }
 .sd-root[data-header="two"] .sd-tabs[data-testid="mode-tabs"] .sd-tab {
   padding-left: 4px;
   padding-right: 4px;
 }
 .sd-root[data-header="two"] .sd-tabs[data-testid="mode-tabs"] .sd-tab-sub {
-  font-size: 8.8px;
+  font-size: var(--sd-fs-sm);
 }
-@container (max-width: 290px) {
+@container (max-width: 460px) {
   .sd-tabs[data-testid="mode-tabs"] {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 2px;
@@ -194,14 +194,14 @@
   font-size: calc(var(--sd-fs) + 0.2px);
 }
 .sd-root[data-header="one"][data-w="md"] .sd-tabs[data-testid="mode-tabs"] .sd-tab-sub {
-  font-size: 8px;
+  font-size: var(--sd-fs-sm);
   letter-spacing: -0.01em;
 }
 
 /* Just above the 820 px one-row threshold the four tabs cannot share a row with the buttons: use the
    two-row header (tabs on their own row) until the box is wide enough. */
 .sd-root:has(.sd-tabs[data-testid="mode-tabs"]) {
-  container: gldash / inline-size;
+  container: gldash sdworkspace / inline-size;
 }
 @container gldash (max-width: 849px) {
   .sd-root[data-header="one"] .sd-header:has(.sd-tabs[data-testid="mode-tabs"]) {
@@ -214,9 +214,9 @@
   .sd-root[data-header="one"] .sd-tabs[data-testid="mode-tabs"] {
     display: grid;
     width: 100%;
-    grid-template-columns: repeat(4, auto) !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   }
-  .sd-root[data-header="one"] .sd-tabs[data-testid="mode-tabs"] .sd-tab-sub { font-size: 8.8px; }
+  .sd-root[data-header="one"] .sd-tabs[data-testid="mode-tabs"] .sd-tab-sub { font-size: var(--sd-fs-sm); }
   .sd-root[data-header="one"][data-w="md"] .gl-h-full { display: inline; }
   .sd-root[data-header="one"][data-w="md"] .gl-h-short { display: none; }
 }
@@ -233,3 +233,14 @@
 .gl-calc-pick { display: flex; align-items: center; gap: 8px; font-size: var(--sd-fs-sm, 11px); font-weight: 700; color: var(--sd-muted, #4a5a82); }
 .gl-record { align-self: flex-start; margin-top: 2px; }
 .gl-presets { display: flex; gap: 6px; margin-bottom: 4px; }
+
+/* Full-width, legible law selector in the actual Learn content column. */
+#gl-workspace[data-header="two"] .sd-header-tabs .sd-tabs[data-testid="mode-tabs"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+#gl-workspace .sd-tabs[data-testid="mode-tabs"] .sd-tab-sub { font-size: var(--sd-fs-sm); }
+@container gldash (max-width: 460px) {
+  #gl-workspace .sd-header-tabs .sd-tabs[data-testid="mode-tabs"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}

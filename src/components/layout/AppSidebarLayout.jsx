@@ -3,9 +3,8 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import ProtectedRoute from "../auth/ProtectedRoute.jsx";
 import Wordmark from "./Wordmark.jsx";
 import AccountMenu from "../auth/AccountMenu.jsx";
-import ThemeToggle from "./ThemeToggle.jsx";
+import SubjectSelector from "./SubjectSelector.jsx";
 import { ArrowLeft } from "lucide-react";
-import DisplaySettingsButton from "./DisplaySettingsButton.jsx";
 import SiteSearch from "./SiteSearch.jsx";
 import { useDisplaySettings } from "../../context/DisplaySettingsContext.jsx";
 import CopyrightNotice from "./CopyrightNotice.jsx";
@@ -14,7 +13,7 @@ import "./portal.css";
 // Exactly the same navigation component is mounted on the role's welcome
 // page, lesson pages and all normal portal sections. Full-screen presenter
 // and assessment-session routes intentionally remain distraction-free.
-function TopTabBar({ tabs, role }) {
+function TopTabBar({ tabs, role, subject }) {
   const navigate = useNavigate();
   const location = useLocation();
   const home = `/${role}`;
@@ -35,8 +34,7 @@ function TopTabBar({ tabs, role }) {
         </nav>
         <div className="portal-tools">
           <SiteSearch role={role}/>
-          <span className="portal-role portal-tone" data-tone={role === "teacher" ? "teal" : "indigo"}>{role}</span>
-          <DisplaySettingsButton/><ThemeToggle/><AccountMenu/>
+          <SubjectSelector subject={subject}/><AccountMenu displaySettings/>
         </div>
       </div>
     </header>
@@ -52,20 +50,23 @@ function AppSidebarLayout({ tabs, role, subject, programmeId, subjectId }) {
     const layout = layoutRef.current;
     const header = layout?.querySelector(".portal-header");
     if (!header) return;
+    const footer = layout.querySelector(":scope > footer");
     const sync = () => {
       const height = header.getBoundingClientRect().height;
       if (height > 0) layout.style.setProperty("--portal-header-height", height + "px");
+      if (footer) layout.style.setProperty("--portal-footer-height", footer.getBoundingClientRect().height + "px");
     };
     sync();
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
     observer?.observe(header);
+    if (footer) observer?.observe(footer);
     window.addEventListener("resize", sync);
     return () => { observer?.disconnect(); window.removeEventListener("resize", sync); };
   }, []);
   const displayClass = `elab-display-surface elab-text-${settings.textSize} elab-width-${settings.contentWidth} elab-lines-${settings.lineSpacing} elab-contrast-${settings.contrast}`;
   return (
     <div ref={layoutRef} className="portal-layout flex min-h-screen flex-col">
-      <TopTabBar tabs={tabs} role={role} />
+      <TopTabBar tabs={tabs} role={role} subject={subject} />
       <main className={`flex-1 bg-[var(--color-paper)] ${displayClass}`}>
         <Outlet context={{ subject, programmeId, subjectId }} />
       </main>

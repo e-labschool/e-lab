@@ -195,3 +195,24 @@
 .ms-chip[aria-checked="true"], .ms-chip[aria-pressed="true"] { transition: none; }
 .ms-mol.is-click:hover, .ms-mol.is-click:focus-visible { font-weight: 800; outline: 2px solid #7dd3fc; outline-offset: 2px; }
 .ms-mol.is-click:active { font-weight: 800; outline: 3px solid #fff; outline-offset: 2px; }
+
+/* Batch 14: the early experiment occupies the whole instrument canvas;
+   the close-up is a second view of the very same selected pathway. */
+.ms-journey-keeper { position:absolute; inset:0; min-height:0; min-width:0; }
+.ms-journey-keeper[hidden] { display:none !important; }
+.ms-predetection { flex:0 0 auto; padding:6px 12px; margin:0; border-top:1px solid var(--ss-line); color:var(--ss-muted); text-align:center; font-size:var(--sd-fs-sm); }
+.ms-view-toggle { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:7px; }
+.ms-view-toggle button[aria-pressed="true"] { background:var(--ss-accent-solid); color:white; border-color:#5eead4; }
+.ms-closeup { position:absolute; inset:0; display:flex; flex-direction:column; gap:5px; padding:8px; overflow:auto; }
+.ms-closeup .ms-pathdetail { flex:1 0 auto; display:flex; flex-direction:column; min-height:100px; margin:0; background:transparent; border:0; padding:0; }
+.ms-closeup .ms-pd-svgwrap { flex:1 1 0; height:clamp(180px,34cqw,450px); min-height:180px; }
+.ms-closeup .ms-pd-title { text-align:center; color:var(--ss-teal); font-size:clamp(16px,1.8cqw,24px); }
+.ms-closeup .ms-pd-text { display:flex; flex-direction:column; gap:4px; margin:0 auto; width:min(100%,780px); }
+.ms-closeup .ms-pd-eq { text-align:center; font-size:clamp(15px,1.6cqw,22px); }
+.ms-closeup .ms-pd-cands { margin:5px auto; max-width:780px; font-size:12px; }
+.ms-closeup .ms-pd-btns { justify-content:center; margin-top:5px; }
+.ms-closeup-note { text-align:center; color:var(--ss-muted); margin:0; font-size:var(--sd-fs-sm); }
+.ms-stage-actions { display:flex; align-items:center; flex-wrap:wrap; gap:7px 12px; min-width:0; }
+.ms-stage-actions > .ss-controlrow { flex:1 1 min(100%,420px); }
+.ms-stage-actions > button { flex:0 0 auto; }
+.ms-stage-actions > button[aria-pressed="true"] { background:var(--ss-accent-solid); color:white; border-color:#5eead4; }

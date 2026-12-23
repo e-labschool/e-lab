@@ -28,7 +28,7 @@ export default function LevelsDiagram({ b0, p, polarization, exaggerated, rf }) 
   const bigBars = exaggerated || Boolean(rf);
   const xa = x0 + 22; // x of the transition arrow
   const dotT = rf ? (rf.phase * 0.55) % 1 : 0;
-  const stateLine = !rf ? null : rf.region === "on" ? { t: "hν_RF = ΔE  (resonance)", c: "var(--ss-ok)" } : rf.region === "near" ? { t: "hν_RF ≈ ΔE  (partial match)", c: "var(--ss-warn)" } : { t: "hν_RF ≠ ΔE  (off resonance)", c: "var(--ss-muted)" };
+  const stateLine = !rf ? null : rf.region === "on" ? { t: rf.offsetHz === 0 ? "hν_RF = ΔE  (resonance)" : "hν_RF ≈ ΔE  (strong response)", c: "var(--ss-ok)" } : rf.region === "near" ? { t: "hν_RF ≈ ΔE  (partial match)", c: "var(--ss-warn)" } : { t: "hν_RF ≠ ΔE  (off resonance)", c: "var(--ss-muted)" };
   const label = split
     ? `Energy levels of a proton in B0 = ${r.text.b0}: the lower alpha level and the upper beta level are separated by delta E equals h nu zero, with nu zero = ${r.text.nu0}`
     : "Energy levels of a proton with no magnetic field: the alpha and beta levels have the same energy";

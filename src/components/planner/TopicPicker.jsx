@@ -56,7 +56,7 @@ export default function TopicPicker({ value = [], onChange, initialMode = "topic
           ))}
         </div>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a topic, code or word" aria-label="Search the syllabus" data-testid="picker-search"
-          className="min-h-[44px] min-w-[200px] flex-1 rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 text-sm" />
+          className="elab-ui-field elab-ui-filter min-h-[44px] min-w-[200px] flex-1 rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 text-sm" />
       </div>
 
       {chips.length > 0 && (

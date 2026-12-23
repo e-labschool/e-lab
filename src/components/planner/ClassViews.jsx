@@ -87,13 +87,13 @@ export function ClassesDialog({ classes, onClose, onChanged }) {
   async function save(e) { e.preventDefault(); setErr(""); try { await saveTeacherClass(form, editing); setForm(blank); setEditing(null); await onChanged(); } catch (ex) { setErr(ex.message); } }
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div role="dialog" aria-label="My classes" data-testid="classes-dialog" onClick={(e) => e.stopPropagation()} className="max-h-[92vh] w-full max-w-lg overflow-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
+      <div role="dialog" aria-label="My classes" data-testid="classes-dialog" onClick={(e) => e.stopPropagation()} className="elab-ui-dialog max-h-[92vh] w-full max-w-lg overflow-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
         <p className="text-base font-bold text-[var(--color-ink)]">My classes</p><p className="mt-1 text-xs text-[var(--color-ink-faint)]">Add each class and section you teach. When you save a lesson you tick the classes it is for.</p>
         <ul className="mt-3 flex flex-col gap-1.5" data-testid="class-list">
           {classes.map((c) => (
             <li key={c.id} className="flex items-center gap-2 rounded-lg border border-[var(--color-line)] p-2 pl-3" data-testid="class-item">
               <div className="min-w-0 flex-1"><p className="text-sm font-bold">{classLabel(c)}</p><p className="text-xs text-[var(--color-ink-faint)]">{curriculumName(c.curriculum_id)}{c.level ? ` · ${levelName(c.level)}` : ""}</p></div>
-              {del === c.id ? <><button type="button" className="min-h-[44px] rounded-lg bg-red-700 px-3 text-sm font-semibold text-white" data-testid="class-delete-confirm" onClick={async () => { await deleteTeacherClass(c.id); setDel(null); await onChanged(); }}>Delete {classLabel(c)}</button><button type="button" className={btn} onClick={() => setDel(null)}>Keep</button></>
+              {del === c.id ? <><button type="button" className="min-h-[44px] rounded-lg bg-red-700 px-3 text-sm font-semibold text-white" data-testid="class-delete-confirm" onClick={async () => { setErr(""); try { await deleteTeacherClass(c.id); setDel(null); await onChanged(); } catch (ex) { setErr(ex.message); } }}>Delete {classLabel(c)}</button><button type="button" className={btn} onClick={() => setDel(null)}>Keep</button></>
                 : <><button type="button" aria-label={`Edit ${classLabel(c)}`} className={btn} onClick={() => { setEditing(c.id); setForm({ name: c.name, section: c.section ?? "", curriculum_id: classCurriculum(libraryCurriculum(c.curriculum_id)), level: c.level ?? "" }); }}><Pencil size={14} /></button><button type="button" aria-label={`Delete ${classLabel(c)}`} data-testid="class-delete" className={`${btn} text-[var(--color-coral)]`} onClick={() => setDel(c.id)}><Trash2 size={14} /></button></>}
             </li>))}
           {classes.length === 0 && <li className="text-sm text-[var(--color-ink-faint)]">No classes yet.</li>}

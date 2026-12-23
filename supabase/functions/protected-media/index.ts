@@ -1,8 +1,14 @@
 // Protected delivery of existing Learn and Question Bank media; no signed URLs.
-// Deploy with JWT verification enabled. Caller permissions are checked before
+// Gateway JWT verification is disabled ONLY for this function to allow browser
+// preflight. Every POST independently checks the user JWT and permission RPC.
+// Caller permissions are checked before
 // using the service role, which is never sent to the browser.
 import { createClient } from "npm:@supabase/supabase-js@2.115.0";
-const origins = new Set((Deno.env.get("ELAB_MEDIA_ALLOWED_ORIGINS") || "https://e-lab.school,https://www.e-lab.school").split(",").map(s=>s.trim()).filter(Boolean));
+// Only exact HTTPS origins by default; explicitly configured local HTTP origins
+// are useful in development. Ignore invalid entries and wildcard values.
+const origins = new Set((Deno.env.get("ELAB_MEDIA_ALLOWED_ORIGINS") || "https://e-lab.school,https://www.e-lab.school").split(",").flatMap(s=>{
+  try {const u=new URL(s.trim());return (u.protocol==="https:"||u.protocol==="http:"&&["localhost","127.0.0.1","[::1]"].includes(u.hostname))&&!u.username&&!u.password&&u.pathname==="/"&&!u.search&&!u.hash?[u.origin]:[];}catch{return [];}
+}));
 const buckets = new Set(["learn-media","question-media"]);
 const types = new Set(["image/png","image/jpeg","image/webp","image/gif","video/mp4","video/webm","video/quicktime"]);
 const maxBytes = 100 * 1024 * 1024;
@@ -24,7 +30,13 @@ Deno.serve(async(req)=>{
  const reject=(status:number)=>new Response(null,{status,headers:h});
  if(origin&&!origins.has(origin))return reject(403);
  if(origin){h.set("Access-Control-Allow-Origin",origin);h.set("Access-Control-Allow-Methods","POST, OPTIONS");h.set("Access-Control-Allow-Headers","authorization, apikey, content-type, x-client-info");}
- if(req.method==="OPTIONS")return reject(204);
+ if(req.method==="OPTIONS"){
+   // Browser preflight provides neither Authorization nor apikey values.
+   // It can learn the permitted methods/headers but never receive media.
+   const requestedMethod=req.headers.get("access-control-request-method");
+   if(requestedMethod&&requestedMethod.toUpperCase()!=="POST")return reject(405);
+   return reject(200);
+ }
  if(req.method!=="POST")return reject(405);
  try {
   const token=req.headers.get("authorization")?.match(/^Bearer ([^\s]+)$/i)?.[1];

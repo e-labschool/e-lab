@@ -79,11 +79,14 @@ export function useFullscreen(targetRef) {
   const enter = useCallback(() => {
     const el = targetRef.current;
     if (!el) return;
+    const fallback = () => {
+      // A late rejection after navigation must never fullscreen a detached node.
+      if (el.isConnected && targetRef.current === el && !document.fullscreenElement) setCssTarget(el);
+    };
     if (nativeAvailable(el)) {
-      Promise.resolve(el.requestFullscreen()).catch(() => setCssTarget(el)); // rejected (permissions policy, iframe): fall back
-    } else {
-      setCssTarget(el);
-    }
+      try { Promise.resolve(el.requestFullscreen()).catch(fallback); }
+      catch { fallback(); }
+    } else fallback();
   }, [targetRef]);
 
   const exit = useCallback(() => {

@@ -1,3 +1,4 @@
+import MediaStatus from "./MediaStatus.jsx";
 import { MEDIA_PLACEHOLDER } from "../../lib/protectedMediaRefs.js";
 import { useProtectedHtml } from "./useProtectedMedia.js";
 import { useLayoutEffect, useRef } from "react";
@@ -11,10 +12,10 @@ import { getImageOriginalSrc, isZoomEligibleImage } from "./imageViewerCore.js";
  * the DOM structure, classes, inline styles or float behaviour changes, so
  * text wrapping is identical. Inert without an ImageLightboxProvider.
  * Images inside links, [data-no-zoom], or marked presentational are skipped. */
-export default function ZoomableHtml({ html, as: Tag = "div", ...rest }) {
+export default function ZoomableHtml({ html, as: Tag = "div", showMediaStatus=false, ...rest }) {
   const lightbox = useImageLightbox();
   const ref = useRef(null);
-  const resolvedHtml = useProtectedHtml(html);
+  const media = useProtectedHtml(html);const resolvedHtml=media.html;
 
   useLayoutEffect(() => {
     const root = ref.current;
@@ -42,7 +43,7 @@ export default function ZoomableHtml({ html, as: Tag = "div", ...rest }) {
   });
 
   return (
-    <Tag
+    <>{showMediaStatus&&<MediaStatus view={media}/>}<Tag
       {...rest}
       ref={ref}
       onClick={(e) => { const img = imgFromEvent(e); if (img) { e.preventDefault(); e.stopPropagation(); openFor(img); } }}
@@ -52,6 +53,6 @@ export default function ZoomableHtml({ html, as: Tag = "div", ...rest }) {
         if (img && e.target === img) { e.preventDefault(); e.stopPropagation(); openFor(img); }
       }}
       dangerouslySetInnerHTML={{ __html: resolvedHtml }}
-    />
+    /></>
   );
 }

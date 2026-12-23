@@ -21,10 +21,10 @@ test("stacks only below the wide threshold and never uses window size", () => {
   assert.equal(classifyDashboard(WIDE_MIN_WIDTH, 700).layout, "wide");
   assert.equal(classifyDashboard(900, 696).layout, "wide"); // Learn column at 1366x768
 });
-test("header is one row from 820 px (title | mode selector | actions); scale only grows on big boxes", () => {
-  assert.equal(HEADER_ONE_ROW_MIN_WIDTH, 820);
-  assert.equal(classifyDashboard(819, 696).header, "two");
-  assert.equal(classifyDashboard(900, 696).header, "one"); // Learn column at 1366x768
+test("header is one row from 1280 px (title | mode selector | actions); scale only grows on big boxes", () => {
+  assert.equal(HEADER_ONE_ROW_MIN_WIDTH, 1280);
+  assert.equal(classifyDashboard(1279, 696).header, "two");
+  assert.equal(classifyDashboard(900, 696).header, "two"); // Learn column at 1366x768
   assert.equal(classifyDashboard(1342, 704).header, "one");
   assert.equal(classifyDashboard(900, 696).scale, 1);
   assert.equal(classifyDashboard(1342, 704).scale, 1.0);
@@ -62,9 +62,11 @@ test("header exposes Show/Hide Graph, Reset and Settings; bottom has the live st
   assert.match(jsx, /className="sd-bottom"/); assert.match(jsx, /export function LiveStrip/); assert.match(jsx, /export function ExplainLine/);
   assert.match(css, /\.sd-explain-text \{[^}]*white-space: nowrap/); // ONE line
 });
-test("slider rows: label+value on one line, min / slider / max on the next (compact, 45-65 px)", () => {
+test("slider rows: label+value on one line, min / slider / max on the next (intrinsic height, no clipping)", () => {
   assert.match(jsx, /className="sd-row-slider"/); assert.match(jsx, /sd-end sd-end--min/);
-  assert.match(css, /max-height: calc\(64px \* var\(--sd-s\)\)/);
+  assert.doesNotMatch(css, /max-height: calc\(64px \* var\(--sd-s\)\)/);
+  assert.match(css, /sd-rows > \.sd-row:has\(\.sd-row-slider\)[\s\S]*?max-height: none/);
+  assert.match(css, /\.sd-col--controls \{ overflow-y: auto/);
   assert.doesNotMatch(css, /\.sd-minmax \{/);
 });
 test("no window-width logic in the dashboard source", () => { assert.doesNotMatch(jsx, /innerWidth/); });

@@ -1,43 +1,27 @@
-import { useState } from "react";
-import { FileDown, FileType, Printer } from "lucide-react";
+import { useRef, useState } from "react";
+import { FileDown, FileType, Printer, Loader2 } from "lucide-react";
 import { exportPdf, exportDocx } from "../lib/export.js";
+import Button from "../../../../components/ui/Button.jsx";
 
-export default function ExportControls({ draft, totalMarks, mode }) {
-  const [busy, setBusy] = useState(false);
-
-  async function handleDocx() {
-    setBusy(true);
-    try {
-      await exportDocx({ draft, totalMarks, mode });
-    } finally {
-      setBusy(false);
-    }
+export default function ExportControls({ draft, totalMarks, mode, disabled = false }) {
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState("");
+  const lock = useRef(false);
+  async function handleExport(kind, action) {
+    if (lock.current || disabled) return;
+    lock.current = true; setBusy(kind); setError("");
+    try { await action({ draft, totalMarks, mode }); }
+    catch { setError("The export could not be completed. Please try again."); }
+    finally { lock.current = false; setBusy(null); }
   }
-
   return (
-    <div className="qbuilder-chrome flex flex-wrap gap-2">
-      <button
-        type="button"
-        onClick={() => exportPdf({ draft, totalMarks, mode })}
-        className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-line)] px-3 py-1.5 text-sm text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]"
-      >
-        <FileDown size={14} /> Export PDF
-      </button>
-      <button
-        type="button"
-        onClick={handleDocx}
-        disabled={busy}
-        className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-line)] px-3 py-1.5 text-sm text-[var(--color-ink-soft)] hover:text-[var(--color-ink)] disabled:opacity-50"
-      >
-        <FileType size={14} /> Export Word
-      </button>
-      <button
-        type="button"
-        onClick={() => window.print()}
-        className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-line)] px-3 py-1.5 text-sm text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]"
-      >
-        <Printer size={14} /> Print
-      </button>
+    <div className="qbuilder-chrome">
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" disabled={disabled || !!busy} onClick={()=>handleExport("pdf",exportPdf)}>{busy==="pdf"?<Loader2 size={15} className="animate-spin"/>:<FileDown size={15}/>} PDF</Button>
+        <Button size="sm" variant="secondary" disabled={disabled || !!busy} onClick={()=>handleExport("word",exportDocx)}>{busy==="word"?<Loader2 size={15} className="animate-spin"/>:<FileType size={15}/>} Word</Button>
+        <Button size="sm" variant="secondary" disabled={disabled || !!busy} onClick={()=>window.print()}><Printer size={15}/> Print</Button>
+      </div>
+      {error && <p className="text-xs text-[var(--color-coral)] mt-2" role="alert">{error}</p>}
     </div>
   );
 }

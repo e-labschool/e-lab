@@ -55,7 +55,7 @@ export default function ForgotPasswordPage() {
               </label>
               <input
                 id="forgot-email" type="email" required autoComplete="email"
-                className="w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2.5 text-sm text-[var(--color-ink)] focus:border-[var(--color-indigo)] focus:outline-none focus:ring-2 focus:ring-[var(--color-indigo)]/30"
+                className="elab-ui-field elab-ui-filter w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2.5 text-sm text-[var(--color-ink)] focus:border-[var(--color-indigo)] focus:outline-none focus:ring-2 focus:ring-[var(--color-indigo)]/30"
                 value={email} onChange={(e) => setEmail(e.target.value)}
               />
             </div>

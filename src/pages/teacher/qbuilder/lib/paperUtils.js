@@ -69,7 +69,10 @@ export function formatDateStamp(isoString) {
 // Structure 1's third subtopic), so this is just section-initial + subtopic.
 export function getCurriculumCode(question) {
   const sectionLetter = question.syllabusSection?.[0] ?? "?";
-  return `${sectionLetter}${question.subtopic ?? ""}`;
+  if (question.subtopic && sectionLetter !== "?") return `${sectionLetter}${question.subtopic}`;
+  const code = String(question.topicCode ?? "");
+  const match = code.match(/^([SR])(?:tructure|eactivity)?\s*(\d+\.\d+)/i);
+  return match ? match[1].toUpperCase() + match[2] : `${sectionLetter}${question.subtopic ?? ""}`;
 }
 
 // All curriculum codes that exist across the syllabus map — used to

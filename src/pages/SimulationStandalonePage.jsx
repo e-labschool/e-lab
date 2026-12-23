@@ -1,3 +1,4 @@
+import SimulationErrorBoundary from "../components/simulation-library/SimulationErrorBoundary.jsx";
 import SimulationAccessGate from "../components/simulation-library/SimulationAccessGate.jsx";
 import { Suspense, useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -79,7 +80,7 @@ export default function SimulationStandalonePage() {
         <Link to="/" className="font-display text-sm font-semibold tracking-tight text-[var(--color-ink)]">
           e-Lab
         </Link>
-        <span className="ml-2 text-xs text-[var(--color-ink-faint)]">Standalone simulation view</span>
+        <span className="ml-2 text-xs text-[var(--color-ink-faint)]">{meta.label}</span>
       </header>
       <main className="min-h-0 flex-1 overflow-hidden px-1.5 py-1 sm:px-2">
         {/* No `compact` prop here -- this is exactly the "not embedded in
@@ -88,9 +89,11 @@ export default function SimulationStandalonePage() {
             `standalone` puts the engine's InteractiveFrame into the same
             compact viewport layout Full Screen uses. */}
         <SimulationSessionProvider value={`standalone:${simulationId}`}>
+          <SimulationErrorBoundary resetKey={simulationId}>
           <Suspense fallback={<div className="flex h-full items-center justify-center"><ELabLoader /></div>}>
             <SimulationAccessGate simulationId={simulationId}><Sim standalone /></SimulationAccessGate>
           </Suspense>
+          </SimulationErrorBoundary>
         </SimulationSessionProvider>
       </main>
     </div>

@@ -14,7 +14,7 @@ export default function PreviewModal({ item, onClose, onAdd }) {
   const topic = item.codes.map((c) => findSubtopic(c)).filter(Boolean)[0];
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose} role="dialog" aria-label={`Preview ${item.title}`} data-testid="preview">
-      <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5" onClick={(e) => e.stopPropagation()}>
+      <div className="elab-ui-dialog max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div><p className="text-xs font-bold uppercase tracking-wide text-[var(--color-ink-faint)]">{item.kind}{topic ? ` · ${topic.code} ${topic.title}` : ""}</p><h2 className="mt-1 text-lg font-bold text-[var(--color-ink)]">{item.title}</h2><p className="text-sm text-[var(--color-ink-soft)]">{item.sub}</p></div>
           <button type="button" onClick={onClose} aria-label="Close preview" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--color-ink-faint)] hover:bg-black/5"><X size={18} /></button>

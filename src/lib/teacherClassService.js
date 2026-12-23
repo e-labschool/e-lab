@@ -6,7 +6,7 @@ import { classProblem } from "./classRules.js";
 // A teacher's own list of classes and sections. Needs supabase/migrations/classes_and_removals_incremental.sql; without the table the list is empty and lessons just keep a typed class name.
 const KEY = "planner:classes";
 const local = () => loadUserScopedValue("shared", KEY, []);
-const missing = (e) => /teacher_classes/.test(e?.message ?? "");
+const missing = (e) => ["42P01","PGRST205"].includes(e?.code) || /could not find the table|relation .* does not exist/i.test(e?.message ?? "");
 export async function listTeacherClasses() {
   if (!supabase) return local();
   const { data, error } = await supabase.from("teacher_classes").select("*").order("sort_order").order("name"); if (error) { if (missing(error)) return []; throw error; } return data;
@@ -21,5 +21,6 @@ export async function saveTeacherClass(fields, id = null) {
 }
 export async function deleteTeacherClass(id) {
   if (!supabase) { saveUserScopedValue("shared", KEY, local().filter((c) => c.id !== id)); return; }
-  const { error } = await supabase.from("teacher_classes").delete().eq("id", id); if (error) throw error;
+  const { data, error } = await supabase.from("teacher_classes").delete().eq("id", id).select("id"); if (error) throw error;
+  if (!data?.length) throw new Error("This class still has students or assignments. Remove members and unused tasks first; assessed work is retained.");
 }

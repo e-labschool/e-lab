@@ -1,89 +1,32 @@
-import { useState } from "react";
-import { DndContext, PointerSensor, KeyboardSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
-import { SortableContext, verticalListSortingStrategy, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { FileText, ArrowRight } from "lucide-react";
+import { FileText, ArrowRight, ListPlus, Loader2 } from "lucide-react";
 import { useQBuilder } from "../context/QBuilderContext.jsx";
-import DraftQuestionRow from "./DraftQuestionRow.jsx";
-import QuestionPreviewModal from "./QuestionPreviewModal.jsx";
+import Button from "../../../../components/ui/Button.jsx";
+import EmptyStatePanel from "../../../../components/ui/EmptyStatePanel.jsx";
+import DraftQuestionList from "./DraftQuestionList.jsx";
 
-// The live paper-building summary: stays visible while the teacher keeps
-// browsing the Question Bank. Same drag-and-drop list (DraftQuestionRow)
-// is reused by the full Paper Builder, so reordering here IS the final
-// paper order — there's only ever one ordering, stored in draft.questions.
-export default function PaperDraftPanel({ onViewPaper, className = "" }) {
-  const { draft, draftTotalMarks, reorderDraft, removeFromDraft, clearDraft } = useQBuilder();
-  const [previewQuestion, setPreviewQuestion] = useState(null);
+export function PaperStats({ count, marks }) {
+  return <div className="qb-draft-stats" aria-live="polite"><div className="qb-draft-stat"><strong>{count}</strong><span>Questions</span></div><div className="qb-draft-stat"><strong>{marks}</strong><span>Total marks</span></div></div>;
+}
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  );
-
-  function handleDragEnd(event) {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const oldIndex = draft.questions.findIndex((q) => q.id === active.id);
-    const newIndex = draft.questions.findIndex((q) => q.id === over.id);
-    if (oldIndex !== -1 && newIndex !== -1) reorderDraft(oldIndex, newIndex);
-  }
-
+export default function PaperDraftPanel({ onViewPaper, hideHeading = false }) {
+  const { draft, draftTotalMarks, clearDraft, paperReady, paperBusy, loadingPaper, paperError } = useQBuilder();
+  const disabled = !paperReady || !!paperBusy || !draft.questions.length;
   return (
-    <div className={`flex h-full flex-col ${className}`}>
-      <div className="flex items-center gap-2 px-1 pb-3 text-sm font-medium text-[var(--color-ink)]">
-        <FileText size={15} /> Paper Draft
+    <section className="qb-draft-panel">
+      {!hideHeading && <div className="qb-draft-header"><h2><FileText size={18} className="text-[var(--color-indigo)]" /> Paper draft</h2></div>}
+      <PaperStats count={draft.questions.length} marks={draftTotalMarks}/>
+      <div className="qb-draft-list">
+        {loadingPaper ? <p className="flex items-center gap-2 text-sm text-[var(--color-ink-soft)]"><Loader2 className="animate-spin" size={16}/> Loading draft…</p> :
+          !paperReady ? <p className="text-sm text-[var(--color-ink-soft)]">Your draft is unavailable. Retry from the workspace.</p> :
+          draft.questions.length ? <DraftQuestionList compact /> :
+          <EmptyStatePanel icon={ListPlus} title="Your draft is empty" description="Add questions from the bank." />}
       </div>
-
-      <div className="flex-1 overflow-y-auto">
-        {draft.questions.length === 0 ? (
-          <p className="rounded-md border border-dashed border-[var(--color-line)] px-3 py-8 text-center text-xs text-[var(--color-ink-faint)]">
-            Add questions from the bank to build your paper.
-          </p>
-        ) : (
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-            <SortableContext items={draft.questions.map((q) => q.id)} strategy={verticalListSortingStrategy}>
-              <div className="flex flex-col gap-1.5">
-                {draft.questions.map((q, i) => (
-                  <DraftQuestionRow
-                    key={q.id}
-                    question={q}
-                    index={i}
-                    compact
-                    onRemove={() => removeFromDraft(q.id)}
-                    onClick={() => setPreviewQuestion(q)}
-                  />
-                ))}
-              </div>
-            </SortableContext>
-          </DndContext>
-        )}
+      {paperError && <div className="qb-alert" role="alert">{paperError}</div>}
+      {paperBusy && <p role="status" className="flex items-center gap-2 text-xs text-[var(--color-ink-soft)]"><Loader2 className="animate-spin" size={14}/> Updating paper…</p>}
+      <div className="qb-draft-footer">
+        <Button disabled={disabled} onClick={onViewPaper}>Review paper <ArrowRight size={16}/></Button>
+        <Button size="sm" variant="ghost" disabled={disabled} onClick={() => { if (window.confirm("Remove all questions from the active paper?")) clearDraft(); }}>Clear paper</Button>
       </div>
-
-      <div className="sticky bottom-0 mt-3 border-t border-[var(--color-line)] bg-[var(--color-paper)] pt-3">
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-[var(--color-ink-soft)]">{draft.questions.length} question{draft.questions.length === 1 ? "" : "s"}</span>
-          <span className="font-medium text-[var(--color-ink)]">Total Marks: {draftTotalMarks}</span>
-        </div>
-        <div className="mt-3 flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={onViewPaper}
-            disabled={draft.questions.length === 0}
-            className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[var(--color-ink)] px-3 py-2 text-sm text-[var(--color-paper)] disabled:opacity-40"
-          >
-            View Paper <ArrowRight size={14} />
-          </button>
-          <button
-            type="button"
-            onClick={clearDraft}
-            disabled={draft.questions.length === 0}
-            className="rounded-md border border-[var(--color-line)] px-3 py-2 text-sm text-[var(--color-ink-soft)] disabled:opacity-40"
-          >
-            Clear Paper
-          </button>
-        </div>
-      </div>
-
-      <QuestionPreviewModal question={previewQuestion} onClose={() => setPreviewQuestion(null)} />
-    </div>
+    </section>
   );
 }

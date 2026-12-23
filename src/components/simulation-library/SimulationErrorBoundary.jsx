@@ -11,7 +11,11 @@ export default class SimulationErrorBoundary extends Component {
     if (!this.state.error) return this.props.children;
     const { fallback } = this.props;
     return typeof fallback === "function" ? fallback(this.state.error) : (fallback ?? (
-      <p role="alert" className="rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] px-4 py-6 text-center text-sm text-[var(--color-ink-soft)]">This simulation could not be loaded. Please refresh the page and try again.</p>
+      <div role="alert" className="flex h-full min-h-[180px] flex-col items-center justify-center gap-3 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] px-5 py-6 text-center text-sm text-[var(--color-ink-soft)]">
+        <strong className="text-base text-[var(--color-ink)]">This simulation could not be loaded.</strong>
+        <span>Reload the page to try again. Any unsaved changes in this simulation may be lost.</span>
+        <button type="button" onClick={() => window.location.reload()} className="rounded-lg bg-[var(--color-ink)] px-4 py-2 font-semibold text-[var(--color-paper)]">Reload simulation</button>
+      </div>
     ));
   }
 }

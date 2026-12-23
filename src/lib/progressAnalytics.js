@@ -57,17 +57,19 @@ export async function getProgressOverview(studentLevel = "SL") {
   if (!supabase) {
     return emptyOverview(subtopics, topics);
   }
-  const { data: userData } = await supabase.auth.getUser();
+  const { data: userData,error:authError } = await supabase.auth.getUser();
+  if(authError)throw authError;
   const userId = userData?.user?.id;
   if (!userId) return emptyOverview(subtopics, topics);
 
-  const [{ data: learnRows }, { data: attemptRows }, { data: challengeRows }, streak] = await Promise.all([
+  const [{ data: learnRows,error:learnError }, { data: attemptRows,error:attemptError }, { data: challengeRows,error:challengeError }, streak] = await Promise.all([
     supabase.from("learning_progress").select("*").eq("user_id", userId),
     supabase.from("challenge_questions").select("*").eq("user_id", userId),
     supabase.from("student_challenges").select("*").eq("user_id", userId).eq("status", "submitted").order("submitted_at", { ascending: false }),
     getStreak(),
   ]);
 
+  if(learnError||attemptError||challengeError)throw (learnError||attemptError||challengeError);
   const learn = learnRows ?? [];
   const allAttempts = attemptRows ?? [];
   const challenges = challengeRows ?? [];

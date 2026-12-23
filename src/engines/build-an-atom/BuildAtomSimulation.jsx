@@ -122,20 +122,15 @@ export default function BuildAtomSimulation({ compact = false, standalone = fals
   );
 }
 
-// Presentation only. One container-driven layout for embedded, fullscreen and
-// new-tab:
-//   wide (container >= 860 px): atom stage ~66 % | side panel ~34 %. The side
-//     panel scrolls INSIDE itself; the particle controls are pinned at its top
-//     so they are always visible. The stage fills its own grid cell, so it can
-//     never reach the controls.
-//   stacked (narrower): atom stage on top, panels below (in fullscreen / new
-//     tab the panels scroll inside their own region; embedded they flow).
+// Container-driven presentation: an inline lesson flows with the page and
+// prioritises the atom and build controls; a wide full-screen view reserves
+// most of its usable height and width for the model.
 function BuildAtomWorkspace(props) {
   const { view, setView, motion, setMotion, reducedMotion, shellDetails, setShellDetails, atom, derived, autoBalance, notice, flights, removeFlight, handleChange, handleToggleAutoBalance, handleSelectElement, handleStartEmpty, handleResetCarbon, handleUndo, canUndo, change, highlightType, unstable } = props;
   const { isViewport } = useSimulationPresentation();
   const [rootRef, { width, height }] = useSize();
   // Sticky controls only when the container is tall enough to leave room for the panels below them.
-  const stickyControls = height === 0 || height >= 640;
+  const stickyControls = isViewport && (height === 0 || height >= 730);
   const wide = width === 0 || width >= WIDE_MIN_WIDTH;
 
   const toolbar = (
@@ -229,44 +224,28 @@ function BuildAtomWorkspace(props) {
     </div>
   );
 
-  const rootStyle = isViewport ? undefined : wide ? { height: "clamp(560px, calc(100dvh - 8rem), 800px)" } : undefined;
-  const rootCls = "mx-auto flex w-full min-w-0 flex-col gap-2 " + (isViewport ? "h-full min-h-0" : "");
-
-  if (wide) {
-    return (
-      <div ref={rootRef} className={rootCls} style={{ maxWidth: isViewport ? undefined : 1500, ...rootStyle }} data-testid="atom-workspace" data-layout="wide">
-        {toolbar}
-        <div className="grid min-h-0 flex-1 gap-3" style={{ gridTemplateColumns: "minmax(0, 66fr) minmax(300px, 34fr)" }}>
-          <div className="flex min-h-0 min-w-0 flex-col gap-2 overflow-y-auto overflow-x-hidden" data-testid="atom-column">
-            {viewControls}
-            <div className="min-h-[220px] min-w-0 flex-1">{atomStage}</div>
-            {shellPanel}
-          </div>
-          <div className="min-h-0 min-w-0 overflow-y-auto overflow-x-hidden pr-1" data-testid="atom-side">
-            <div className={(stickyControls ? "sticky top-0 z-10 " : "") + "bg-[var(--color-paper)] pb-2"}>{buildControls}</div>
-            <div className="flex flex-col gap-3">
-              {identity}
-              {secondary}
-            </div>
-          </div>
+  // Inline Learn: natural-height layout; the stage and particle controls
+  // stay together, with secondary explorations below. Fullscreen: stage fills
+  // available height and only the side panel scrolls on wide displays.
+  const viewportWide = isViewport && wide;
+  const rootCls = "mx-auto flex w-full min-w-0 flex-col gap-2 " + (isViewport ? "h-full min-h-0 overflow-y-auto overflow-x-hidden" : "");
+  const stageHeight = viewportWide ? undefined : `clamp(280px, ${Math.round((width || 600) * (wide ? 0.47 : 0.86))}px, 520px)`;
+  return (
+    <div ref={rootRef} className={rootCls} style={{ maxWidth: isViewport ? undefined : 1500 }} data-testid="atom-workspace" data-layout={wide ? "wide" : "stacked"}>
+      {toolbar}
+      <div className={"grid min-w-0 gap-3 " + (viewportWide ? "min-h-0 flex-1" : "items-start")} style={{ gridTemplateColumns: wide ? "minmax(0, 64fr) minmax(280px, 36fr)" : "minmax(0,1fr)" }}>
+        <div className={"flex min-w-0 flex-col gap-2 " + (viewportWide ? "min-h-0 overflow-y-auto overflow-x-hidden" : "")} data-testid="atom-column">
+          {viewControls}
+          <div data-testid="atom-visual-box" className={"min-w-0 " + (viewportWide ? "min-h-[300px] flex-1" : "shrink-0")} style={{height:stageHeight}}>{atomStage}</div>
+          {viewportWide && shellPanel}
+        </div>
+        <div className={"min-w-0 flex flex-col gap-3 " + (viewportWide ? "min-h-0 overflow-y-auto overflow-x-hidden pr-1" : "")} data-testid="atom-side">
+          <div className={(stickyControls ? "sticky top-0 z-10 " : "") + "bg-[var(--color-paper)] pb-2"}>{buildControls}</div>
+          {identity}
+          {viewportWide && secondary}
         </div>
       </div>
-    );
-  }
-
-  // STACKED. Fullscreen / new tab: stage takes ~40 % of the height, the panels
-  // scroll in the rest. Embedded: a square-ish stage, then everything flows.
-  return (
-    <div ref={rootRef} className={rootCls + (isViewport ? " overflow-y-auto overflow-x-hidden" : "")} data-testid="atom-workspace" data-layout="stacked">
-      {toolbar}
-      {viewControls}
-      <div className={isViewport ? "shrink-0" : "shrink-0"} style={{ height: isViewport ? "clamp(255px, 45%, 540px)" : `clamp(240px, ${Math.round(width * 0.9)}px, 420px)` }}>{atomStage}</div>
-      {shellPanel}
-      <div className={"flex flex-col gap-3 " + (isViewport ? "min-h-[220px] flex-1 overflow-y-auto overflow-x-hidden pr-1" : "min-h-0")} data-testid="atom-side">
-        {buildControls}
-        {identity}
-        {secondary}
-      </div>
+      {!viewportWide && <div className="flex min-w-0 flex-col gap-3">{shellPanel}{secondary}</div>}
     </div>
   );
 }

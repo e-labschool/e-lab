@@ -1,3 +1,5 @@
+import "../../styles/student-workspace.css";
+import { clampLessonPage } from "../../lib/premiumWorkspace.js";
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate, useLocation, useNavigationType } from "react-router-dom";
 import { sessionKey } from "../../lib/sessionState.js";
@@ -66,7 +68,9 @@ export default function LearnLessonPage() {
   const studentLevel = profile?.level;
   const { settings: displaySettings } = useDisplaySettings();
   const { openConcept, markConceptsCompleted, restartConcept, statusFor } = useLearningProgress();
-  const [lesson, setLesson] = useState(null);
+  const [loadedLesson, setLesson] = useState(null);
+  const lesson=loadedLesson?.scope===JSON.stringify([pageId,studentLevel,user?.id])?loadedLesson.data:null;
+  const [retry,setRetry]=useState(0);
   const [allPublishedLessons, setAllPublishedLessons] = useState([]);
   const [adjacent, setAdjacent] = useState({ prev: null, next: null, nextIsNewTopic: false });
   const [loading, setLoading] = useState(true);
@@ -93,12 +97,14 @@ export default function LearnLessonPage() {
   const learnNavIntent = location.state?.learnNavIntent;
 
   useEffect(() => {
+    let live=true;const scope=JSON.stringify([pageId,studentLevel,user?.id]);
     setLoading(true);
-    setError(null);
+    setError(null);setFinishError("");
     Promise.all([getPublishedLesson(pageId, studentLevel), listPublishedLessonMeta(studentLevel)])
       .then(([data, allLessons]) => {
+        if(!live)return;
         if (!data?.page) throw new Error("This lesson isn't available.");
-        setLesson(data);
+        setLesson({scope,data});
         setAllPublishedLessons(allLessons);
         setAdjacent(findAdjacentLessons(data.page, allLessons, getLearnCmsCurriculumTree(), studentLevel));
 
@@ -126,13 +132,14 @@ export default function LearnLessonPage() {
         if (user?.id) saveUserScopedValue(user.id, "learn:last-lesson", pageId);
         if (restoreScrollRef.current) restoreScrollRef.current = false; else window.scrollTo({ top: 0, behavior: "auto" });
       })
-      .catch((err) => setError(err.message || "Couldn't load this lesson."))
-      .finally(() => setLoading(false));
+      .catch((err) => {if(live)setError(err.message || "Couldn't load this lesson.");})
+      .finally(() => {if(live)setLoading(false);});
+    return()=>{live=false;};
     // learnNavIntent is read once per navigation to this pageId, not
     // tracked as a reactive dependency — the intent describes how THIS
     // visit began, and must not retrigger this effect on its own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId, studentLevel]);
+  }, [pageId, studentLevel, user?.id,retry]);
 
   const permittedSyllabusCodes = lesson?.page ? filterSyllabusCodesForStudent((lesson.page.syllabus_codes?.length ? lesson.page.syllabus_codes : [lesson.page.lesson_code]), studentLevel) : [];
   const progressConceptIds = getConceptIdsForLessonCodes(permittedSyllabusCodes);
@@ -153,24 +160,24 @@ export default function LearnLessonPage() {
   // safe page independently of the render-only `pages`/`safePage`
   // variables further down, which don't exist yet before `lesson` loads.
   useEffect(() => {
-    if (!user?.id || !lesson) return;
+    if (!user?.id || !lesson || loading) return;
     const blocks = filterBlocksForStudent(lesson.blocks, studentLevel);
     const pageCount = splitLearnBlocksIntoPages(blocks).length;
-    const safe = Math.max(0, Math.min(contentPage, pageCount - 1));
+    const safe = clampLessonPage(contentPage,pageCount);
     saveUserScopedValue(user.id, `learn:last-page:${pageId}`, safe);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId, contentPage, lesson, studentLevel, user?.id]);
+  }, [pageId, contentPage, lesson, studentLevel, user?.id,loading]);
 
   useScrollRestoration({
-    key: sessionKey("scroll", "learn", pageId, Number.isFinite(contentPage) ? contentPage : "last"),
+    key: sessionKey("scroll", "learn", user?.id||"anonymous",pageId, Number.isFinite(contentPage) ? contentPage : "last"),
     ready: !loading && Boolean(lesson),
     allow: restoreScroll,
     once: true,
   });
 
   if (loading) return <div className="flex min-h-[50vh] items-center justify-center"><ELabLoader /></div>;
-  if (error) return <p className="p-10 text-center text-sm text-[var(--color-coral)]">{error}</p>;
-  if (!lesson) return null;
+  if (error) return <div className="p-10 text-center text-sm"><p role="alert" className="text-[var(--color-coral)]">{error}</p><button className="sw-control mt-3" onClick={()=>setRetry(n=>n+1)}>Retry lesson</button></div>;
+  if (!lesson) return <div className="flex min-h-[50vh] items-center justify-center"><ELabLoader/></div>;
 
   const isWelcome = lesson.page.parent_topic === "__welcome__";
   const curriculumTree = getLearnCmsCurriculumTree();
@@ -186,7 +193,7 @@ export default function LearnLessonPage() {
   const visibleBlocks = filterBlocksForStudent(lesson.blocks, studentLevel);
   const visibleCheckQuestions = (lesson.checkQuestions || []).filter((item) => canStudentAccessQuestionLevel(studentLevel, item?.question?.level || item?.level || "SL/HL"));
   const pages = splitLearnBlocksIntoPages(visibleBlocks);
-  const safePage = Math.min(contentPage, pages.length - 1);
+  const safePage = clampLessonPage(contentPage,pages.length);
   const activePage = pages[safePage];
   const isFirstContentPage = safePage === 0;
   const isLastContentPage = safePage === pages.length - 1;
@@ -198,7 +205,7 @@ export default function LearnLessonPage() {
   }
 
   return (
-    <div className={`mx-auto w-full py-10 ${displaySettings.contentWidth === "wide" ? "max-w-[1240px]" : "max-w-[980px]"} ${displaySettings.sideSpacing === "compact" ? "px-4 sm:px-5 lg:px-6" : displaySettings.sideSpacing === "roomy" ? "px-6 sm:px-10 lg:px-14" : "px-5 sm:px-8 lg:px-10"}`}>
+    <div className={`sw-reader mx-auto w-full py-6 sm:py-10 ${displaySettings.contentWidth === "wide" ? "max-w-[1240px]" : "max-w-[980px]"} ${displaySettings.sideSpacing === "compact" ? "px-4 sm:px-5 lg:px-6" : displaySettings.sideSpacing === "roomy" ? "px-6 sm:px-10 lg:px-14" : "px-5 sm:px-8 lg:px-10"}`}>
       {topicMeta && (
         <p className="text-xs text-[var(--color-ink-faint)]">
           {topicMeta.sectionLabel} <ChevronRight size={11} className="inline" /> {topicMeta.topicLabel}
@@ -208,18 +215,19 @@ export default function LearnLessonPage() {
       <h1 className="mt-1 font-content text-[2rem] leading-tight font-bold tracking-tight text-[var(--color-lesson-title)]">{lesson.page.title}</h1>
 
       {pages.length > 1 && (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-y border-[var(--color-line)] py-3">
+        <div className="sw-page-nav mt-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-semibold text-[var(--color-ink-soft)]">Page {safePage + 1} of {pages.length}</p>
             {activePage.label && <p className="mt-0.5 text-sm font-medium text-[var(--color-ink)]">{activePage.label}</p>}
           </div>
-          <div className="flex items-center gap-1.5" aria-label="Lesson pages">
-            {pages.map((_, index) => (
-              <button key={index} type="button" onClick={() => goToContentPage(index)} aria-current={safePage === index ? "page" : undefined} className={`h-8 min-w-8 rounded-md px-2 text-xs font-semibold ${safePage === index ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] bg-[var(--color-paper-raised)] text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]"}`}>
+          <div className="flex flex-wrap items-center gap-1.5" aria-label="Lesson pages">
+            {pages.length>8?<select className="sw-control" aria-label="Choose lesson page" value={safePage} onChange={e=>goToContentPage(Number(e.target.value))}>{pages.map((p,index)=><option key={index} value={index}>Page {index+1}{p.label?" · "+p.label:""}</option>)}</select>:pages.map((_, index) => (
+              <button key={index} type="button" onClick={() => goToContentPage(index)} aria-current={safePage === index ? "page" : undefined} className={`h-8 min-w-8 rounded-md px-2 text-xs font-semibold ${safePage === index ? "bg-[var(--color-action-indigo)] text-white" : "border border-[var(--color-line)] bg-[var(--color-paper-raised)] text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]"}`}>
                 {index + 1}
               </button>
             ))}
           </div>
+          <div className="sw-reading-progress" aria-hidden="true"><span style={{width:`${(safePage+1)/pages.length*100}%`}}/></div>
         </div>
       )}
 
@@ -236,14 +244,14 @@ export default function LearnLessonPage() {
       />
 
       {pages.length > 1 && (
-        <div className="mt-8 flex items-center justify-between border-t border-[var(--color-line)] pt-5">
+        <div className="mt-8 flex flex-wrap gap-3 items-center justify-between border-t border-[var(--color-line)] pt-5">
           {!isFirstContentPage ? (
             <button type="button" onClick={() => goToContentPage(safePage - 1)} className="flex items-center gap-1 rounded-md border border-[var(--color-line)] px-3 py-2 text-sm font-medium text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]">
               <ChevronLeft size={15} /> Previous Page
             </button>
           ) : <span />}
           {!isLastContentPage && (
-            <button type="button" onClick={() => goToContentPage(safePage + 1)} className="flex items-center gap-1 rounded-md bg-[var(--color-indigo)] px-3 py-2 text-sm font-semibold text-white">
+            <button type="button" onClick={() => goToContentPage(safePage + 1)} className="flex items-center gap-1 rounded-md bg-[var(--color-action-indigo)] px-3 py-2 text-sm font-semibold text-white">
               Next Page <ChevronRight size={15} />
             </button>
           )}
@@ -252,7 +260,7 @@ export default function LearnLessonPage() {
 
       {isWelcome && isLastContentPage && firstLearningLesson && (
         <div className="mt-8 flex justify-center border-t border-[var(--color-line)] pt-6">
-          <button type="button" onClick={() => navigate(`/student/learn/${firstLearningLesson.id}`, { state: { learnNavIntent: "next" } })} className="inline-flex items-center gap-2 rounded-md bg-[var(--color-indigo)] px-6 py-3 text-base font-semibold text-white shadow-sm">Let’s learn! <ChevronRight size={17}/></button>
+          <button type="button" onClick={() => navigate(`/student/learn/${firstLearningLesson.id}`, { state: { learnNavIntent: "next" } })} className="inline-flex items-center gap-2 rounded-md bg-[var(--color-action-indigo)] px-6 py-3 text-base font-semibold text-white shadow-sm">Let’s learn! <ChevronRight size={17}/></button>
         </div>
       )}
 
@@ -291,6 +299,7 @@ export default function LearnLessonPage() {
                 <button
                   type="button"
                   onClick={() => {
+                    if(progressConceptIds.some(id=>statusFor(id)==="completed")&&!window.confirm("Restart this chapter and reset its completion status?"))return;
                     progressConceptIds.forEach((id) => restartConcept(id));
                     goToContentPage(0);
                   }}

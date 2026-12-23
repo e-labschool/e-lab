@@ -1,0 +1,134 @@
+/* e-Lab Premium Experience / Batch 1
+   A shared visual language, deliberately opt-in. No engine mechanics, lesson
+   content, paper/markscheme output, or protected presenter geometry is styled
+   by legacy adapters. Utility overrides on shared primitives remain supported.
+   Palette comes from index.css; no remote assets or additional dependencies. */
+:root {
+  --ui-radius-control: 10px;
+  --ui-radius-card: 14px;
+  --ui-radius-dialog: 18px;
+  --ui-radius-menu: 12px;
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+  --ui-space-6: 24px;
+  --ui-text-label: .875rem;
+  --ui-text-meta: .75rem;
+  --ui-text-body: .9375rem;
+  --ui-text-heading: clamp(1.75rem, 2.15vw, 2.125rem);
+  --ui-shadow-card: 0 1px 2px rgba(19,37,74,.045), 0 5px 18px -9px rgba(19,37,74,.15);
+  --ui-shadow-action: 0 2px 3px rgba(19,37,74,.10), 0 5px 10px -6px rgba(19,37,74,.26);
+  --ui-shadow-menu: 0 10px 32px -9px rgba(19,37,74,.24);
+  --ui-shadow-dialog: 0 23px 70px -18px rgba(19,37,74,.32);
+  --ui-action: var(--color-action-indigo);
+  --ui-action-outline: var(--color-action-indigo);
+  --ui-danger: #A5362A;
+  --ui-danger-outline: #A5362A;
+  --ui-focus: var(--color-indigo);
+  --ui-focus-ring: color-mix(in srgb, var(--ui-focus) 22%, transparent);
+  --ui-motion: 150ms;
+}
+.dark {
+  --ui-shadow-card: 0 1px 2px rgba(0,0,0,.18), 0 5px 18px -9px rgba(0,0,0,.45);
+  --ui-shadow-action: 0 3px 8px -3px rgba(0,0,0,.4);
+  --ui-shadow-menu: 0 12px 34px -9px rgba(0,0,0,.55);
+  --ui-shadow-dialog: 0 23px 70px -18px rgba(0,0,0,.65);
+  --ui-action-outline: #829AF0;
+  --ui-danger-outline: #E0917E;
+}
+/* Explicitly light scientific/document surfaces must not inherit a dark
+   outline or dark elevation. Content and scientific colours stay unchanged. */
+.light-surface {
+  --ui-shadow-card: 0 1px 2px rgba(19,37,74,.045), 0 5px 18px -9px rgba(19,37,74,.15);
+  --ui-shadow-action: 0 2px 3px rgba(19,37,74,.10), 0 5px 10px -6px rgba(19,37,74,.26);
+  --ui-action-outline: var(--color-action-indigo);
+  --ui-danger-outline: #A5362A;
+}
+
+@layer components {
+  .elab-button {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--ui-space-2);
+    border: 1px solid transparent; border-radius: var(--ui-radius-control);
+    font-family: var(--font-sans); font-size: var(--ui-text-body); font-weight: 600;
+    line-height: 1.25; text-align: center; text-decoration: none;
+    transition: background-color var(--ui-motion), border-color var(--ui-motion), box-shadow var(--ui-motion), transform var(--ui-motion);
+    cursor: pointer;
+  }
+  .elab-button--md { min-height: 42px; padding: 10px 16px; }
+  .elab-button--lg { min-height: 48px; padding: 12px 20px; font-size: 1rem; }
+  .elab-button--sm { min-height: 34px; padding: 7px 12px; font-size: var(--ui-text-label); }
+  .elab-button--primary { color: #fff; background: var(--ui-action); border-color: var(--ui-action-outline); box-shadow: var(--ui-shadow-action); }
+  .elab-button--primary:hover:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ui-action) 90%, #000); }
+  .elab-button--secondary { color: var(--color-ink); background: var(--color-paper-raised); border-color: var(--color-control-line); box-shadow: 0 1px 2px rgba(19,37,74,.05); }
+  .elab-button--secondary:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--color-indigo-soft); border-color: var(--color-indigo); }
+  .elab-button--ghost { color: var(--color-ink-soft); background: transparent; }
+  .elab-button--ghost:hover:not(:disabled):not([aria-disabled="true"]) { color: var(--color-ink); background: var(--color-indigo-soft); }
+  .elab-button--danger { color: #fff; background: var(--ui-danger); border-color: var(--ui-danger-outline); }
+  .elab-button--danger:hover:not(:disabled):not([aria-disabled="true"]) { background: #8C2E24; }
+  .elab-button:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(1px); }
+  .elab-button:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 3px; }
+  .elab-button:disabled { pointer-events: none; }
+  .elab-button:disabled, .elab-button[aria-disabled="true"] { cursor: not-allowed; opacity: .52; box-shadow: none; }
+  .elab-card { border: 1px solid var(--color-line); border-radius: var(--ui-radius-card); background: var(--color-paper-raised); box-shadow: var(--ui-shadow-card); }
+  .elab-badge { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 9px; border: 1px solid var(--color-line); border-radius: 999px; font-family: var(--font-sans); font-size: var(--ui-text-meta); font-weight: 600; line-height: 1.3; color: var(--color-ink-soft); }
+  .elab-badge--indigo { --badge-ink: var(--color-indigo); --badge-fill: var(--color-indigo-soft); }
+  .elab-badge--amber { --badge-ink: var(--color-amber); --badge-fill: var(--color-amber-soft); }
+  .elab-badge--teal { --badge-ink: var(--color-teal); --badge-fill: var(--color-teal-soft); }
+  .elab-badge--coral { --badge-ink: var(--color-coral); --badge-fill: var(--color-coral-soft); }
+  .elab-badge--violet { --badge-ink: var(--color-violet); --badge-fill: var(--color-violet-soft); }
+  .elab-badge--green { --badge-ink: var(--color-green); --badge-fill: var(--color-green-soft); }
+  .elab-badge:not(.elab-badge--neutral) { color: var(--badge-ink,var(--color-ink-soft)); background: var(--badge-fill,transparent); border-color: color-mix(in srgb, var(--badge-ink,var(--color-line)) 30%, var(--color-line)); }
+  .elab-empty-state { border: 1px dashed var(--color-control-line); border-radius: var(--ui-radius-card); background: var(--color-paper-raised); padding: clamp(24px,4vw,48px) 16px; text-align: center; }
+  .elab-empty-icon { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: var(--ui-radius-menu); color: var(--color-indigo); background: var(--color-indigo-soft); }
+  .elab-empty-title { margin-top: 12px; color: var(--color-ink); font-weight: 600; font-size: 1rem; }
+  .elab-empty-description { max-width: 34rem; margin: 6px auto 0; font-size: var(--ui-text-label); color: var(--color-ink-soft); line-height: 1.5; }
+  .elab-loading-state { display: flex; align-items: center; justify-content: center; gap: var(--ui-space-3); color: var(--color-ink-soft); font-family: var(--font-sans); font-size: var(--ui-text-label); }
+}
+
+/* Explicit class adapters for existing internal workspaces. Preserve widths,
+   padding, alignment, breakpoints, event handlers and existing states. */
+.elab-ui-panel { border-radius: var(--ui-radius-card); box-shadow: var(--ui-shadow-card); }
+.elab-ui-dialog { border-radius: var(--ui-radius-dialog); box-shadow: var(--ui-shadow-dialog); }
+.elab-ui-menu { border-radius: var(--ui-radius-menu); box-shadow: var(--ui-shadow-menu); }
+.elab-ui-page-title {
+  font-family: var(--font-display); font-size: var(--ui-text-heading);
+  font-weight: 700; line-height: 1.2; letter-spacing: -.027em; overflow-wrap: anywhere;
+}
+.elab-ui-control {
+  border-radius: var(--ui-radius-control);
+  font-family: var(--font-sans); font-weight: 600;
+  transition: background-color var(--ui-motion), border-color var(--ui-motion), box-shadow var(--ui-motion);
+}
+.elab-ui-control:disabled, .elab-ui-control[aria-disabled="true"] { cursor: not-allowed; }
+.elab-ui-field {
+  border-radius: var(--ui-radius-control);
+  border-color: var(--color-control-line);
+  transition: border-color var(--ui-motion), box-shadow var(--ui-motion);
+}
+.elab-ui-field:focus-visible { border-color: var(--ui-focus); outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+.elab-ui-field[aria-invalid="true"], .elab-ui-field:user-invalid { border-color: var(--color-coral); }
+.elab-ui-field:disabled { cursor: not-allowed; opacity: .65; }
+.elab-ui-filter { font-family: var(--font-sans) !important; }
+.elab-ui-tabs { max-width: 100%; flex-wrap: wrap; border-radius: var(--ui-radius-menu); background: var(--color-paper-raised); gap: 3px; }
+.elab-ui-tabs > button { border: 1px solid transparent; border-radius: 9px; min-height: 34px; font-weight: 600; }
+.elab-ui-tabs > button[aria-pressed="true"] { color: #fff; background: var(--ui-action); border: 1px solid var(--ui-action-outline); }
+.elab-ui-tabs > button:hover:not([aria-pressed="true"]):not(:disabled) { background: var(--color-indigo-soft); color: var(--color-ink); }
+.elab-ui-notice { border-radius: var(--ui-radius-control); border: 1px solid currentColor; }
+@media (pointer: coarse) {
+  .elab-button--md, .elab-button--lg { min-height: 44px; }
+  .elab-ui-tabs > button { min-height: 40px; }
+  .elab-ui-field:is(input:not([type="number"]), select):not([type="checkbox"]):not([type="radio"]) { min-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .elab-button, .elab-ui-control, .elab-ui-field { transition: none !important; transform: none !important; }
+}
+@media print {
+  .elab-card, .elab-ui-panel, .elab-ui-dialog, .elab-ui-menu { box-shadow: none; }
+}
+
+/* Protected Learn media: visible, layout-safe status and manual retry. */
+.elab-media-status{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.5rem;min-height:66px;width:100%;padding:12px;margin:4px 0;color:var(--color-ink-soft);background:var(--color-paper-raised);border:1px dashed var(--color-control-line);border-radius:10px;font:500 .82rem/1.45 var(--font-sans,system-ui,sans-serif);text-align:center;overflow-wrap:anywhere}
+.elab-media-status button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;border:1px solid var(--color-control-line);border-radius:8px;padding:4px 10px;color:var(--color-indigo);background:var(--color-paper-raised);font-weight:650}
+.elab-media-status button:focus-visible{outline:2px solid var(--color-indigo);outline-offset:2px}

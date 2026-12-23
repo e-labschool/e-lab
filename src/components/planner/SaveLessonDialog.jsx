@@ -25,7 +25,7 @@ export default function SaveLessonDialog({ plan, onClose, onSave }) {
   }
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div role="dialog" aria-label="Save lesson" data-testid="save-dialog" onClick={(e) => e.stopPropagation()} className="max-h-[92vh] w-full max-w-md overflow-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
+      <div role="dialog" aria-label="Save lesson" data-testid="save-dialog" onClick={(e) => e.stopPropagation()} className="elab-ui-dialog max-h-[92vh] w-full max-w-md overflow-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
         <p className="text-base font-bold text-[var(--color-ink)]">Save lesson</p>
         <div className="mt-4 flex flex-col gap-3">
           <div><label className={lab} htmlFor="sv-name">Lesson name</label><input id="sv-name" className={inp} value={name} onChange={(e) => setName(e.target.value)} /></div>

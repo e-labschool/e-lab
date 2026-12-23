@@ -214,6 +214,8 @@ body {
   --color-teal-soft: #E7F3F0;
   --color-violet: #7A4FB0;
   --color-violet-soft: #F0EAF8;
+  --color-green: #416B35;
+  --color-green-soft: #EDF3E9;
   --color-coral: #A34231;
   --color-coral-soft: #F8ECE9;
   color-scheme: light;
@@ -334,7 +336,7 @@ body {
   --landing-teacher-card: #EDF8F5;
   --landing-demo-outline: #D2E0F5;
   --landing-demo-shadow: 0 15px 34px -15px #284D852F;
-  --color-control-line: #8993AC;
+  --color-control-line: #78839B;
   --color-action-indigo: #2647C4;
   --color-action-teal: #17685E;
   --color-action-amber: #9A4814;
@@ -367,7 +369,7 @@ body {
 /* Locally white scientific/document surfaces must remain light even under
    .dark; these overrides do not recolour slides, images or atoms. */
 .light-surface {
-  --color-control-line: #8993AC;
+  --color-control-line: #78839B;
   --color-action-indigo: #2647C4;
   --color-action-teal: #17685E;
   --color-action-amber: #9A4814;

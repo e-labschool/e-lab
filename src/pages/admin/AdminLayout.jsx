@@ -6,7 +6,6 @@ import { LayoutDashboard, BookOpen, FolderOpen, FolderTree, FlaskConical, HelpCi
 import ProtectedRoute from "../../components/auth/ProtectedRoute.jsx";
 import Wordmark from "../../components/layout/Wordmark.jsx";
 import AccountMenu from "../../components/auth/AccountMenu.jsx";
-import ThemeToggle from "../../components/layout/ThemeToggle.jsx";
 import { useTrackLastRoute } from "../../lib/lastRoute.jsx";
 import { AdminBackContext, backToAdmin } from "../../lib/adminNavigation.jsx";
 import CopyrightNotice from "../../components/layout/CopyrightNotice.jsx";
@@ -138,7 +137,6 @@ function AdminChrome() {
           </button>
           <button type="button" onClick={handleBack} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-semibold text-[var(--color-ink-soft)] hover:bg-[var(--color-line)]/30 hover:text-[var(--color-ink)]"><ArrowLeft size={16}/> Back</button>
           <div className="flex items-center gap-3">
-            <ThemeToggle />
             <AccountMenu />
           </div>
         </header>

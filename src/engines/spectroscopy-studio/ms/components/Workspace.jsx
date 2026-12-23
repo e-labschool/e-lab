@@ -41,7 +41,7 @@ export function trackInfo({ exp, world, stage, t, started, track, analyser, V, B
 }
 
 /** The ONE persistent workspace: overview strip, tracking line, the instrument scene and the connected spectrum. Stages only change the camera, the emphasis and the clock. */
-export default function Workspace() {
+export default function Workspace({ wholeInstrument = false } = {}) {
   const a = useMsActions();
   const st = useMs((s) => s);
   const { stage, molId, seed, n, started, fired, analyser, V, B, track, cmp, showCharges, showLabels, selPeak, selPath } = st;
@@ -75,17 +75,17 @@ export default function Workspace() {
       <TrackBar info={info} track={track} stage={stage} exp={exp} a={a} />
       <div className="ms-jmain">
         <JourneyScene exp={exp} stage={stage} t={shownT} started={started} fired={fired} analyser={analyser} V={V} B={B} plan={plan} showCharges={showCharges} showLabels={showLabels}
-          track={track} cmp={cmp} selMz={stage >= 4 ? selPeak : null} onSelectMolecule={stage <= 3 ? a.trackMolecule : undefined} onWorld={setWorld} />
+          track={track} cmp={cmp} selMz={stage >= 4 ? selPeak : null} onSelectMolecule={stage <= 3 ? a.trackMolecule : undefined} onWorld={setWorld} wholeInstrument={wholeInstrument} />
         {stage === 4 && analyser === "sector" && <div className="ss-badge ss-badge--tr ms-hud" data-testid="sector-hud">B = {B.toFixed(3)} T · V = {V} V · transmits m/z {focusMz(B, V).toFixed(1)}</div>}
         {stage === 5 && focus && <div className="ss-badge ss-badge--tr ms-hud" data-testid="scan-hud">sweep {focus.sweep + 1} of {plan.sweeps}: the magnet scans, one m/z reaches the detector at a time</div>}
       </div>
-      <div className="ms-jspec" style={{ flexBasis: `max(96px, ${SPEC_PCT[stage]}%)` }} data-testid="spectrum-panel">
+      {stage <= 2 ? <p className="ms-predetection" data-testid="spectrum-note">{specNote}</p> : <div className="ms-jspec" style={{ flexBasis: `max(96px, ${SPEC_PCT[stage]}%)` }} data-testid="spectrum-panel">
         <Scene testId="spectrum-scene">{({ w: sw, h: sh }) => <MsSpectrum width={sw} height={sh} peaks={exp.spec.peaks} heights={heights} xRange={[Math.max(0, Math.min(...mzs) - 3), Math.max(...mzs) + 3]} labels={stage >= 5 ? "ion" : "none"} colors={colors} shapes={shapes}
           marks={stage >= 5} baseMz={exp.spec.baseMz} mMz={exp.spec.mMz} selected={selected} onSelect={clickable ? onPeak : null} compact={sh < 150} colorBy="role" testId="ms-spectrum"
           ariaLabel={`Mass spectrum of ${exp.sim.name}: representative, built from illustrative ion counts`} />}</Scene>
         {specNote && <p className="ms-specnote" data-testid="spectrum-note">{specNote}</p>}
         {stage === 5 && det && <p className="ms-counter" data-testid="ion-counter" title={COUNT_NOTE}>Illustrative ions detected: <b>{Math.round(det.total).toLocaleString("en-US")}</b> of {totalIllustrativeIons(exp).toLocaleString("en-US")} <span>(teaching numbers, not measured)</span></p>}
-      </div>
+      </div>}
     </div>
   );
 }

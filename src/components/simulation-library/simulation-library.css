@@ -1,0 +1,16 @@
+.sim-library-filters {
+  display:grid; gap:12px; border:1px solid var(--color-line); background:var(--color-paper-raised);
+  border-radius:14px; padding:12px;
+}
+.sim-library-topics { border-top:1px solid var(--color-line); padding-top:12px; }
+.sim-library-clear { font-weight:600; color:var(--color-indigo); text-decoration:underline; text-underline-offset:3px; }
+.sim-library-card { transition:box-shadow .15s ease,border-color .15s ease; }
+.sim-library-card[data-live="true"]:hover { border-color:var(--color-indigo); }
+.sim-library-action { border:1px solid var(--color-line); padding:5px 9px; border-radius:9px; background:var(--color-paper); }
+.sim-library-card:hover .sim-library-action { background:var(--color-ink); color:var(--color-paper); }
+@media (max-width:600px) {
+ .sim-library-filters { padding:10px; gap:9px; }
+ .sim-library-topics { padding-top:9px; }
+ .sim-library-filters button { min-height:34px; }
+}
+@media (prefers-reduced-motion:reduce) { .sim-library-card { transition:none; } }

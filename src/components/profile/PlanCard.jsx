@@ -11,7 +11,7 @@ export default function PlanCard({ role, entitlement = null }) {
   if (!showPremiumUi(config)) return null;
   const premium = hasPremiumEntitlement(entitlement);
   return (
-    <section aria-labelledby="plan-card-title" data-plan-card className="mt-6 max-w-lg rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
+    <section aria-labelledby="plan-card-title" data-plan-card className="elab-ui-panel mt-6 max-w-lg rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5">
       <h2 id="plan-card-title" className="text-sm font-semibold text-[var(--color-ink)]">Your plan</h2>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">
         {premium ? "Premium: you can open Free and Premium content." : "Free: you can open everything marked Free."}

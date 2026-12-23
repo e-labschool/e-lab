@@ -1,0 +1,5 @@
+# Function-specific override. Do not disable JWT verification for other functions.
+# The protected-media handler authenticates every POST with auth.getUser(token)
+# and authorizes the exact requested object with elab_media_request before storage.
+[functions.protected-media]
+verify_jwt = false

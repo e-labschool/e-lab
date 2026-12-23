@@ -58,7 +58,7 @@ for (const [w, h] of SIZES) {
   const count = (sel) => p.locator(sel).count();
   const click = async (sel, wait = 250) => { await p.locator(sel).first().click(); await sleep(wait); };
   const setRange = (sel, v) => p.locator(sel).first().evaluate((el, val) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, String(val)); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }, v);
-  const goStage = async (n) => { await p.click(T(`step-${n}`)); await sleep(700); };
+  const goStage = async (n) => { if (await p.locator(T("compact-step-select")).isVisible()) await p.locator(T("compact-step-select")).selectOption(String(n)); else await p.click(T(`step-${n}`)); await sleep(700); };
   const waitFor = async (fn, ms = 9000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch { /* retry */ } await sleep(150); } return false; };
   const canvases = () => count("canvas");
   const geom = async (label, panelMayScroll = false) => {
@@ -245,7 +245,7 @@ for (const [w, h] of SIZES) {
   if (w === 1366 || w === 390) {
     const rm = await open(w, h, { reducedMotion: "reduce" });
     const mot = async (sel) => { const a = await rm.p.locator(sel).first().screenshot(); await sleep(400); const b = await rm.p.locator(sel).first().screenshot(); return a.equals(b); };
-    await rm.p.click(T("step-1")); await sleep(900);
+    if (await rm.p.locator(T("compact-step-select")).isVisible()) await rm.p.locator(T("compact-step-select")).selectOption("1"); else await rm.p.click(T("step-1")); await sleep(900);
     check(await mot(T("mol-stage")), `${tag}: reduced motion: stage 1 molecule should be a static pose`); check(/2\s?886/.test((await rm.p.locator(T("vib-caption")).innerText()).replace(/\s+/g, " ")), `${tag}: reduced motion: stage 1 keeps its caption`);
     check((await rm.p.locator("canvas").count()) === 1, `${tag}: reduced motion keeps the 3D molecule`); await rm.p.screenshot({ path: `${out}/${tag}-reduced-s1.png` });
     check(rm.errs.length === 0, `${tag}: reduced-motion console errors: ${rm.errs.join(" | ")}`);

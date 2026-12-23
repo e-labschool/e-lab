@@ -17,6 +17,11 @@ export default function StepNav({ steps = STEPS, step: stepProp, onGoto, onPrev,
       <button type="button" className="sim-btn ss-navbtn" onClick={onPrev ?? a.prevStep} disabled={onPrev ? step <= 1 : !canPrev(nav)} data-testid="step-prev" aria-label="Previous step">
         <ChevronLeft size={16} aria-hidden="true" /> <span>Previous</span>
       </button>
+      <label className="ss-compact-step"><span className="ss-sr">Jump to lesson step</span>
+        <select aria-label="Jump to lesson step" data-testid="compact-step-select" value={step} onChange={(e) => (onGoto ?? a.setStep)(Number(e.target.value))}>
+          {steps.map((s) => <option key={s.id} value={s.n}>{s.n} / {last} · {s.label}</option>)}
+        </select>
+      </label>
       <ol className="ss-steps" data-n={last}>
         {steps.map((s) => {
           const cur = s.n === step;

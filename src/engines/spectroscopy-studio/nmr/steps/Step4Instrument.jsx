@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ChevronRight, RotateCcw } from "lucide-react";
 import StepFrame from "../../components/StepFrame.jsx";
 import { Badge } from "../../components/ui.jsx";
@@ -8,7 +8,7 @@ import { OPS } from "../../state/stepMachine.js";
 import { larmorMHz } from "../physics/constants.js";
 import { STEPS as OP_MODEL, STEP_SECONDS, guidedState } from "../physics/instrumentModel.js";
 import { getMoleculeFid } from "../molecular/model/moleculeFid.js";
-import InstrumentViewer, { COMPONENTS, useViewBox } from "./InstrumentViewer.jsx";
+import InstrumentViewer, { COMPONENTS, WHOLE_BOX, useViewBox } from "./InstrumentViewer.jsx";
 import MagnetisationMini from "./MagnetisationMini.jsx";
 import PulseSequence from "./PulseSequence.jsx";
 import { miniData } from "./signalData.js";
@@ -37,15 +37,16 @@ export default function Step4Instrument() {
   const model = useMemo(() => getMoleculeFid(moleculeId, nu0), [moleculeId, nu0]);
   const mini = useMemo(() => miniData(model), [model]);
   const view = guidedState(op, p, phase);
-  const viewBox = useViewBox(BOXES[op]);
+  const [wholeInstrument, setWholeInstrument] = useState(false);
+  const viewBox = useViewBox(wholeInstrument ? WHOLE_BOX : BOXES[op]);
   const last = op === OPS.length - 1;
   const goto = (i) => { a.setTime(`instrument-op-${i}`, 0); a.setPaused(false); a.setOp(i); };
   const next = () => goto(last ? 0 : op + 1);
   const t = TEXT[op];
 
   const viz = (
-    <div className="ss-instrbox" data-testid="instrument-view" data-op={op} data-op-id={OPS[op].id} data-progress={p.toFixed(2)}>
-      <InstrumentViewer view={view} selected={OP_MODEL[op].focus} phase={phase} b0={b0} nu0={nu0} fid={mini} viewBox={viewBox} dimOthers />
+    <div className="ss-instrbox" data-testid="instrument-view" data-camera={wholeInstrument ? "whole" : "stage"} data-op={op} data-op-id={OPS[op].id} data-progress={p.toFixed(2)}>
+      <InstrumentViewer view={view} selected={OP_MODEL[op].focus} phase={phase} b0={b0} nu0={nu0} fid={mini} viewBox={viewBox} dimOthers={!wholeInstrument} />
       <Badge className="ss-badge--tl" testId="instrument-label"><b>Illustrative instrument model.</b> Real spectrometers differ in detail.</Badge>
       {(op === 2 || op === 3 || op === 4) && (
         <div className="ss-inset" data-testid="magnetisation-inset" aria-label="Magnetisation during this operation">
@@ -67,6 +68,7 @@ export default function Step4Instrument() {
           </li>
         ))}
       </ol>
+      <button type="button" className="sim-btn ss-chipbtn" aria-pressed={wholeInstrument} onClick={() => setWholeInstrument(v => !v)} data-testid="nmr-whole-instrument">{wholeInstrument ? "Zoom to stage" : "Whole instrument"}</button>
       <button type="button" className="sim-btn sim-btn--primary ss-bigbtn" onClick={next} data-testid="next-stage">
         {last ? <><RotateCcw size={18} aria-hidden="true" /> Start again</> : <>Next Stage <ChevronRight size={18} aria-hidden="true" /></>}
       </button>

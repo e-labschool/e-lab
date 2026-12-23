@@ -39,7 +39,7 @@ export default function LearnBlockRenderer({ block, inCell = false }) {
         <section className="after:block after:clear-both after:content-['']">
           {c.title && <h2 className="mb-2 text-xl font-semibold tracking-tight" style={{ color: c.titleColor || "#f08484" }}>{c.title}</h2>}
           {c.imageUrl && wrap !== "none" && <WrappedContentImage content={c} />}
-          <ZoomableHtml className={`elab-prose text-left text-[var(--color-ink)] ${RICH_TEXT_TYPOGRAPHY} ${RICH_TEXT_STUDENT_HEADINGS}`} html={sanitizeHtml(renderMathMarkersInHtml(resolveMathAnnotationsInHtml(c.html)))} />
+          <ZoomableHtml showMediaStatus className={`elab-prose text-left text-[var(--color-ink)] ${RICH_TEXT_TYPOGRAPHY} ${RICH_TEXT_STUDENT_HEADINGS}`} html={sanitizeHtml(renderMathMarkersInHtml(resolveMathAnnotationsInHtml(c.html)))} />
           {c.imageUrl && wrap === "none" && <WrappedContentImage content={c} />}
         </section>
       );
@@ -50,7 +50,7 @@ export default function LearnBlockRenderer({ block, inCell = false }) {
         // In a layout cell the grid decides the width, so the image fills it.
         return (
           <figure className="w-full">
-            <ZoomableImage src={c.url} alt={c.alt || ""} className="block h-auto w-full rounded-md" />
+            <ZoomableImage showMediaStatus src={c.url} alt={c.alt || ""} className="block h-auto w-full rounded-md" />
             {c.caption && <figcaption className="mt-1.5 text-xs text-[var(--color-ink-faint)]">{c.caption}</figcaption>}
           </figure>
         );
@@ -61,14 +61,14 @@ export default function LearnBlockRenderer({ block, inCell = false }) {
       if (wrap !== "none") {
         return (
           <figure className={`mb-3 w-full sm:mb-2 ${wrappedWidth} ${wrap === "left" ? "sm:float-left sm:mr-5" : "sm:float-right sm:ml-5"}`}>
-            <ZoomableImage src={c.url} alt={c.alt || ""} className="h-auto w-full rounded-md" />
+            <ZoomableImage showMediaStatus src={c.url} alt={c.alt || ""} className="h-auto w-full rounded-md" />
             {c.caption && <figcaption className="mt-1.5 text-xs text-[var(--color-ink-faint)]">{c.caption}</figcaption>}
           </figure>
         );
       }
       return (
         <figure className={c.alignment === "left" ? "text-left" : c.alignment === "right" ? "text-right" : "text-center"}>
-          <ZoomableImage src={c.url} alt={c.alt || ""} className={`inline-block h-auto rounded-md ${normalWidth}`} />
+          <ZoomableImage showMediaStatus src={c.url} alt={c.alt || ""} className={`inline-block h-auto rounded-md ${normalWidth}`} />
           {c.caption && <figcaption className="mt-1.5 text-xs text-[var(--color-ink-faint)]">{c.caption}</figcaption>}
         </figure>
       );
@@ -203,7 +203,7 @@ function WrappedContentImage({ content }) {
 
   return (
     <figure className={`my-2 w-full ${wrap === "none" ? "max-w-xl" : widthClass} ${floatClass}`}>
-      <ZoomableImage src={content.imageUrl} alt={content.imageAlt || ""} className="h-auto w-full rounded-md" />
+      <ZoomableImage showMediaStatus src={content.imageUrl} alt={content.imageAlt || ""} className="h-auto w-full rounded-md" />
       {content.imageCaption && <figcaption className="mt-1 text-xs leading-snug text-[var(--color-ink-faint)]">{content.imageCaption}</figcaption>}
     </figure>
   );
