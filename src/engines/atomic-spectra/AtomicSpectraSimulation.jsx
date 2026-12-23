@@ -62,7 +62,7 @@ export default function AtomicSpectraSimulation({ compact = false, standalone = 
               type="button"
               onClick={() => setTopView(v.id)}
               aria-pressed={topView === v.id}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold ${topView === v.id ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold ${topView === v.id ? "bg-[var(--color-action-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}
             >
               {v.label}
             </button>
@@ -91,7 +91,7 @@ export default function AtomicSpectraSimulation({ compact = false, standalone = 
                   type="button"
                   onClick={() => { setElement(sym); setSelectedLineIndex(null); }}
                   aria-pressed={element === sym}
-                  className={`rounded-md px-3 py-1.5 text-xs font-semibold ${element === sym ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold ${element === sym ? "bg-[var(--color-action-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}
                 >
                   {sym}
                 </button>
@@ -103,7 +103,7 @@ export default function AtomicSpectraSimulation({ compact = false, standalone = 
                   type="button"
                   onClick={() => { setSpectroscopeMode(m.id); setSelectedLineIndex(null); }}
                   aria-pressed={spectroscopeMode === m.id}
-                  className={`rounded-md px-3 py-1.5 text-xs font-semibold ${spectroscopeMode === m.id ? "bg-[var(--color-violet)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold ${spectroscopeMode === m.id ? "bg-[var(--color-action-violet)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}
                 >
                   {m.label}
                 </button>
@@ -142,7 +142,7 @@ export default function AtomicSpectraSimulation({ compact = false, standalone = 
                   <div className="flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label="Hydrogen gas condition">
                     {[{ id: "cold", label: "Cool gas (n = 1)" }, { id: "hot", label: "Hot excited gas (n = 2)" }].map((g) => (
                       <button key={g.id} type="button" aria-pressed={gasCondition === g.id} onClick={() => { setGasCondition(g.id); setSelectedLineIndex(null); }}
-                        className={`rounded-md px-3 py-1.5 text-xs font-semibold ${gasCondition === g.id ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{g.label}</button>
+                        className={`rounded-md px-3 py-1.5 text-xs font-semibold ${gasCondition === g.id ? "bg-[var(--color-action-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{g.label}</button>
                     ))}
                   </div>
                 )}

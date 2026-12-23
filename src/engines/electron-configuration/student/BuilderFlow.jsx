@@ -100,7 +100,7 @@ export default function BuilderFlow({ z, charge, config , onChecked }) {
       <div role="radiogroup" aria-label="What a click does" className="flex flex-wrap items-center gap-1.5">
         {[["up", "Place ↑ (spin up)"], ["down", "Place ↓ (spin down)"], ["remove", "Remove electron"]].map(([v, label]) => (
           <button key={v} type="button" role="radio" aria-checked={tool === v} onClick={() => setTool(v)} data-testid={`ec-tool-${v}`}
-            className={"rounded-md border px-2.5 py-1 text-xs font-medium " + (tool === v ? "border-[var(--color-indigo)] bg-[var(--color-indigo)] text-white" : "border-[var(--color-line-strong,var(--color-line))] text-[var(--color-ink)] hover:bg-[var(--color-indigo-soft)]")}>
+            className={"rounded-md border px-2.5 py-1 text-xs font-medium " + (tool === v ? "border-[var(--color-indigo)] bg-[var(--color-action-indigo)] text-white" : "border-[var(--color-line-strong,var(--color-line))] text-[var(--color-ink)] hover:bg-[var(--color-indigo-soft)]")}>
             {label}
           </button>
         ))}
@@ -147,7 +147,7 @@ export default function BuilderFlow({ z, charge, config , onChecked }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={check} disabled={!done} aria-describedby="ec-check-why" data-testid="ec-check" className="rounded-md bg-[var(--color-indigo)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Check my configuration</button>
+        <button type="button" onClick={check} disabled={!done} aria-describedby="ec-check-why" data-testid="ec-check" className="rounded-md bg-[var(--color-action-indigo)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Check my configuration</button>
         <button type="button" onClick={clearAll} className="inline-flex items-center gap-1 rounded-md border border-[var(--color-line-strong,var(--color-line))] px-3 py-2 text-sm text-[var(--color-ink)] hover:bg-[var(--color-indigo-soft)]"><RotateCcw size={14} aria-hidden="true" />Clear</button>
         <button type="button" onClick={() => setHintLevel((l) => Math.min(l + 1, 3))} className="inline-flex items-center gap-1 rounded-md border border-[var(--color-line-strong,var(--color-line))] px-3 py-2 text-sm text-[var(--color-ink)] hover:bg-[var(--color-indigo-soft)]" data-testid="ec-hint"><Lightbulb size={14} aria-hidden="true" />{hintLevel === 0 ? "Hint" : "More help"}</button>
         {failedOnce && !revealed && <button type="button" onClick={() => setRevealed(true)} className="rounded-md border border-[var(--color-line-strong,var(--color-line))] px-3 py-2 text-sm text-[var(--color-ink)] hover:bg-[var(--color-indigo-soft)]" data-testid="ec-reveal">Show me the answer</button>}

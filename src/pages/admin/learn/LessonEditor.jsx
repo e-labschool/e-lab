@@ -64,17 +64,21 @@ export default function LessonEditor() {
   const [blocks, setBlocks] = useState([]);
   const [checkQuestions, setCheckQuestions] = useState([]);
   const [loading, setLoading] = useState(!isNew);
+  const [loadError,setLoadError]=useState("");
+  const [loadRetry,setLoadRetry]=useState(0);
   const [formHydrated, setFormHydrated] = useState(isNew);
   const [saving, setSaving] = useState(false);
+  const saveLock=useRef(false);
+  const createdPageRef=useRef(null);
   const [error, setError] = useState(null);
   const [addMenu, setAddMenu] = useState(null); // null | "header" | "end" | { afterId }
   // Panel/preview state persists in sessionStorage per lesson, so a reload (or
   // navigating away and back) reopens the same preview/panels. Live tab
   // switches never reset any of this in the first place (nothing remounts).
-  const uiKey = (name) => sessionKey("admin-learn", pageId || "new", name);
-  const [previewing, setPreviewing] = useSessionState(uiKey("previewing"), false);
-  const [previewPage, setPreviewPage] = useSessionState(uiKey("previewPage"), 0);
-  const [previewLevel, setPreviewLevel] = useSessionState(uiKey("previewLevel"), "SL");
+  const uiKey = (name) => user?.id ? sessionKey("admin-learn", user.id, pageId || "new", name) : null;
+  const [previewing, setPreviewing] = useSessionState(uiKey("previewing"), false,{validate:v=>typeof v==="boolean"});
+  const [previewPage, setPreviewPage] = useSessionState(uiKey("previewPage"), 0,{validate:v=>Number.isInteger(v)&&v>=0});
+  const [previewLevel, setPreviewLevel] = useSessionState(uiKey("previewLevel"), "SL",{validate:v=>["SL","HL"].includes(v)});
   // compact list: which rows show their inline preview (eye), the snapshot "Expand all" came from (a second click restores it), details strip
   const [previewIds, setPreviewIds] = useState(() => new Set());
   const expandSnapshot = useRef(null);
@@ -144,8 +148,14 @@ export default function LessonEditor() {
 
   useEffect(() => {
     if (isNew) return;
+    if(createdPageRef.current===pageId){createdPageRef.current=null;return;}
+    let live=true;
+    setLoading(true);setLoadError("");setFormHydrated(false);
     Promise.all([getLesson(pageId), listBlocks(pageId), listCheckQuestions(pageId)])
       .then(([lesson, blockRows, checkRows]) => {
+        if(!live)return;
+        if(!lesson||lesson.id!==pageId)throw new Error("Lesson unavailable.");
+        setCurrentPageId(pageId);setExpandedBlockId(null);setFormDraftNotice(null);
         const serverForm = { parentTopic: lesson.parent_topic, lessonCode: lesson.lesson_code, syllabusCodes: lesson.syllabus_codes ?? [], title: lesson.title, level: lesson.level, displayOrder: lesson.display_order, displayOrderSl: lesson.display_order_sl, displayOrderHl: lesson.display_order_hl };
         // Resume any unsaved settings-form edits and the expanded block
         // from before a temporary trip to another Admin tab — only if
@@ -182,18 +192,19 @@ export default function LessonEditor() {
         setCheckQuestions(checkRows);
         setFormHydrated(true);
       })
-      .catch((err) => setError(err.message || "Couldn't load this lesson."))
-      .finally(() => setLoading(false));
-  }, [pageId, isNew]);
+      .catch((err) => {if(live)setLoadError(err.message || "Couldn't load this lesson.");})
+      .finally(() => {if(live)setLoading(false);});
+    return()=>{live=false;};
+  }, [pageId, isNew, user?.id, loadRetry]);
 
   // Persists the current lesson id, expanded block, and settings-form
   // draft to sessionStorage on every change — cheap client-side writes
   // only, never Supabase. This is what lets a temporary trip to another
   // Admin tab and back restore exactly where the admin left off.
   useEffect(() => {
-    if (!user?.id || !currentPageId || !formHydrated) return;
+    if (!user?.id || !currentPageId || !formHydrated || (!isNew&&currentPageId!==pageId)) return;
     saveLearnDraft(user.id, { pageId: currentPageId, expandedBlockId, formDraft: form, baseHash: serverFormRef.current ? hashString(JSON.stringify(serverFormRef.current)) : null });
-  }, [user?.id, currentPageId, expandedBlockId, form, formHydrated]);
+  }, [user?.id, currentPageId, pageId, isNew, expandedBlockId, form, formHydrated]);
 
   // Scrolls the restored block into view once the lesson has finished
   // loading — "practical" best-effort focus restoration, not required to
@@ -207,6 +218,7 @@ export default function LessonEditor() {
   const formDirty = Boolean(serverFormBase) && JSON.stringify(form) !== JSON.stringify(serverFormBase);
   const returnToList = useAdminBack(`/admin/learn-content?topic=${encodeURIComponent(serverFormBase?.parentTopic || form.parentTopic || "")}&flow=${(serverFormBase?.level || form.level) === "HL" ? "HL" : "SL"}`);
   async function leaveEditor() {
+    if(loadError||(!isNew&&!formHydrated)){returnToList();return;}
     if (saving || deleting) return;
     if (previewing) { setPreviewing(false); return; }
     if (!currentPageId && form.title.trim() && !window.confirm("Leave this new lesson without saving it?")) return;
@@ -271,14 +283,14 @@ export default function LessonEditor() {
 
   async function ensurePageExists() {
     if (currentPageId) {
-      await updateLesson(currentPageId, form);
-      return currentPageId;
+      const row = await updateLesson(currentPageId, form);
+      return { id: currentPageId, savedForm: { ...form, displayOrder: row.display_order, displayOrderSl: row.display_order_sl, displayOrderHl: row.display_order_hl } };
     }
     const created = await createLesson(form);
-    setCurrentPageId(created.id);
+    createdPageRef.current=created.id;setCurrentPageId(created.id);
     setForm((prev) => ({ ...prev, displayOrder: created.display_order, displayOrderSl: created.display_order_sl, displayOrderHl: created.display_order_hl }));
     navigate(`/admin/learn-content/${created.id}`, { replace: true, state: location.state });
-    return created.id;
+    return { id: created.id, savedForm: { ...form, displayOrder: created.display_order, displayOrderSl: created.display_order_sl, displayOrderHl: created.display_order_hl } };
   }
 
   async function flushLessonMeta(id) {
@@ -287,40 +299,44 @@ export default function LessonEditor() {
     metaRowRef.current = await saveLessonMeta(id, lessonMeta, metaRowRef.current?.id ?? null);
   }
   async function handleSaveDraft() {
-    setSaving(true);
+    if(saveLock.current)return;
+    saveLock.current=true;setSaving(true);
     setError(null);
     try {
       await flushLayout();
-      const id = await ensurePageExists();
+      if(layoutPending.current)throw new Error("The lesson layout has unsaved changes. Retry saving before continuing.");
+      const { id, savedForm } = await ensurePageExists();
       await flushLessonMeta(id);
       await saveLessonAsDraft(id);
-      serverFormRef.current = form;
-      setServerFormBase(form);
+      serverFormRef.current = savedForm;
+      setServerFormBase(savedForm);
       setStatus("draft");
       if (user?.id) clearLearnDraft(user.id); // now safely persisted — no unsaved draft to protect
     } catch (err) {
       setError(err.message || "Couldn't save this lesson.");
     } finally {
-      setSaving(false);
+      saveLock.current=false;setSaving(false);
     }
   }
 
   async function handlePublish() {
-    setSaving(true);
+    if(saveLock.current)return;
+    saveLock.current=true;setSaving(true);
     setError(null);
     try {
       await flushLayout();
-      const id = await ensurePageExists();
+      if(layoutPending.current)throw new Error("The lesson layout has unsaved changes. Retry saving before continuing.");
+      const { id, savedForm } = await ensurePageExists();
       await flushLessonMeta(id);
       const published = await publishLesson(id);
-      serverFormRef.current = form;
-      setServerFormBase(form);
+      serverFormRef.current = savedForm;
+      setServerFormBase(savedForm);
       setStatus(published.status);
       if (user?.id) clearLearnDraft(user.id);
     } catch (err) {
       setError(err.message || "Couldn't publish this lesson.");
     } finally {
-      setSaving(false);
+      saveLock.current=false;setSaving(false);
     }
   }
 
@@ -694,7 +710,9 @@ export default function LessonEditor() {
     );
   }
 
-  if (loading) return <div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-[var(--color-ink-faint)]" /></div>;
+  if (loading) return <div role="status" className="flex min-h-[50vh] items-center justify-center gap-2 text-[var(--color-ink-soft)]"><Loader2 className="h-5 w-5 motion-safe:animate-spin" /> Loading lesson…</div>;
+  if(loadError) return <div className="mx-auto max-w-xl px-5 py-10"><div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5"><h1 className="text-lg font-semibold">Could not load this lesson</h1><p role="alert" className="mt-2 text-sm text-[var(--color-coral)]">{loadError}</p><p className="mt-2 text-sm text-[var(--color-ink-soft)]">Nothing has been changed. Retry before editing.</p><div className="mt-4 flex flex-wrap gap-2"><Button onClick={()=>setLoadRetry(n=>n+1)}>Retry</Button><Button variant="secondary" onClick={returnToList}>Back to Learn Content</Button></div></div></div>;
+  if(!isNew&&currentPageId!==pageId)return <div role="status" className="p-8 text-center text-sm text-[var(--color-ink-soft)]">Loading lesson…</div>;
 
   // The student-facing rendering of the lesson (levels, pages, layout) -- used by the full-page preview and the
   // workspace's Preview mode, so both go through exactly the code students get.
@@ -704,7 +722,7 @@ export default function LessonEditor() {
     const activePreviewPage = previewPages[safePreviewPage];
     return (
       <div>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-amber)]">Preview as Student</p><div className="inline-flex rounded-md border border-[var(--color-line)] p-1">{["SL","HL"].map((level)=><button key={level} type="button" onClick={()=>{setPreviewLevel(level);setPreviewPage(0);}} className={`rounded px-2.5 py-1 text-xs font-semibold ${previewLevel===level?"bg-[var(--color-indigo)] text-white":"text-[var(--color-ink-soft)]"}`}>{level}</button>)}</div></div>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-amber)]">Preview as Student</p><div className="inline-flex rounded-md border border-[var(--color-line)] p-1">{["SL","HL"].map((level)=><button key={level} type="button" onClick={()=>{setPreviewLevel(level);setPreviewPage(0);}} className={`rounded px-2.5 py-1 text-xs font-semibold ${previewLevel===level?"bg-[var(--color-action-indigo)] text-white":"text-[var(--color-ink-soft)]"}`}>{level}</button>)}</div></div>
         {withChrome && <><p className="font-mono text-xs text-[var(--color-indigo)]">{form.lessonCode}</p>
         <h1 className="mt-1 font-content text-[2rem] leading-tight font-bold text-[var(--color-lesson-title)]">{form.title}</h1></>}
         {previewPages.length > 1 && (
@@ -715,7 +733,7 @@ export default function LessonEditor() {
             </div>
             <div className="flex items-center gap-1.5">
               {previewPages.map((_, index) => (
-                <button key={index} type="button" onClick={() => setPreviewPage(index)} className={`h-8 min-w-8 rounded-md px-2 text-xs font-semibold ${safePreviewPage === index ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] bg-[var(--color-paper-raised)] text-[var(--color-ink-soft)]"}`}>{index + 1}</button>
+                <button key={index} type="button" onClick={() => setPreviewPage(index)} className={`h-8 min-w-8 rounded-md px-2 text-xs font-semibold ${safePreviewPage === index ? "bg-[var(--color-action-indigo)] text-white" : "border border-[var(--color-line)] bg-[var(--color-paper-raised)] text-[var(--color-ink-soft)]"}`}>{index + 1}</button>
               ))}
             </div>
           </div>
@@ -879,7 +897,7 @@ export default function LessonEditor() {
                   {i < blocks.length - 1 && (
                     <li className="group relative z-10 h-0 list-none" data-insert-slot={block.id}>
                       <div className="absolute inset-x-8 -top-[5px] h-[10px]" />
-                      <button type="button" data-add-trigger aria-label={`Insert block after ${label.typeLabel}`} title="Insert a block here" onClick={() => setAddMenu((m) => (m?.afterId === block.id ? null : { afterId: block.id }))} className="absolute left-1/2 top-0 z-20 flex h-4 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--color-indigo)] text-white opacity-0 shadow transition-opacity focus:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-0"><Plus size={10} /></button>
+                      <button type="button" data-add-trigger aria-label={`Insert block after ${label.typeLabel}`} title="Insert a block here" onClick={() => setAddMenu((m) => (m?.afterId === block.id ? null : { afterId: block.id }))} className="absolute left-1/2 top-0 z-20 flex h-4 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--color-action-indigo)] text-white opacity-0 shadow transition-opacity focus:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-0"><Plus size={10} /></button>
                       {addMenu?.afterId === block.id && <div className="absolute left-1/2 top-2 -translate-x-1/2"><div className="relative"><AddBlockMenu align="left" label="Insert block here" onPick={(type) => { setAddMenu(null); handleAddBlock(type, block.id); }} onClose={() => setAddMenu(null)} /></div></div>}
                     </li>
                   )}
@@ -1026,6 +1044,8 @@ function ManualQuestionForm({ initial, editing, pageId, mediaKey, onSave, onCanc
   const [explanation, setExplanation] = useState(initial?.explanation || "");
   const [stimulus, setStimulus] = useState(initial?.stimulus || {});
   const [saving, setSaving] = useState(false);
+  const saveLock=useRef(false);
+  const createdPageRef=useRef(null);
   const [localError, setLocalError] = useState("");
 
   function updateOption(index, text) {

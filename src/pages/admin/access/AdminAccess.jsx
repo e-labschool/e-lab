@@ -140,7 +140,7 @@ export default function AdminAccess() {
                 {rows.map((u) => (
                   <tr key={u.user_id} onClick={() => openUser(u.user_id)} className="cursor-pointer border-b border-[var(--color-line)] last:border-0 hover:bg-[var(--color-line)]/15">
                     <td className="flex items-center gap-2.5 px-4 py-2.5">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-indigo)] text-[11px] font-semibold text-white">{initialsFor(u.full_name)}</span>
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-action-indigo)] text-[11px] font-semibold text-white">{initialsFor(u.full_name)}</span>
                       <span className="font-medium text-[var(--color-ink)]">{u.full_name}</span>
                     </td>
                     <td className="px-4 py-2.5 capitalize text-[var(--color-ink-soft)]">{u.role}</td>
@@ -158,7 +158,7 @@ export default function AdminAccess() {
           <div className="mt-6 flex flex-col gap-2 md:hidden">
             {rows.map((u) => (
               <button key={u.user_id} type="button" onClick={() => openUser(u.user_id)} className="flex items-center gap-3 rounded-lg border border-[var(--color-line)] p-3.5 text-left">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-indigo)] text-xs font-semibold text-white">{initialsFor(u.full_name)}</span>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-action-indigo)] text-xs font-semibold text-white">{initialsFor(u.full_name)}</span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-[var(--color-ink)]">{u.full_name}</p>
                   <p className="truncate text-xs text-[var(--color-ink-faint)]">{u.role} &middot; expires {formatDate(u.expires_at)}</p>

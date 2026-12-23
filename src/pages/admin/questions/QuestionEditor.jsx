@@ -399,7 +399,7 @@ function Section({ id, title, children }) {
   );
 }
 
-const choiceBtn = (on) => `min-h-9 rounded-md border px-3 py-1.5 text-xs font-semibold ${on ? "border-[var(--color-indigo)] bg-[var(--color-indigo)] text-white" : "border-[var(--color-line)] bg-[var(--color-paper)] text-[var(--color-ink-soft)] hover:border-[var(--color-ink)]/40"}`;
+const choiceBtn = (on) => `min-h-9 rounded-md border px-3 py-1.5 text-xs font-semibold ${on ? "border-[var(--color-indigo)] bg-[var(--color-action-indigo)] text-white" : "border-[var(--color-line)] bg-[var(--color-paper)] text-[var(--color-ink-soft)] hover:border-[var(--color-ink)]/40"}`;
 
 /** Where the question's visual sits relative to the question text. Stored as visual_data.placement (see src/lib/questionLayout.js).
  * "Default" removes it, so the question renders exactly as before everywhere. */

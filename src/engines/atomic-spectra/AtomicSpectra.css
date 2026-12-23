@@ -9,7 +9,7 @@
 .as-exchange-title strong{font-size:14px;color:#f0f7ff}
 .as-exchange svg{display:block;width:100%;max-height:145px}
 .as-tool{padding:6px 10px;font-size:12px;font-weight:650;color:var(--color-ink);background:var(--color-paper-raised);border:1px solid var(--color-line-strong,var(--color-line));border-radius:8px}
-.as-tool[aria-pressed=true]{background:var(--color-indigo);color:white;border-color:var(--color-indigo)}
+.as-tool[aria-pressed=true]{background:var(--color-action-indigo);color:white;border-color:var(--color-indigo)}
 .as-tool:focus-visible{outline:2px solid var(--color-indigo);outline-offset:2px}
 .as-tool:disabled{opacity:.55}
 .as-packet-in{animation:as-in .9s linear forwards}

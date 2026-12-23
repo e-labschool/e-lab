@@ -3,7 +3,7 @@
 .ie-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px;border:1px solid var(--color-line);border-radius:12px;background:var(--color-paper-raised);flex:0 0 auto}
 .ie-view-options{display:flex;flex-wrap:wrap;gap:4px}
 .ie-view-options button,.ie-reset{display:inline-flex;gap:5px;align-items:center;padding:7px 10px;font-size:12px;font-weight:650;border:1px solid var(--color-line-strong,var(--color-line));border-radius:8px;background:var(--color-paper-raised);color:var(--color-ink);white-space:nowrap}
-.ie-view-options button[aria-pressed="true"]{background:var(--color-indigo);border-color:var(--color-indigo);color:#fff}
+.ie-view-options button[aria-pressed="true"]{background:var(--color-action-indigo);border-color:var(--color-indigo);color:#fff}
 .ie-reset{margin-left:auto}
 .ie-view-options button:focus-visible,.ie-reset:focus-visible{outline:2px solid var(--color-indigo);outline-offset:2px}
 .ie-experiment{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,34%);gap:9px;min-width:0;min-height:0;}

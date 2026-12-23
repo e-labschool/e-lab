@@ -41,7 +41,7 @@ export default function ParticleControl({ type, count, onAdd, onRemove, canAdd =
           aria-label={`Add ${type}`}
           title={lockTitle}
           data-testid={`atom-add-${type}`}
-          className={btn + " bg-[var(--color-indigo)] text-white"}
+          className={btn + " bg-[var(--color-action-indigo)] text-white"}
         >
           +
         </button>

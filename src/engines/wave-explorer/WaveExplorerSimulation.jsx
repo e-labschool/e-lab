@@ -108,10 +108,10 @@ export default function WaveExplorerSimulation({ compact = false, standalone = f
       <div className="we-workspace mx-auto flex w-full flex-col gap-3" data-testid="we-workspace">
         {/* header row: type tabs + pause/reset */}
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <button type="button" aria-pressed={isTransverse} onClick={() => handleWaveTypeChange("transverse")} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${isTransverse ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
+          <button type="button" aria-pressed={isTransverse} onClick={() => handleWaveTypeChange("transverse")} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${isTransverse ? "bg-[var(--color-action-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
             Transverse Wave
           </button>
-          <button type="button" aria-pressed={!isTransverse} onClick={() => handleWaveTypeChange("longitudinal")} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${!isTransverse ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
+          <button type="button" aria-pressed={!isTransverse} onClick={() => handleWaveTypeChange("longitudinal")} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${!isTransverse ? "bg-[var(--color-action-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
             Longitudinal Wave
           </button>
           <button type="button" aria-pressed={paused} aria-label={paused ? "Play animation (currently paused)" : "Pause animation"} onClick={() => setPaused((p) => !p)} className="ml-2 rounded-md border border-[var(--color-line)] px-3 py-1.5 text-xs font-medium text-[var(--color-ink-soft)]">
@@ -132,8 +132,8 @@ export default function WaveExplorerSimulation({ compact = false, standalone = f
 
             {isTransverse && (
               <div className="flex gap-1" role="group" aria-label="Wavelength range">
-                <button type="button" aria-pressed={!full} onClick={() => handleRangeMode("visible")} className={`flex-1 rounded-md px-2 py-1 text-[11px] font-semibold ${!full ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>Visible light</button>
-                <button type="button" aria-pressed={full} onClick={() => handleRangeMode("full")} className={`flex-1 rounded-md px-2 py-1 text-[11px] font-semibold ${full ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>Whole EM spectrum</button>
+                <button type="button" aria-pressed={!full} onClick={() => handleRangeMode("visible")} className={`flex-1 rounded-md px-2 py-1 text-[11px] font-semibold ${!full ? "bg-[var(--color-action-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>Visible light</button>
+                <button type="button" aria-pressed={full} onClick={() => handleRangeMode("full")} className={`flex-1 rounded-md px-2 py-1 text-[11px] font-semibold ${full ? "bg-[var(--color-action-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>Whole EM spectrum</button>
               </div>
             )}
 
@@ -315,7 +315,7 @@ export default function WaveExplorerSimulation({ compact = false, standalone = f
           <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-2" aria-label="Electromagnetic spectrum regions">
             <div className="flex flex-wrap justify-center gap-1 text-[10px] font-semibold">
               {EM_REGIONS.map((r) => (
-                <span key={r.id} className={`rounded px-2 py-0.5 ${r.id === region.id ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{r.label}</span>
+                <span key={r.id} className={`rounded px-2 py-0.5 ${r.id === region.id ? "bg-[var(--color-action-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{r.label}</span>
               ))}
             </div>
             <p className="mt-1 text-center text-[10px] text-[var(--color-ink-soft)]">{inVisible ? "This wavelength is visible light." : `${region.label}: not visible to the human eye.`}</p>

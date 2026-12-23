@@ -101,7 +101,7 @@ export default function EnergyControl({ atomState, suppliedEnergy, onChangeSuppl
             disabled={disabled || !prediction}
             aria-label="Supply energy and remove electron"
             title={!prediction ? "Make a prediction first (or skip it)" : undefined}
-            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-md bg-[var(--color-indigo)] px-3 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-md bg-[var(--color-action-indigo)] px-3 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             <Zap size={14} /> Supply Energy &amp; Remove Electron
           </button>

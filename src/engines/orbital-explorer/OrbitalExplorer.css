@@ -6,7 +6,7 @@
 .oe-stage-tools{display:flex;flex-wrap:wrap;align-items:center;gap:7px 12px;justify-content:space-between;color:var(--color-ink);font-size:12px}
 .oe-stage-tools>div{display:flex;flex-wrap:wrap;gap:5px}
 .oe-tool,.oe-select{padding:6px 9px;font-size:12px;font-weight:600;border:1px solid var(--color-line-strong,var(--color-line));border-radius:8px;background:var(--color-paper-raised);color:var(--color-ink)}
-.oe-tool[aria-pressed=true]{background:var(--color-indigo);border-color:var(--color-indigo);color:white}
+.oe-tool[aria-pressed=true]{background:var(--color-action-indigo);border-color:var(--color-indigo);color:white}
 .oe-tool:disabled{opacity:.5;cursor:not-allowed}
 .oe-tool:focus-visible{outline:2px solid var(--color-indigo);outline-offset:2px}
 .oe-section{border:1px solid #455c7a;border-radius:12px;overflow:hidden;background:#0d182b;color:#c6dafa}

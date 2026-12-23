@@ -55,8 +55,9 @@ export function CompactList({ children, onReorder, ariaLabel, testId, className 
   const overRef = useRef(null);
   useEffect(() => { overRef.current = over; }, [over]);
   const pointerState = useRef(null);
+  const pointerCleanup = useRef(null);
 
-  const clear = () => { setDrag(null); setOver(null); setArmedId(null); };
+  const clear = () => { overRef.current=null;setDrag(null); setOver(null); setArmedId(null); };
   const commit = (from, o) => {
     if (!o || from == null) return;
     const to = finalIndex(from, o.index, o.pos);
@@ -65,8 +66,8 @@ export function CompactList({ children, onReorder, ariaLabel, testId, className 
 
   // pointer-events drag (touch / pen)
   function startPointerDrag(e, index, id) {
-    if (!onReorder || e.pointerType === "mouse") return;
-    const s = { index, id, ox: e.clientX, oy: e.clientY, active: false };
+    if (!onReorder || e.pointerType === "mouse" || pointerState.current) return;
+    const s = { index, id, pointerId:e.pointerId, ox: e.clientX, oy: e.clientY, active: false };
     pointerState.current = s;
     const find = (x, y) => {
       const els = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [];
@@ -77,26 +78,32 @@ export function CompactList({ children, onReorder, ariaLabel, testId, className 
       return null;
     };
     const move = (ev) => {
+      if(ev.pointerId!==s.pointerId)return;
       if (!s.active) {
         if (Math.hypot(ev.clientX - s.ox, ev.clientY - s.oy) < 5) return;
         s.active = true; setDrag({ from: index, id });
       }
       if (ev.clientY < 70) window.scrollBy?.(0, -14); else if (ev.clientY > window.innerHeight - 90) window.scrollBy?.(0, 14);
       const t = find(ev.clientX, ev.clientY);
-      setOver(t);
+      overRef.current=t;setOver(t);
+    };
+    const detach = () => {
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", cancel); window.removeEventListener("keydown", key, true);
+      pointerState.current=null;pointerCleanup.current=null;
     };
     const finish = (doCommit) => {
-      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", cancel); window.removeEventListener("keydown", key, true);
+      if(pointerState.current!==s)return;
       const o = overRef.current; const active = s.active;
-      pointerState.current = null; clear();
+      detach();clear();
       if (doCommit && active) commit(index, o);
     };
-    const up = () => finish(true);
-    const cancel = () => finish(false);
+    const up = ev => {if(ev.pointerId===s.pointerId)finish(true);};
+    const cancel = ev => {if(ev.pointerId===s.pointerId)finish(false);};
     const key = (ev) => { if (ev.key === "Escape") { ev.stopPropagation(); finish(false); } };
+    pointerCleanup.current=detach;
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", cancel); window.addEventListener("keydown", key, true);
   }
-  useEffect(() => () => { pointerState.current = null; }, []);
+  useEffect(() => () => { pointerCleanup.current?.(); }, []);
 
   const ctx = { enabled: Boolean(onReorder), armedId, setArmedId, drag, setDrag, over, setOver, clear, commit, startPointerDrag };
   return (

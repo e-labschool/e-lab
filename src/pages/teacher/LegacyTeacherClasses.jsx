@@ -42,7 +42,7 @@ export default function TeacherClasses() {
 
       <div className="mt-5 flex flex-wrap items-center gap-2">
         {classes.map((c) => <button key={c.id} type="button" onClick={() => setSel(c.id)} aria-pressed={sel === c.id}
-          className={`rounded-full border px-4 py-1.5 text-sm font-semibold ${sel === c.id ? "border-[var(--color-indigo)] bg-[var(--color-indigo)] text-white" : "border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{c.name}{c.section ? ` · ${c.section}` : ""}</button>)}
+          className={`rounded-full border px-4 py-1.5 text-sm font-semibold ${sel === c.id ? "border-[var(--color-indigo)] bg-[var(--color-action-indigo)] text-white" : "border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{c.name}{c.section ? ` · ${c.section}` : ""}</button>)}
         <form onSubmit={addClass} className="flex items-center gap-2" aria-label="Add a class">
           <input value={newClass.name} onChange={(e) => setNewClass({ ...newClass, name: e.target.value })} placeholder="New class, e.g. DP1" aria-label="Class name" className="w-40 rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-1.5 text-sm" />
           <input value={newClass.section} onChange={(e) => setNewClass({ ...newClass, section: e.target.value })} placeholder="Section" aria-label="Section" className="w-24 rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-1.5 text-sm" />
@@ -125,7 +125,7 @@ function NewAssignment({ classId, onDone, onError }) {
         <label className="text-xs font-medium text-[var(--color-ink-soft)]">Due date<input type="date" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} className={FIELD} /></label>
         <label className="text-xs font-medium text-[var(--color-ink-soft)]">Note to students<input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="Optional" className={FIELD} /></label>
       </div>
-      <button type="submit" disabled={!f.title.trim()} className="mt-4 rounded-md bg-[var(--color-indigo)] px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">Set assignment</button>
+      <button type="submit" disabled={!f.title.trim()} className="mt-4 rounded-md bg-[var(--color-action-indigo)] px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">Set assignment</button>
     </form>
   );
 }

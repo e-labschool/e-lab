@@ -102,6 +102,31 @@ await test("useSessionState loads the new key's value when the key changes (e.g.
   await act(async () => root.render(React.createElement(Probe, { k: "e-lab:ss:k2" })));
   assert.equal(api, "two");
   assert.equal(sessionStorage.getItem("e-lab:ss:k1"), '"one"', "old key not overwritten by the new value");
+  assert.equal(sessionStorage.getItem("e-lab:ss:k2"), '"two"', "new key never receives old scope value");
+  await act(async () => root.unmount());
+});
+
+await test("scope switch uses the new default and ignores a late setter from the previous scope", async () => {
+  sessionStorage.clear();
+  let api;
+  function Probe({ k, initial }) {
+    const [v, setV, reset] = ss.useSessionState(k, initial);
+    api = { v, setV, reset };
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(React.createElement(Probe, { k: "e-lab:ss:A", initial: "A default" })));
+  await act(async () => api.setV("A selection"));
+  const oldSetter = api.setV;
+  await act(async () => root.render(React.createElement(Probe, { k: "e-lab:ss:B", initial: "B default" })));
+  assert.equal(api.v, "B default");
+  await act(async () => oldSetter("stale callback"));
+  assert.equal(api.v, "B default");
+  assert.equal(sessionStorage.getItem("e-lab:ss:A"), '"A selection"');
+  await act(async () => api.setV("changed"));
+  await act(async () => api.reset());
+  assert.equal(api.v, "B default");
+  assert.equal(sessionStorage.getItem("e-lab:ss:B"), null, "reset clears stored value, even when changed");
   await act(async () => root.unmount());
 });
 

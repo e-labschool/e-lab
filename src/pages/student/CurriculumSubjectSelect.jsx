@@ -188,7 +188,7 @@ function LevelCard({ level, title, description, current, loading, disabled, onSe
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="rounded bg-[var(--color-indigo)] px-2 py-1 text-xs font-bold text-white">{level}</span>
+            <span className="rounded bg-[var(--color-action-indigo)] px-2 py-1 text-xs font-bold text-white">{level}</span>
             <p className="font-semibold text-[var(--color-ink)]">{title}</p>
           </div>
           <p className="mt-3 text-sm leading-6 text-[var(--color-ink-soft)]">{description}</p>

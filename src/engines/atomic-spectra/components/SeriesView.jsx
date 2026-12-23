@@ -24,7 +24,7 @@ export default function SeriesView() {
       <div className="flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label="Hydrogen line series">
         {SERIES.map((x2) => (
           <button key={x2.id} type="button" aria-pressed={id === x2.id} onClick={() => { setId(x2.id); setRes(null); setGuess(""); }} data-testid={`series-${x2.id}`}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold ${id === x2.id ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold ${id === x2.id ? "bg-[var(--color-action-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
             {x2.name} (n → {x2.nLow})
           </button>
         ))}
@@ -54,7 +54,7 @@ export default function SeriesView() {
         <p className="text-[var(--color-ink-soft)]">Look at how the gap between lines shrinks. Estimate the wavelength where the {s.name} lines converge, then check. (E = hc/λ gives the energy to remove the electron from n = {s.nLow}.)</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <input type="text" inputMode="decimal" value={guess} onChange={(e) => { setGuess(e.target.value); setRes(null); }} onKeyDown={(e) => e.key === "Enter" && tryGuess()} placeholder="limit / nm" aria-label="Your estimate of the series limit in nanometres" data-testid="series-guess" className="w-28 rounded-md border border-[var(--color-line-strong,var(--color-line))] bg-[var(--color-paper)] px-2 py-1 text-xs" />
-          <button type="button" onClick={tryGuess} data-testid="series-check" className="rounded-md bg-[var(--color-indigo)] px-3 py-1.5 text-xs font-semibold text-white">Check</button>
+          <button type="button" onClick={tryGuess} data-testid="series-check" className="rounded-md bg-[var(--color-action-indigo)] px-3 py-1.5 text-xs font-semibold text-white">Check</button>
         </div>
         <p role="status" className="mt-1.5 min-h-[1.2em] font-semibold" style={{ color: res?.ok ? "var(--color-teal)" : "var(--color-ink)" }} data-testid="series-result">{res?.msg}</p>
       </div>

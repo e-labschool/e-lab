@@ -19,7 +19,7 @@ export default function IdentifyMode() {
       </div>
       <div className="flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label="Which element is it?">
         {IDENTIFY_ELEMENTS.map((sym) => (
-          <button key={sym} type="button" onClick={() => pick(sym)} aria-pressed={guess === sym} data-testid={`guess-${sym}`} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${guess === sym ? "bg-[var(--color-violet)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{SPECTRA[sym].name}</button>
+          <button key={sym} type="button" onClick={() => pick(sym)} aria-pressed={guess === sym} data-testid={`guess-${sym}`} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${guess === sym ? "bg-[var(--color-action-violet)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{SPECTRA[sym].name}</button>
         ))}
       </div>
       <p role="status" className="min-h-[1.4em] text-center text-xs font-semibold" style={{ color: r?.ok ? "var(--color-teal)" : "var(--color-coral)" }} data-testid="identify-result">

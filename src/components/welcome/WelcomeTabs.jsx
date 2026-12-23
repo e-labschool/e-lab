@@ -37,7 +37,7 @@ export default function WelcomeTabs() {
   const join = `/auth?role=${role}&tab=create-account`;
   const tab = (id, label) => (
     <button type="button" role="tab" aria-selected={role === id} onClick={() => setRole(id)} data-role-tab={id}
-      className={`rounded-full px-6 py-2.5 text-sm font-semibold transition-colors ${role === id ? "bg-[var(--color-indigo)] text-white shadow" : "text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]"}`}>{label}</button>
+      className={`rounded-full px-6 py-2.5 text-sm font-semibold transition-colors ${role === id ? "bg-[var(--color-action-indigo)] text-white shadow" : "text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]"}`}>{label}</button>
   );
   return (
     <section id="how-it-works" aria-labelledby="tabs-title" className="scroll-mt-20 py-12 md:py-16">
@@ -79,7 +79,7 @@ export default function WelcomeTabs() {
             </Row>
           </div>
         )}
-        <div className="mt-8 text-center"><Link to={join} className="inline-flex rounded-lg bg-[var(--color-indigo)] px-6 py-3 text-[15px] font-semibold text-white shadow hover:brightness-110">{role === "student" ? "Start learning free" : "Start teaching free"} &rarr;</Link></div>
+        <div className="mt-8 text-center"><Link to={join} className="inline-flex rounded-lg bg-[var(--color-action-indigo)] px-6 py-3 text-[15px] font-semibold text-white shadow hover:brightness-110">{role === "student" ? "Start learning free" : "Start teaching free"} &rarr;</Link></div>
       </Container>
     </section>
   );

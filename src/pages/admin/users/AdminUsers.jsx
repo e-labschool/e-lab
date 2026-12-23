@@ -126,7 +126,7 @@ export default function AdminUsers() {
                     className="cursor-pointer border-b border-[var(--color-line)] last:border-0 hover:bg-[var(--color-line)]/15"
                   >
                     <td className="flex items-center gap-2.5 px-4 py-2.5">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-indigo)] text-[11px] font-semibold text-white">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-action-indigo)] text-[11px] font-semibold text-white">
                         {initialsFor(u.full_name)}
                       </span>
                       <span className="font-medium text-[var(--color-ink)]">{u.full_name}</span>
@@ -153,7 +153,7 @@ export default function AdminUsers() {
                 onClick={() => setSelectedUser(u)}
                 className="flex items-center gap-3 rounded-lg border border-[var(--color-line)] p-3.5 text-left"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-indigo)] text-xs font-semibold text-white">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-action-indigo)] text-xs font-semibold text-white">
                   {initialsFor(u.full_name)}
                 </span>
                 <div className="min-w-0 flex-1">

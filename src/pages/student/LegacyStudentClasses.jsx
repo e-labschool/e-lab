@@ -31,7 +31,7 @@ export default function StudentClasses() {
         <label className="flex-1 text-sm font-medium text-[var(--color-ink-soft)]">Class code from your teacher
           <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={7} placeholder="K7M2QX" autoComplete="off" spellCheck={false}
             className="mt-1 block w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 text-lg tracking-widest text-[var(--color-ink)] focus:border-[var(--color-indigo)] focus:outline-none focus:ring-2 focus:ring-[var(--color-indigo)]/30" /></label>
-        <button type="submit" disabled={busy || code.trim() === ""} className="rounded-md bg-[var(--color-indigo)] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Join class</button>
+        <button type="submit" disabled={busy || code.trim() === ""} className="rounded-md bg-[var(--color-action-indigo)] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Join class</button>
       </form>
       {msg && <p role={msg.bad ? "alert" : "status"} className={`mt-3 text-sm ${msg.bad ? "text-[var(--color-coral)]" : "text-[var(--color-teal)]"}`}>{msg.text}</p>}
 

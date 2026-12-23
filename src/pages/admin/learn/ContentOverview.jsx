@@ -203,7 +203,7 @@ function ReviewMode({ summaries, rowsOf, counts, ids, start, onIndex, onSave, on
       <p className="text-xs text-[var(--color-ink-faint)]">{s.guide ? `Guide ${s.guide}. ` : "No guide version. "}{s.reviewedAt ? `Last reviewed ${s.reviewedAt.slice(0, 10)}.` : "Never reviewed."} {s.note && `Note: ${s.note}`}</p>
       <div className="mt-4 rounded-lg border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3"><CompactLesson blocks={rows} checkCount={counts[s.id] ?? 0} /></div>
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <button type="button" className={`${btn} !bg-[var(--color-teal)] !text-white`} onClick={approve} data-testid="review-approve"><CheckCheck size={13} /> Approve</button>
+        <button type="button" className={`${btn} !bg-[var(--color-action-teal)] !text-white`} onClick={approve} data-testid="review-approve"><CheckCheck size={13} /> Approve</button>
         <input className={`${field} min-w-48 flex-1`} aria-label="What needs to change" placeholder="What needs to change (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
         <button type="button" className={`${btn} !border-[var(--color-amber)] !text-[var(--color-amber)]`} onClick={change} data-testid="review-change">Needs change</button>
         <Link className={btn} to={`/admin/learn-content/${s.id}`} state={origin}>Open in editor</Link>

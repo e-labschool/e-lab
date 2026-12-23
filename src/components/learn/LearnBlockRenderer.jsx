@@ -319,7 +319,7 @@ function WorkedExampleBlock({ content }) {
           <button
             type="button"
             onClick={() => setRevealed((v) => !v)}
-            className="mt-3 rounded-md bg-[var(--color-indigo)] px-3 py-1.5 text-xs font-medium text-white"
+            className="mt-3 rounded-md bg-[var(--color-action-indigo)] px-3 py-1.5 text-xs font-medium text-white"
           >
             {revealed ? "Hide Solution" : "Show Solution"}
           </button>

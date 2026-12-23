@@ -64,7 +64,7 @@ export default function ComparePanel({ aNm, bNm, onB, kind, onKind, guess, onGue
         <div className="flex flex-col gap-2">
           <div className="flex gap-1" role="group" aria-label="Question type">
             {KINDS.map((k) => (
-              <button key={k.id} type="button" aria-pressed={kind === k.id} onClick={() => onKind(k.id)} className={`flex-1 rounded-md px-2 py-1 text-[11px] font-semibold ${kind === k.id ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{k.label}</button>
+              <button key={k.id} type="button" aria-pressed={kind === k.id} onClick={() => onKind(k.id)} className={`flex-1 rounded-md px-2 py-1 text-[11px] font-semibold ${kind === k.id ? "bg-[var(--color-action-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{k.label}</button>
             ))}
           </div>
           <p className="text-xs font-semibold text-[var(--color-ink)]" data-testid="compare-question">Predict: {q.prompt}</p>
@@ -73,7 +73,7 @@ export default function ComparePanel({ aNm, bNm, onB, kind, onKind, guess, onGue
           ) : (
             <div className="flex gap-2">
               {["A", "B"].map((g) => (
-                <button key={g} type="button" onClick={() => onGuess({ g, aNm, bNm, kind })} data-testid={`compare-guess-${g}`} aria-pressed={shown?.g === g} className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold ${shown?.g === g ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>Wave {g}</button>
+                <button key={g} type="button" onClick={() => onGuess({ g, aNm, bNm, kind })} data-testid={`compare-guess-${g}`} aria-pressed={shown?.g === g} className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold ${shown?.g === g ? "bg-[var(--color-action-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>Wave {g}</button>
               ))}
             </div>
           )}

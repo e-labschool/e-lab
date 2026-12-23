@@ -24,8 +24,9 @@ export function AuthProvider({ children }) {
 
   const profileRef = useRef(null);
   const userIdRef = useRef(null);
-  useEffect(() => { profileRef.current = profile; }, [profile]);
-  useEffect(() => { userIdRef.current = session?.user?.id ?? null; }, [session]);
+  const profileRequest = useRef(0);
+  const identityEpoch = useRef(0);
+  const mounted = useRef(false);
 
   // Returns the fetched row (or null) directly, in addition to updating
   // context state — callers that need the value immediately (e.g. the
@@ -40,59 +41,91 @@ export function AuthProvider({ children }) {
   // profile object unless a field really changed. Errors are swallowed in
   // silent mode so a flaky network on tab return can't blank the UI.
   const fetchProfile = useCallback(async (userId, { silent } = {}) => {
-    if (!supabase || !userId) {
-      setProfile(null);
-      return null;
-    }
-    const isSilent = silent ?? profileRef.current?.id === userId;
+    if (!supabase || !userId || userIdRef.current !== userId) return null;
+    const request = ++profileRequest.current;
+    const epoch = identityEpoch.current;
+    const isSilent = profileRef.current?.id === userId && silent !== false;
     if (!isSilent) setLoadingProfile(true);
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", userId)
-      .maybeSingle();
-    if (!isSilent) setLoadingProfile(false);
-    if (error) {
-      if (!isSilent) setAuthError(error.message);
-      return isSilent ? profileRef.current : null;
+    const sameIdentity = () => mounted.current && userIdRef.current === userId && identityEpoch.current === epoch;
+    const isCurrent = () => sameIdentity() && profileRequest.current === request;
+    try {
+      const { data, error } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
+      if (!sameIdentity()) return null;
+      // A newer request may own state, but a caller awaiting sign-in can
+      // still use its own matching result for the immediate redirect.
+      if (error || data?.id !== userId) {
+        if (isCurrent() && !isSilent) setAuthError(error?.message || "Profile not found.");
+        return isSilent ? profileRef.current : null;
+      }
+      if (isCurrent()) {
+        const next = sameJson(profileRef.current, data) ? profileRef.current : data;
+        profileRef.current = next;
+        setProfile(next);
+        setAuthError(null);
+      }
+      return data;
+    } catch (error) {
+      if (isCurrent() && !isSilent) setAuthError(error?.message || "Couldn't load your profile.");
+      return sameIdentity() && isSilent ? profileRef.current : null;
+    } finally {
+      if (isCurrent()) setLoadingProfile(false);
     }
-    const next = data ?? null;
-    setProfile((prev) => (sameJson(prev, next) ? prev : next));
-    return next;
   }, []);
 
   useEffect(() => {
     if (!supabase) return;
-
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session ?? null);
-      setLoadingSession(false);
-      if (data.session?.user?.id) fetchProfile(data.session.user.id);
-    });
-
-    const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
+    mounted.current = true;
+    let live = true, eventSeen = false, timer;
+    const applySession = (nextSession, event) => {
+      if (!live) return;
       const nextId = nextSession?.user?.id ?? null;
-      const sameUser = Boolean(nextId) && nextId === userIdRef.current;
+      const sameUser = nextId !== null && nextId === userIdRef.current;
+      setLoadingSession(false);
       if (sameUser) {
-        // supabase-js re-emits SIGNED_IN (and TOKEN_REFRESHED) for the
-        // already-signed-in user whenever the browser tab becomes visible
-        // again. That is a token bookkeeping event, not an identity
-        // change: keep the existing `user` object (so every effect keyed
-        // on it stays put), take the fresh tokens, and only revalidate
-        // the profile quietly for events that can actually change it.
         setSession((prev) => mergeSameUserSession(prev, nextSession));
-        if (event === "USER_UPDATED") fetchProfile(nextId, { silent: true });
+        if (event === "USER_UPDATED") {
+          clearTimeout(timer);
+          timer = setTimeout(() => { if (live) fetchProfile(nextId, { silent: true }); }, 0);
+        }
         return;
       }
-      setSession(nextSession);
-      if (nextId) {
-        fetchProfile(nextId);
-      } else {
-        setProfile(null);
-      }
-    });
+      clearTimeout(timer);
+      userIdRef.current = nextId;
+      ++identityEpoch.current;
+      ++profileRequest.current;
+      profileRef.current = null;
+      setProfile(null);
+      setAuthError(null);
+      setLoadingProfile(Boolean(nextId));
+      setSession(nextSession ?? null);
+      // Do not call the DB SDK within Supabase's auth callback/lock.
+      if (nextId) timer = setTimeout(() => { if (live) fetchProfile(nextId); }, 0);
+    };
 
-    return () => subscription.subscription.unsubscribe();
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!live) return;
+      eventSeen = true;
+      applySession(nextSession, event);
+    });
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!live || eventSeen) return;
+      applySession(data?.session ?? null, "INITIAL_SESSION");
+      if (error) setAuthError(error.message);
+    }).catch((error) => {
+      if (!live || eventSeen) return;
+      setLoadingSession(false);
+      setAuthError(error?.message || "Couldn't load your session.");
+    });
+    return () => {
+      live = false;
+      mounted.current = false;
+      ++identityEpoch.current;
+      ++profileRequest.current;
+      clearTimeout(timer);
+      userIdRef.current = null;
+      profileRef.current = null;
+      subscription.subscription.unsubscribe();
+    };
   }, [fetchProfile]);
 
   // `metadata` (full_name, role, school, country, grade_or_class,
@@ -136,8 +169,8 @@ export function AuthProvider({ children }) {
 
   async function signOut() {
     if (!supabase) return;
-    await supabase.auth.signOut();
-    setProfile(null);
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error; // Auth event clears only the signed-out identity.
   }
 
   async function sendPasswordReset(email) {
@@ -154,7 +187,7 @@ export function AuthProvider({ children }) {
     if (!supabase) throw new Error("Saving is unavailable: e-Lab is not yet connected to Supabase.");
     const { data: res, error } = await supabase.auth.updateUser({ data });
     if (error) throw error;
-    if (res?.user) setSession((prev) => (prev ? { ...prev, user: res.user } : prev));
+    if (res?.user) setSession((prev) => (prev?.user?.id === res.user.id ? { ...prev, user: res.user } : prev));
     return res?.user ?? null;
   }
 
@@ -185,6 +218,7 @@ export function AuthProvider({ children }) {
     if (!supabase || !session?.user?.id) {
       throw new Error("You need to be signed in to save a profile.");
     }
+    const epoch = identityEpoch.current;
     const safeFields = Object.fromEntries(
       Object.entries(fields).filter(([key]) => SELF_EDITABLE_FIELDS.includes(key))
     );
@@ -195,7 +229,13 @@ export function AuthProvider({ children }) {
       .select()
       .single();
     if (error) throw error;
-    setProfile(data);
+    if (userIdRef.current === data?.id && mounted.current && identityEpoch.current === epoch) {
+      ++profileRequest.current;
+      profileRef.current = data;
+      setProfile(data);
+      setLoadingProfile(false);
+      setAuthError(null);
+    }
     return data;
   }
 
@@ -203,7 +243,7 @@ export function AuthProvider({ children }) {
     isConfigured: isSupabaseConfigured,
     session,
     user: session?.user ?? null,
-    profile,
+    profile: profile?.id === session?.user?.id ? profile : null,
     loadingSession,
     loadingProfile,
     authError,

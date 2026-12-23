@@ -54,7 +54,7 @@ export default function MoleculeDrawer({ value, onChange, hint = "", ariaLabel =
   const undo = () => { const prev = history.current.pop(); if (prev) onChange(prev); };
   const clear = () => { history.current = []; onChange({ ...emptyMolecule(), note }); };
   const issues = problems(m); const at = new Map(m.atoms.map((a) => [a.id, a]));
-  const btn = (on) => `inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-md border px-3 text-sm font-semibold ${on ? "border-[var(--color-indigo)] bg-[var(--color-indigo)] text-white" : "border-[var(--color-line)] bg-[var(--color-paper)] text-[var(--color-ink)] hover:bg-black/5"}`;
+  const btn = (on) => `inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-md border px-3 text-sm font-semibold ${on ? "border-[var(--color-indigo)] bg-[var(--color-action-indigo)] text-white" : "border-[var(--color-line)] bg-[var(--color-paper)] text-[var(--color-ink)] hover:bg-black/5"}`;
 
   return (
     <div data-testid="molecule-drawer" aria-label={ariaLabel} className="rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3">

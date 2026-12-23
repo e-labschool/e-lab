@@ -12,7 +12,7 @@ import LibraryPanel from "./LibraryPanel.jsx";
 import Menu, { menuItem, MenuLabel } from "./Menu.jsx";
 
 const tool = "inline-flex min-h-9 items-center gap-1 rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-ink-soft)] hover:border-[var(--color-ink)]/40 disabled:opacity-40";
-const seg = (on) => `inline-flex min-h-9 items-center gap-1 px-3 py-1.5 text-xs font-semibold transition-colors ${on ? "bg-[var(--color-indigo)] text-white" : "bg-[var(--color-paper-raised)] text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]"}`;
+const seg = (on) => `inline-flex min-h-9 items-center gap-1 px-3 py-1.5 text-xs font-semibold transition-colors ${on ? "bg-[var(--color-action-indigo)] text-white" : "bg-[var(--color-paper-raised)] text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]"}`;
 
 function useIsPhone() {
   const q = "(max-width: 639px)";
@@ -171,7 +171,7 @@ export default function BlockWorkspace({
       {canvas && <><label className={menuItem}><input type="radio" name="collision" checked={collision === "nearest"} onChange={() => setCollision("nearest")} /> On overlap: snap to nearest free slot</label>
         <label className={menuItem}><input type="radio" name="collision" checked={collision === "push"} onChange={() => setCollision("push")} /> On overlap: push following blocks down</label></>}
       <MenuLabel>Student preview width</MenuLabel>
-      <div className="flex gap-1 px-1.5">{Object.entries(DEVICES).map(([k, d]) => <button key={k} type="button" aria-pressed={device === k} onClick={() => setDevice(k)} className={`${tool} flex-1 ${device === k ? "!bg-[var(--color-indigo)] !text-white" : ""}`}>{d.label}</button>)}</div>
+      <div className="flex gap-1 px-1.5">{Object.entries(DEVICES).map(([k, d]) => <button key={k} type="button" aria-pressed={device === k} onClick={() => setDevice(k)} className={`${tool} flex-1 ${device === k ? "!bg-[var(--color-action-indigo)] !text-white" : ""}`}>{d.label}</button>)}</div>
       <MenuLabel>Find</MenuLabel>
       <div className="px-1.5 pb-1"><input type="search" aria-label="Search this lesson's blocks" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this lesson" className="w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-2 py-1.5 text-xs" /></div>
       {extraMenu.length > 0 && <MenuLabel>Lesson</MenuLabel>}
@@ -192,7 +192,7 @@ export default function BlockWorkspace({
         {addMenu}
         <button type="button" className={tool} onClick={onUndo} disabled={!canUndo} title="Undo (Ctrl/Cmd+Z)"><Undo2 size={13} /> Undo</button>
         <button type="button" className={tool} onClick={onRedo} disabled={!canRedo} title="Redo (Ctrl/Cmd+Y)"><Redo2 size={13} /> Redo</button>
-        <button type="button" aria-pressed={preview} onClick={() => setPreview((v) => !v)} className={`${tool} ${preview ? "!border-[var(--color-indigo)] !bg-[var(--color-indigo)] !text-white" : ""}`}><Eye size={13} /> Preview as student</button>
+        <button type="button" aria-pressed={preview} onClick={() => setPreview((v) => !v)} className={`${tool} ${preview ? "!border-[var(--color-indigo)] !bg-[var(--color-action-indigo)] !text-white" : ""}`}><Eye size={13} /> Preview as student</button>
         <span className="sm:ml-auto">{moreMenu}</span>
       </div>
 

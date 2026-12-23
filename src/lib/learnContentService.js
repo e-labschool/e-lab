@@ -6,7 +6,7 @@ import { canStudentAccessLessonLevel, lessonOrderValue, normalizeStudentLevel } 
 // ============================================================
 
 export async function listLessonsForTopic(parentTopic, flowLevel = "SL") {
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Not connected to Supabase.");
   const orderField = normalizeStudentLevel(flowLevel) === "HL" ? "display_order_hl" : "display_order_sl";
   const { data, error } = await supabase
     .from("learn_pages")
@@ -22,15 +22,19 @@ export async function reorderLessons(pageIds, flowLevel = "SL") {
   if (!supabase) throw new Error("Not connected to Supabase.");
   const ids = (pageIds || []).filter(Boolean);
   const orderField = normalizeStudentLevel(flowLevel) === "HL" ? "display_order_hl" : "display_order_sl";
-  const results = await Promise.all(ids.map((id, index) => {
+  const settled = await Promise.allSettled(ids.map((id, index) => {
     const patch = { [orderField]: index + 1 };
     // Keep the legacy display_order aligned with the SL flow for older
     // code paths and safe rollback compatibility.
     if (orderField === "display_order_sl") patch.display_order = index + 1;
-    return supabase.from("learn_pages").update(patch).eq("id", id);
+    return supabase.from("learn_pages").update(patch).eq("id", id).select("id");
   }));
+  const rejection=settled.find(result=>result.status==="rejected");
+  if(rejection)throw rejection.reason;
+  const results=settled.map(result=>result.value);
   const failed = results.find((result) => result.error);
   if (failed?.error) throw failed.error;
+  if(results.some((result,index)=>!Array.isArray(result.data)||result.data.length!==1||result.data[0].id!==ids[index]))throw new Error("Some lessons could not be reordered. Refresh the saved order.");
 }
 
 export async function getLesson(pageId) {
@@ -97,9 +101,10 @@ export async function updateLesson(pageId, fields) {
 }
 
 export async function saveLessonAsDraft(pageId) {
-  if (!supabase) return;
-  const { error } = await supabase.from("learn_pages").update({ status: "draft" }).eq("id", pageId);
+  if (!supabase) throw new Error("Not connected to Supabase.");
+  const { data, error } = await supabase.from("learn_pages").update({ status: "draft" }).eq("id", pageId).select("id");
   if (error) throw error;
+  if (!Array.isArray(data) || data.length !== 1 || data[0].id !== pageId) throw new Error("Lesson was not saved. Check your admin access or refresh the list.");
 }
 
 export async function publishLesson(pageId) {

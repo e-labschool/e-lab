@@ -9,6 +9,7 @@ import { loadLearnDraft, clearLearnDraft } from "../../lib/learnAdminDraft.js";
 export default function DeleteLearnLessonDialog({ lesson, onClose, onDeleted, beforeDelete }) {
   const { user } = useAuth();
   const dialog = useRef(null);
+  const removing = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -17,7 +18,8 @@ export default function DeleteLearnLessonDialog({ lesson, onClose, onDeleted, be
     return () => { if (el?.open) el.close(); };
   }, []);
   async function remove() {
-    setBusy(true); setError("");
+    if(removing.current)return;
+    removing.current=true;setBusy(true); setError("");
     try {
       await beforeDelete?.();
       await deleteLesson(lesson.id);
@@ -25,7 +27,7 @@ export default function DeleteLearnLessonDialog({ lesson, onClose, onDeleted, be
       onDeleted(lesson.id);
     } catch (e) {
       setError(e.message || "Could not delete the lesson.");
-      setBusy(false);
+      removing.current=false;setBusy(false);
     }
   }
   return <dialog ref={dialog} aria-labelledby="delete-lesson-heading" onCancel={(e) => { e.preventDefault(); if (!busy) onClose(); }}

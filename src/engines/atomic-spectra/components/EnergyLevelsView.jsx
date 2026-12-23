@@ -83,10 +83,10 @@ export default function EnergyLevelsView() {
   return (
     <div className="as-energy flex flex-col gap-3" data-testid="as-energy">
       <div className="flex items-center justify-center gap-1.5">
-        <button type="button" disabled={!!pending} onClick={() => setSubMode("absorption")} aria-pressed={subMode === "absorption"} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${subMode === "absorption" ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
+        <button type="button" disabled={!!pending} onClick={() => setSubMode("absorption")} aria-pressed={subMode === "absorption"} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${subMode === "absorption" ? "bg-[var(--color-action-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
           Absorption
         </button>
-        <button type="button" disabled={!!pending} onClick={() => setSubMode("emission")} aria-pressed={subMode === "emission"} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${subMode === "emission" ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
+        <button type="button" disabled={!!pending} onClick={() => setSubMode("emission")} aria-pressed={subMode === "emission"} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${subMode === "emission" ? "bg-[var(--color-action-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>
           Emission
         </button>
       </div>
@@ -170,7 +170,7 @@ export default function EnergyLevelsView() {
                 </label>
 
                 <div className="flex items-center gap-2">
-                  <button type="button" data-testid="as-send" onClick={handleSendPhoton} className="rounded-md bg-[var(--color-indigo)] px-3 py-1.5 text-xs font-semibold text-white">
+                  <button type="button" data-testid="as-send" onClick={handleSendPhoton} className="rounded-md bg-[var(--color-action-indigo)] px-3 py-1.5 text-xs font-semibold text-white">
                     Send Photon
                   </button>
                   <span className="text-xs text-[var(--color-ink-soft)]">{pending?"Photon travelling…":"Send the current photon"}</span>

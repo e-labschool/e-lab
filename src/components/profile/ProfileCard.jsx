@@ -129,7 +129,7 @@ export default function ProfileCard({ role }) {
   return (
     <div className="max-w-lg">
       <div className="flex items-center gap-4">
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-indigo)] text-lg font-semibold text-white">
+        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-action-indigo)] text-lg font-semibold text-white">
           {initialsFor(profile.full_name, user?.email)}
         </div>
         <div>

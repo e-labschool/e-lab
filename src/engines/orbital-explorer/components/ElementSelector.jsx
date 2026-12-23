@@ -24,7 +24,7 @@ export default function ElementSelector({ elements, selectedZ, onSelect }) {
                 aria-label={`${el.name}, atomic number ${z}`}
                 style={{ gridColumn: col }}
                 className={`flex h-8 w-full min-w-0 flex-col items-center justify-center rounded text-[10px] font-bold transition-colors sm:text-[11px] ${
-                  selectedZ === z ? "bg-[var(--color-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink)] hover:border-[var(--color-ink-soft)]"
+                  selectedZ === z ? "bg-[var(--color-action-indigo)] text-white" : "border border-[var(--color-line)] text-[var(--color-ink)] hover:border-[var(--color-ink-soft)]"
                 }`}
               >
                 {el.symbol}

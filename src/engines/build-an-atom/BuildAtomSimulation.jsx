@@ -162,7 +162,7 @@ function BuildAtomWorkspace(props) {
   const viewControls = (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-2" data-testid="atom-view-controls">
       <div role="group" aria-label="Atom visual view" className="flex flex-wrap gap-1.5">
-        {[["atom","Whole atom"],["nucleus","Nucleus close-up"]].map(([id,label]) => <button key={id} type="button" data-testid={`atom-view-${id}`} aria-pressed={view === id} onClick={() => setView(id)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${view===id?"border-[var(--color-indigo)] bg-[var(--color-indigo)] text-white":"border-[var(--color-line-strong,var(--color-line))] bg-[var(--color-paper-raised)] text-[var(--color-ink)]"}`}>{label}</button>)}
+        {[["atom","Whole atom"],["nucleus","Nucleus close-up"]].map(([id,label]) => <button key={id} type="button" data-testid={`atom-view-${id}`} aria-pressed={view === id} onClick={() => setView(id)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${view===id?"border-[var(--color-indigo)] bg-[var(--color-action-indigo)] text-white":"border-[var(--color-line-strong,var(--color-line))] bg-[var(--color-paper-raised)] text-[var(--color-ink)]"}`}>{label}</button>)}
       </div>
       <div className="flex flex-wrap gap-1.5">
         <button type="button" onClick={() => setMotion(m => !m)} disabled={reducedMotion} aria-pressed={!motion || reducedMotion} data-testid="atom-freeze" className="rounded-lg border border-[var(--color-line-strong,var(--color-line))] bg-[var(--color-paper-raised)] px-2.5 py-2 text-xs font-semibold text-[var(--color-ink)] disabled:opacity-50">{reducedMotion ? "Reduced motion" : motion ? "Pause motion" : "Resume motion"}</button>

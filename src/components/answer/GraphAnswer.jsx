@@ -66,7 +66,7 @@ export default function GraphAnswer({ spec, value, onChange, ariaLabel = "Graph 
       <div className="mb-2 flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="Graph tools">
         {TOOLS.map(([id, label]) => (
           <button key={id} type="button" aria-pressed={tool === id} onClick={() => { setTool(id); setPending(null); }}
-            className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${tool === id ? "border-[var(--color-indigo)] bg-[var(--color-indigo)] text-white" : "border-[var(--color-line)] text-[var(--color-ink-soft)] hover:bg-[var(--color-indigo-soft)]"}`}>{label}</button>
+            className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${tool === id ? "border-[var(--color-indigo)] bg-[var(--color-action-indigo)] text-white" : "border-[var(--color-line)] text-[var(--color-ink-soft)] hover:bg-[var(--color-indigo-soft)]"}`}>{label}</button>
         ))}
         <span className="flex-1" />
         <button type="button" onClick={undo} className="rounded-md border border-[var(--color-line)] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink-soft)] hover:bg-[var(--color-indigo-soft)]">Undo</button>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 // Small shared persistence layer for UI state that should survive a page
 // reload or navigating away and back within the same browser tab (NOT a
@@ -43,24 +43,33 @@ export function removeSession(key, storage = store()) {
  * change (e.g. a different lesson): the stored value for the new key is
  * loaded. `validate(value)` can reject stale/foreign stored shapes. */
 export function useSessionState(key, initial, { validate } = {}) {
-  const initialRef = useRef(initial);
+  const defaultValue = () => typeof initial === "function" ? initial() : initial;
   const read = () => {
     const stored = readSession(key, undefined);
-    if (stored === undefined) return typeof initialRef.current === "function" ? initialRef.current() : initialRef.current;
-    return validate && !validate(stored) ? (typeof initialRef.current === "function" ? initialRef.current() : initialRef.current) : stored;
+    try { if (stored !== undefined && (!validate || validate(stored))) return stored; } catch { /* stale shape */ }
+    return defaultValue();
   };
-  const [state, setState] = useState(read);
-  const keyRef = useRef(key);
+  // Keep scope and value in ONE snapshot. A render-phase scope transition
+  // prevents child effects or persistence from reading the previous account's
+  // state under the new key. React retries this component before committing.
+  const [entry, setEntry] = useState(() => ({ key, value: read(), persist: true }));
+  const current = entry.key === key ? entry : { key, value: read(), persist: true };
+  if (current !== entry) setEntry(current);
   useEffect(() => {
-    if (keyRef.current === key) return;
-    keyRef.current = key;
-    setState(read());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (current.key !== key) return;
+    if (current.persist) writeSession(key, current.value);
+    else removeSession(key);
+  }, [key, current]);
+  const setState = useCallback((update) => {
+    setEntry(prev => {
+      // A late callback belonging to the old scope cannot mutate the new one.
+      if (prev.key !== key) return prev;
+      const value = typeof update === "function" ? update(prev.value) : update;
+      return Object.is(prev.value, value) && prev.persist ? prev : { key, value, persist: true };
+    });
   }, [key]);
-  useEffect(() => {
-    if (keyRef.current !== key) return;
-    writeSession(key, state);
-  }, [key, state]);
-  const reset = useCallback(() => { removeSession(key); setState(typeof initialRef.current === "function" ? initialRef.current() : initialRef.current); }, [key]);
-  return [state, setState, reset];
+  const reset = useCallback(() => {
+    setEntry(prev => prev.key === key ? { key, value: typeof initial === "function" ? initial() : initial, persist: false } : prev);
+  }, [key, initial]);
+  return [current.value, setState, reset];
 }

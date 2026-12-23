@@ -83,3 +83,8 @@ origin secret, gateway setting, logs and preflight response first.
 This change reduces direct unauthorized access. It cannot make displayed
 browser content impossible to capture or prevent screenshots. Do not
 promise perfect DRM.
+
+For the v8 cumulative release, first run the read-only
+`supabase/audits/elab_supabase_readiness_check.sql` in SQL Editor to identify
+missing prerequisites without changing any live configuration. This check
+cannot establish Edge deployment state; use the OPTIONS/POST tests above.

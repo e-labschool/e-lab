@@ -57,7 +57,7 @@ export default function ChallengeMode({ atom, derived }) {
           </div>
         )}
         <div className="flex shrink-0 gap-1.5">
-          <button type="button" onClick={handleCheck} className="rounded-md bg-[var(--color-indigo)] px-2.5 py-1.5 text-xs font-semibold text-white">
+          <button type="button" onClick={handleCheck} className="rounded-md bg-[var(--color-action-indigo)] px-2.5 py-1.5 text-xs font-semibold text-white">
             Check
           </button>
           <button type="button" onClick={handleNext} className="rounded-md border border-[var(--color-line)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-ink-soft)] hover:bg-[var(--color-line)]/30">
