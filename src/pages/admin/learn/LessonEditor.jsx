@@ -16,6 +16,7 @@ import { resolveLatestVersionIds } from "../../../lib/canonicalQuestions.js";
 import { BLOCK_TYPES, BlockEditor, getLearnBlockDisplayLabel, SIMULATION_REGISTRY } from "../../../data/learnBlockRegistry.jsx";
 import LearnBlockRenderer from "../../../components/learn/LearnBlockRenderer.jsx";
 import CheckYourUnderstanding from "../../../components/learn/CheckYourUnderstanding.jsx";
+import { learnCheckStimulus } from "../../../lib/learnCheckQuestion.js";
 import { adminReturnState, useAdminBack, useRegisterAdminBack } from "../../../lib/adminNavigation.jsx";
 import DeleteLearnLessonDialog from "../../../components/admin/DeleteLearnLessonDialog.jsx";
 import Button from "../../../components/ui/Button.jsx";
@@ -957,7 +958,7 @@ function CheckQuestionPicker({ selected, pageId, onAdd, onAddManual, onUpdateMan
           options: Array.isArray(item.options) ? item.options : [],
           correctAnswerData: secret?.correctAnswerData ?? (item.question_type === "mcq" ? { type: "mcq", value: "" } : { type: "text", value: "", alternatives: [] }),
           explanation: secret?.explanation ?? "",
-          stimulus: item.stimulus && typeof item.stimulus === "object" ? item.stimulus : {},
+          stimulus: learnCheckStimulus(item.stimulus) ?? {},
         },
       });
       setMode("manual");
@@ -1042,7 +1043,10 @@ function ManualQuestionForm({ initial, editing, pageId, mediaKey, onSave, onCanc
   const [correct, setCorrect] = useState(initial?.correctAnswerData?.value || "");
   const [alternatives, setAlternatives] = useState((initial?.correctAnswerData?.alternatives || []).join("; "));
   const [explanation, setExplanation] = useState(initial?.explanation || "");
-  const [stimulus, setStimulus] = useState(initial?.stimulus || {});
+  const [stimulus, setStimulus] = useState(() => {
+    const saved = learnCheckStimulus(initial?.stimulus);
+    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  });
   const [saving, setSaving] = useState(false);
   const saveLock=useRef(false);
   const createdPageRef=useRef(null);

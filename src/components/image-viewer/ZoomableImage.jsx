@@ -17,7 +17,7 @@ import { resolveOriginalImageSrc } from "./imageViewerCore.js";
 export default function ZoomableImage({ src, alt = "", originalSrc, caption, onClick, onKeyDown, onError, srcSet, showMediaStatus=false, ...rest }) {
   const lightbox = useImageLightbox();
   const view = useProtectedMedia(src);
-  useEffect(() => { if (view.managed && view.error) onError?.(); }, [view.managed, view.error, onError]);
+  useEffect(() => { if (!showMediaStatus && view.managed && view.error) onError?.(); }, [showMediaStatus, view.managed, view.error, onError]);
   if(showMediaStatus&&view.managed&&!view.src)return <MediaStatus view={view} label="image"/>;
   if (!lightbox || !view.src) return <img src={view.src} srcSet={view.managed || mediaRefs(srcSet).length ? undefined : srcSet} alt={alt} onClick={onClick} onKeyDown={onKeyDown} onError={onError} aria-busy={view.loading || undefined} {...rest} />;
 

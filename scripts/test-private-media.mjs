@@ -25,6 +25,7 @@ assert.deepEqual([...collectBucketReferences([{id:"a",content:sample}],["content
 
 register("./jsx-loader-hooks.mjs",import.meta.url);
 register("./protected-media-loader-hooks.mjs",import.meta.url);
+register("./image-viewer-loader-hooks.mjs",import.meta.url);
 const React=(await import("react")).default;
 const {createRoot}=await import("react-dom/client");
 const {AuthContext}=await import("../src/context/AuthContext.jsx");
@@ -53,5 +54,38 @@ await render({id:"u1"},h(ZoomableImage,{src:"/storage/v1/object/public/learn-med
 await render({id:"admin"},h(RichTextEditor,{value:sample,onChange:()=>{}}));
 await until(()=>host.querySelector("[contenteditable] img")?.getAttribute("src")?.startsWith("blob:"));const img=host.querySelector("[contenteditable] img");assert.ok(img);assert.match(img.getAttribute("src"),/^blob:/);assert.equal(img.getAttribute("style"),"float:right;width:160px");
 assert.match(editorSnapshotHtml(host.querySelector("[contenteditable]")),/storage\/v1\/render\/image\/public/);
+// Real Check Your Understanding tree, including Preview as Student raw
+// manual rows, the student RPC shape, and a failed protected fetch + retry.
+const CheckYourUnderstanding=(await import("../src/components/learn/CheckYourUnderstanding.jsx")).default;
+const {ProgressProvider}=await import("../src/context/ProgressContext.jsx");
+const linkImage={type:"image",src:"https://example.test/link.png",alt:"Linked question image",caption:"Linked figure"};
+const uploadedImage={type:"image",src:orig,alt:"Uploaded question image",caption:"Uploaded figure"};
+const retryImage={type:"image",src:"/storage/v1/object/public/learn-media/retry.png",alt:"Retry question image"};
+let retryRequests=0;
+globalThis.__testMediaFetch=async ref=>{
+ calls.push(ref);
+ if(ref.name==="retry.png"&&++retryRequests===1)throw new Error("Temporary media failure.");
+ return new Blob(["test-image"],{type:"image/png"});
+};
+const checkRows=[
+ {id:"preview-link",source_type:"manual",question_text:"Linked MCQ",question_type:"mcq",options:[{id:"A",text:"A"},{id:"B",text:"B"}],stimulus:linkImage},
+ {id:"preview-upload",source_type:"manual",question_text:"Uploaded short answer",question_type:"short_answer",stimulus:JSON.stringify(uploadedImage)},
+ {id:"student-retry",source_type:"manual",question:{id:"student-retry",questionText:"Retry MCQ",questionType:"MCQ",options:[{id:"A",text:"A"},{id:"B",text:"B"}],parts:[],stimulus:retryImage}},
+];
+await render({id:"student"},h(ProgressProvider,null,h(ImageLightboxProvider,null,h(CheckYourUnderstanding,{pageId:"lesson",checkQuestions:checkRows}))));
+const findButton=text=>[...host.querySelectorAll("button")].find(button=>button.textContent.trim()===text);
+const findImage=alt=>[...host.querySelectorAll("img")].find(image=>image.alt===alt);
+assert.equal(findImage(linkImage.alt),undefined,"no image before Start Check");
+findButton("Start Check").click();
+await until(()=>findImage(uploadedImage.alt)?.getAttribute("src")?.startsWith("blob:"));
+assert.equal(findImage(linkImage.alt).getAttribute("src"),linkImage.src);
+assert.match(host.textContent,/Uploaded figure/);
+assert.equal(host.querySelectorAll('[role="radiogroup"]').length,2);
+assert.ok(![...host.querySelectorAll("img")].some(image=>image.getAttribute("src")?.includes("/storage/v1/")));
+await until(()=>!!findButton("Retry"));
+assert.match(host.textContent,/Temporary media failure/);
+findButton("Retry").click();
+await until(()=>findImage(retryImage.alt)?.getAttribute("src")?.startsWith("blob:"));
+assert.equal(retryRequests,2);
 root.unmount();await tick();
-console.log("PASS: URL parsing, no anonymous fetch, authenticated delivery, protected lightbox, denial, revocation, rich-text preview and original locator round-trip");
+console.log("PASS: URL parsing, no anonymous fetch, authenticated delivery, protected lightbox, denial, revocation, rich-text preview, original locator round-trip, Check Your Understanding link/upload and retry");

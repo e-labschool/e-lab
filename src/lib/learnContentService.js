@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient.js";
+import { learnCheckStimulus, questionForLearnCheck } from "./learnCheckQuestion.js";
 import { canStudentAccessLessonLevel, lessonOrderValue, normalizeStudentLevel } from "./learnLevelAccess.js";
 
 // ============================================================
@@ -168,7 +169,7 @@ export async function reorderBlocks(orderedBlockIds) {
 }
 
 // ============================================================
-// Learn media — Admin uploads only; published URLs are public content.
+// Learn media — Admin uploads only; saved URLs are private-media locators.
 // ============================================================
 
 const LEARN_MEDIA_BUCKET = "learn-media";
@@ -370,23 +371,64 @@ export async function getPublishedLearnCheckItems(pageId) {
     if (error.code === "42883" || String(error.message || "").includes("get_learn_check_items")) return [];
     throw error;
   }
-  return (data ?? []).map((row) => ({
+  const items = (data ?? []).map((row) => ({
     id: row.item_id,
     item_id: row.item_id,
     source_type: row.source_type,
     question_id: row.question_id,
     position: row.position,
+    ...(row.source_type === "manual" ? {
+      question_text: row.question_text,
+      question_type: row.question_type,
+      options: row.options,
+      stimulus: learnCheckStimulus(row.stimulus),
+    } : {}),
     question: row.question_content ? {
       ...row.question_content,
       // Canonical Question Bank snapshots may store `mcq` while the shared
-      // student renderer expects `MCQ`. Normalise at this boundary so Learn
-      // checks render their configured radio options instead of a text box.
+      // student renderer expects `MCQ`. Normalise at this boundary.
       questionType: String(row.question_content.questionType || "").toLowerCase() === "mcq"
         ? "MCQ"
         : row.question_content.questionType,
       options: Array.isArray(row.question_content.options) ? row.question_content.options : [],
+      stimulus: learnCheckStimulus(row.question_content.stimulus),
     } : null,
   }));
+
+  // Some older RPC definitions omit the manual image or return null for a
+  // JSON-encoded stimulus. Only look up image metadata for manual IDs that
+  // the access-checked RPC actually returned for this page. The existing
+  // authenticated RLS remains authoritative; never read the answer table.
+  const missing = [...new Set(items.filter((item) =>
+    item.source_type === "manual" && item.item_id &&
+    !learnCheckStimulus(item.question?.stimulus) && !learnCheckStimulus(item.stimulus)
+  ).map((item) => item.item_id))];
+  if (missing.length) {
+    const stimuli = new Map();
+    // Bound the query-string length even for unusually large checks.
+    for (let i = 0; i < missing.length; i += 50) {
+      const ids = missing.slice(i, i + 50);
+      const { data: mediaRows, error: mediaError } = await supabase
+        .from("learn_manual_questions").select("id,stimulus")
+        .eq("page_id", pageId).in("id", ids);
+      if (mediaError) {
+        // Keep existing questions usable on databases with stricter table
+        // grants or a legacy schema. No public or privileged fallback.
+        console.warn("Learn check image metadata could not be loaded.");
+        continue;
+      }
+      const allowed = new Set(ids);
+      for (const row of mediaRows ?? []) {
+        if (allowed.has(row.id)) stimuli.set(row.id, learnCheckStimulus(row.stimulus));
+      }
+    }
+    for (const item of items) {
+      if (item.source_type === "manual" && stimuli.has(item.item_id)) {
+        item.stimulus = stimuli.get(item.item_id);
+      }
+    }
+  }
+  return items.map((item) => ({ ...item, question: questionForLearnCheck(item) }));
 }
 
 /** Secure, stateless Learn marking. The server identifies canonical/manual

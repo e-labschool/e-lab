@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Lightbulb, Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { submitLearnCheckAnswers } from "../../lib/learnContentService.js";
+import { questionForLearnCheck } from "../../lib/learnCheckQuestion.js";
 import QuestionRenderer from "../../pages/student/solve/QuestionRenderer.jsx";
 import Button from "../ui/Button.jsx";
 import { useLearningProgress } from "../../context/ProgressContext.jsx";
@@ -98,13 +99,7 @@ export default function CheckYourUnderstanding({ pageId, checkQuestions = [], pr
 }
 
 function CheckQuestionCard({ index, item, answer, onAnswer, result }) {
-  const question = item.question || (item.question_text ? {
-    id: item.item_id || item.id,
-    questionText: item.question_text,
-    questionType: String(item.question_type || "").toLowerCase() === "mcq" ? "MCQ" : "Short Response",
-    options: Array.isArray(item.options) ? item.options : [],
-    parts: [],
-  } : null);
+  const question = questionForLearnCheck(item);
   return (
     <div className="rounded-md border border-[#DCE1F0] bg-[#FFFFFF] p-5 text-[#12161C] shadow-sm">
       {question ? (
