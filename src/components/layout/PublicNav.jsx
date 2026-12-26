@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown, GraduationCap, Menu, Presentation, X } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import AccountMenu from "../auth/AccountMenu.jsx";
+import PortalHonours from "../badges/PortalHonours.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
 import { roleEntry, scrollToId } from "../homepage/useLandingLinks.js";
 
@@ -58,7 +59,7 @@ function AuthControls({ onNavigate, stacked = false }) {
   const { isConfigured, user, loadingSession } = useAuth();
   if (!isConfigured) return null;
   if (loadingSession) return <div className="h-8 w-8 animate-pulse rounded-full bg-[var(--color-line)]" />;
-  if (user) return <AccountMenu />;
+  if (user) return <div className="flex items-center gap-2"><AccountMenu /><PortalHonours/></div>;
   return (
     <div className={stacked ? "flex flex-col gap-2" : "flex items-center gap-2"}>
       <Link to="/auth" onClick={onNavigate} className="landing-action landing-signin landing-nav-action">Sign in</Link>

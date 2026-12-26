@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { numericRangeForReview, formatNumericBound } from "../../lib/numericRange.js";
 import { readableAnswer,displayMarkscheme } from "../../lib/assessmentReview.js";
 import MoleculeView from "./MoleculeView.jsx";
 import { cleanMolecule } from "../../lib/molecule.js";
@@ -36,12 +37,14 @@ export default function AssessmentReview({question,row,onSave}) {
       const d=details?.find(x=>x.id===part.id);
       const answer=part.id?row.student_answer?.[part.id]:row.student_answer;
       const correct=part.id?key.parts?.find(k=>String(k.part).toLowerCase()===String(part.id).toLowerCase()):key;
+      const range=d?.numeric_range??numericRangeForReview(correct,part.id?part:question);
       const points=correct?.markscheme?displayMarkscheme(correct.markscheme):displayMarkscheme(scheme,part.id||null);
       return <div key={part.id||"question"} className="rounded-lg border border-[var(--color-line)] bg-[var(--color-paper)] p-3">
         {part.id&&<p className="mb-2 text-sm font-semibold">({part.id}) {part.questionText}</p>}
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="font-semibold">{d?(d.marks==null?"Awaiting self-check":label[d.method]??"Marked"):row.marks_awarded==null?"Historical mark unavailable":"Recorded mark"}</span><span>{d? `${d.marks??"—"} / ${d.max} marks`:part.id?"":row.marks_awarded!=null?`${row.marks_awarded} / ${row.marks_possible} marks`:""}</span></div>
         <div className="mt-2 text-sm"><span className="text-[var(--color-ink-faint)]">Your answer: </span><AnswerValue answer={answer} options={question?.options}/></div>
-        {correct?.value!=null&&d?.method!=="self"&&<p className="mt-1 text-sm"><span className="text-[var(--color-ink-faint)]">Accepted answer: </span><AnswerValue answer={correct.value} options={question?.options}/></p>}
+        {correct?.value!=null&&d?.method!=="self"&&<p className="mt-1 text-sm"><span className="text-[var(--color-ink-faint)]">Accepted answer: </span>{range?<span>{formatNumericBound(range.expected)} {range.unit}</span>:<AnswerValue answer={correct.value} options={question?.options}/>}</p>}
+        {range&&d?.method!=="self"&&<p className="mt-1 text-xs text-[var(--color-ink-soft)]" data-accepted-range>{range.lower===range.upper?"Exact answer required":`Accept ${formatNumericBound(range.lower)} to ${formatNumericBound(range.upper)}`} {range.unit}</p>}
         {d?.method==="self"?<SelfPoints key={`${d.id}:${(d.checked??[]).join(",")}`} detail={d} onSave={onSave}/>:points.length>0&&<ul className="mt-2 space-y-1 text-sm">{points.map(p=><li key={p.id} className="flex justify-between gap-3"><span>{p.text}</span><span className="shrink-0 text-xs">{p.marks} m</span></li>)}</ul>}
       </div>;
     })}

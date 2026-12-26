@@ -41,7 +41,7 @@
 /* The existing chemistry illustration is now clearly visible around the
    opaque form card, with a soft wash to preserve comfortable contrast. */
 .auth-signin-backdrop { position:relative; isolation:isolate; overflow:hidden; background:var(--color-paper); }
-.auth-signin-backdrop::before { content:""; position:absolute; z-index:-1; inset:0; background:linear-gradient(90deg,rgba(241,247,255,.38),rgba(241,247,255,.12)),url('/dashboard/student-hero.webp') center center/cover no-repeat; opacity:1; pointer-events:none; }
-.dark .auth-signin-backdrop::before { background:linear-gradient(90deg,rgba(8,18,37,.66),rgba(8,18,37,.47)),url('/dashboard/student-hero.webp') center center/cover no-repeat; opacity:.94; }
+.auth-signin-backdrop::before { content:""; position:absolute; z-index:-1; inset:0; background:linear-gradient(0deg,rgba(241,247,255,.22),rgba(241,247,255,.22)),url('/dashboard/signin-lab.webp') center center/cover no-repeat; opacity:1; pointer-events:none; }
+.dark .auth-signin-backdrop::before { background:linear-gradient(0deg,rgba(8,18,37,.42),rgba(8,18,37,.42)),url('/dashboard/signin-lab.webp') center center/cover no-repeat; opacity:1; }
 .auth-signin-backdrop .auth-signin-card { box-shadow:0 16px 56px rgba(15,35,70,.18); border-radius:20px; }
-@media(max-width:600px) { .auth-signin-backdrop::before { opacity:.44; } .dark .auth-signin-backdrop::before { opacity:.52; } }
+@media(max-width:600px) { .auth-signin-backdrop::before { opacity:.82; } .dark .auth-signin-backdrop::before { opacity:.88; } }

@@ -1,4 +1,6 @@
-import MultipartEditor,{parseEditorJson,multipartWarnings} from "../../../components/answer/MultipartEditor.jsx";
+import NumericMarkingSettings from "../../../components/answer/NumericMarkingSettings.jsx";
+import { numericRangeProblem } from "../../../lib/numericRange.js";
+import MultipartEditor,{parseEditorJson,multipartWarnings,numericPartProblems} from "../../../components/answer/MultipartEditor.jsx";
 import { useState, useEffect, lazy, Suspense } from "react";
 import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { ChevronLeft, Loader2, AlertTriangle, Eye, Plus, Trash2, Copy } from "lucide-react";
@@ -211,6 +213,8 @@ export default function QuestionEditor() {
         correctAnswerData: jsonOrEmpty(form.correctAnswerData), markscheme: jsonOrEmpty(form.markscheme),
         explanation: form.explanation || null,
       };
+      const numericProblems=payload.parts?.length?numericPartProblems(payload.parts,payload.correctAnswerData):[numericRangeProblem(payload.correctAnswerData)].filter(Boolean);
+      if(numericProblems.length)throw new Error(numericProblems.join(" "));
       const warnings=multipartWarnings(payload.parts,payload.correctAnswerData,payload.marks,payload.questionContent);
       if(warnings.length&&!window.confirm(warnings.join("\n")+"\nSave anyway?"))return;
       await saveQuestionWithSecrets(payload);
@@ -337,6 +341,12 @@ export default function QuestionEditor() {
             </div>
           )}
           <Field label="Marking method (whole question)"><select className={inputClasses} value={parseEditorJson(form.correctAnswerData,{})?.markingMethod??""} onChange={e=>set("correctAnswerData",JSON.stringify({...parseEditorJson(form.correctAnswerData,{}),markingMethod:e.target.value},null,2))}><option value="">Default (based on answer type)</option><option value="auto">Automatic</option><option value="self">Self-check</option></select></Field>
+          {!parseEditorJson(form.parts,[])?.length&&(parseEditorJson(form.correctAnswerData,{})?.type==="numeric"||form.answer.kind==="numeric"||(form.questionType==="Calculation"&&!parseEditorJson(form.correctAnswerData,{})?.type))&&<>
+            <Field label="Accepted numeric answer"><input className={inputClasses} value={parseEditorJson(form.correctAnswerData,{})?.value??""} onChange={e=>set("correctAnswerData",JSON.stringify({...parseEditorJson(form.correctAnswerData,{}),...(parseEditorJson(form.correctAnswerData,{})?.type!=="numeric"?{numericRange:{mode:"percent",value:1}}:{}),type:"numeric",value:e.target.value},null,2))}/></Field>
+            <NumericMarkingSettings answerKey={parseEditorJson(form.correctAnswerData,{})} unit={form.answer.unit}
+              onChange={next=>set("correctAnswerData",JSON.stringify(next,null,2))}
+              onUnitChange={unit=>setForm(prev=>({...prev,answer:{...prev.answer,kind:"numeric",unit},correctAnswerData:JSON.stringify({...parseEditorJson(prev.correctAnswerData,{}),unit},null,2)}))}/>
+          </>}
           <Field label="Correct Answer Data (JSON)"><textarea rows={3} className={`${inputClasses} font-mono text-xs`} value={form.correctAnswerData} onChange={(e) => set("correctAnswerData", e.target.value)} placeholder='{"type":"mcq","value":"B"}' /></Field>
           <Field label="Markscheme (JSON)"><textarea rows={3} className={`${inputClasses} font-mono text-xs`} value={form.markscheme} onChange={(e) => set("markscheme", e.target.value)} placeholder='{"points":[{"text":"...","marks":1}]}' /></Field>
           <Field label="Explanation"><textarea rows={3} className={inputClasses} value={form.explanation} onChange={(e) => set("explanation", e.target.value)} /></Field>

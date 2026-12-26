@@ -19,7 +19,7 @@ export function readAnswerSettings(visualData) {
   const { answerSpec, answerUnit } = splitStimulus(visualData);
   const g = answerSpec?.type === "graph" ? answerSpec.graph ?? {} : {};
   return {
-    kind: answerSpec?.type === "graph" ? "graph" : answerSpec?.type === "draw" ? "draw" : answerUnit ? "numeric" : "auto",
+    kind: answerSpec?.type === "graph" ? "graph" : answerSpec?.type === "draw" ? "draw" : (answerSpec?.type === "numeric" || answerUnit) ? "numeric" : "auto",
     drawHint: answerSpec?.type === "draw" ? String(answerSpec.draw?.hint ?? "") : "",
     unit: answerUnit ?? "",
     xLabel: g.xLabel ?? "", yLabel: g.yLabel ?? "",
@@ -49,7 +49,7 @@ export function withAnswerSettings(visualData, s) {
   } else if (s.kind === "draw") {
     const hint = String(s.drawHint ?? "").trim().slice(0, 200);
     spec = { type: "draw", draw: hint ? { hint } : {} }; // a drawing box; the model structure (if any) lives in correctAnswerData so students never receive it
-  } else if (s.kind === "numeric" && String(s.unit).trim()) unit = String(s.unit).trim();
+  } else if (s.kind === "numeric") { spec = { type: "numeric" }; if (String(s.unit).trim()) unit = String(s.unit).trim(); }
   if (!spec && !unit) return clean;
   const carrier = clean ?? { type: ANSWER_ONLY };
   if (spec) carrier.answerSpec = spec;

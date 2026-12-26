@@ -62,10 +62,33 @@ export function withinTolerance(a, expected, rel = 0.01) {
 }
 
 /** Plain-language hint for the answer box, or null when nothing needs saying. */
-export function answerHint(raw, { sigFigs = null } = {}) {
+export function answerHint(raw, { sigFigs = null, unit = null } = {}) {
   if (String(raw ?? "").trim() === "") return null;
-  const p = parseNumeric(raw);
+  const p = parseNumericWithUnit(raw);
   if (!p.ok) return { tone: "warn", text: "That doesn't look like a number yet. Try 0.0013, 1.3e-3 or 1.3 × 10⁻³." };
+  if (unit && p.unit && normalizeNumericUnit(unit) !== normalizeNumericUnit(p.unit)) return { tone: "warn", text: `Check the unit. Use ${unit}, or enter the number alone.` };
   if (sigFigs && p.sigFigs !== sigFigs) return { tone: "warn", text: `Your answer has ${p.sigFigs} significant figure${p.sigFigs === 1 ? "" : "s"}; the question asks for ${sigFigs}.` };
   return { tone: "ok", text: `Read as ${p.value.toExponential(Math.max(0, (p.sigFigs ?? 3) - 1))}` };
+}
+
+// Read a numeric prefix and an optional chemistry unit without silently
+// discarding the unit. The authoritative comparison remains in Supabase.
+export function parseNumericWithUnit(raw) {
+  const input = String(raw ?? "").trim();
+  if (!input || input.length > 240) return { ok: false };
+  let s = input.replace(/[−–—]/g, "-").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]/g, c => SUP[c] ?? c);
+  s = s.replace(/([0-9])\s*[×xX*]\s*10\s*\^?\s*\(?([+-]?\d+)\)?/g, "$1e$2");
+  s = s.replace(/,(?=\d{3}(?:\D|$))/g, "");
+  const m = s.match(/^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)(?:\s*(.*))?$/);
+  if (!m || /^[eE][+-]?\d/.test(m[2] ?? "")) return { ok: false };
+  const parsed = parseNumeric(m[1]);
+  if (!parsed.ok || Math.abs(parsed.exponent) > 100) return { ok: false };
+  const unit = (m[2] ?? "").trim();
+  // A suffix must look like a unit, not another number or an unfinished expression.
+  if (unit && (!/^[\p{L}%°µμΩÅ]/u.test(unit) || !/^[\p{L}\p{N}\s%°µμΩÅ^*/·⋅+\-]+$/u.test(unit))) return { ok: false };
+  return { ...parsed, unit, normalised: parsed.normalised + (unit ? " " + unit : "") };
+}
+export function normalizeNumericUnit(unit) {
+  return String(unit ?? "").replace(/[−–—]/g, "-").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]/g,c=>SUP[c]??c)
+    .replace(/[\s^*·⋅]/g,"");
 }

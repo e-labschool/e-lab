@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import ProtectedRoute from "../auth/ProtectedRoute.jsx";
 import Wordmark from "./Wordmark.jsx";
 import AccountMenu from "../auth/AccountMenu.jsx";
+import PortalHonours from "../badges/PortalHonours.jsx";
 import SubjectSelector from "./SubjectSelector.jsx";
 import { ArrowLeft } from "lucide-react";
 import SiteSearch from "./SiteSearch.jsx";
@@ -34,7 +35,7 @@ function TopTabBar({ tabs, role, subject }) {
         </nav>
         <div className="portal-tools">
           <SiteSearch role={role}/>
-          <SubjectSelector subject={subject}/><AccountMenu displaySettings/>
+          <SubjectSelector subject={subject}/><AccountMenu displaySettings/>{role==="student"&&<PortalHonours/>}
         </div>
       </div>
     </header>

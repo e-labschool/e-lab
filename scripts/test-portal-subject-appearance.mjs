@@ -45,6 +45,8 @@ for (const role of ["student","teacher"]) {
   assert.equal(q(".portal-brand a").getAttribute("href"),`/${role}`);
   assert.equal(q(".portal-home-icon").getAttribute("href"),`/${role}`);
   assert.equal(q(".portal-subject-trigger").textContent.trim(),"Chemistry");
+  assert.equal(!!q('[data-testid="portal-honours-star"]'),role==="student");
+  if(role==="student"){await click(q('[data-testid="portal-honours-star"]'));assert.ok(q('[data-testid="portal-honours-drop"]'));await escape();assert.ok(!q('[data-testid="portal-honours-drop"]'));}
   assert.ok(!q('[aria-label="Switch to dark mode"]'));
   assert.ok(!q('[aria-label="Display settings"]'));
   await click(q(".portal-subject-trigger"));
@@ -77,6 +79,6 @@ for (const role of ["student","teacher"]) {
 const auth=readFileSync(new URL("../src/pages/AuthPage.jsx",import.meta.url),"utf8");
 const css=readFileSync(new URL("../src/components/auth/signup.css",import.meta.url),"utf8");
 assert.match(auth,/<section className="auth-signin-backdrop">/);
-assert.match(css,/auth-signin-backdrop::before[^}]*student-hero\.webp/);
+assert.match(css,/auth-signin-backdrop::before[^}]*signin-lab\.webp/);
 assert.match(css,/\.dark \.auth-signin-backdrop::before/);
-console.log("PASS mild existing chemistry sign-in backdrop with dark-theme treatment");
+console.log("PASS full-bleed chemistry sign-in backdrop with dark-theme treatment");

@@ -1,0 +1,24 @@
+.portal-honours-anchor{position:relative;display:inline-flex;flex:none;align-items:center}
+.portal-honours-star{display:grid;place-items:center;width:35px;height:35px;border-radius:10px;border:1px solid #e3c374;background:#fff8e4;color:#b67a12;box-shadow:0 2px 5px #a1762020;transition:background .18s,transform .18s}
+.portal-honours-star:hover,.portal-honours-star[aria-expanded="true"]{background:#fff0bd;color:#9a6208;border-color:#d4a546}
+.dark .portal-honours-star{background:#32290f;color:#f7d267;border-color:#826527;box-shadow:none}
+.dark .portal-honours-star:hover,.dark .portal-honours-star[aria-expanded="true"]{background:#493710;color:#ffdf83}
+.portal-honours-star:focus-visible,.portal-honours-drop a:focus-visible,.portal-honours-empty button:focus-visible{outline:2px solid var(--color-indigo);outline-offset:3px}
+.portal-honours-drop{position:fixed;max-width:calc(100vw - 18px);z-index:65;padding:5px 3px 2px;transform-origin:calc(100% - 18px) top;animation:portal-rod-drop .42s cubic-bezier(.2,.8,.28,1.08) both;filter:drop-shadow(0 3px 3px #17243c35);isolation:isolate}
+.portal-honours-cord{position:absolute;right:15px;top:-5px;width:3px;height:12px;border-radius:2px;background:linear-gradient(90deg,#a67a27,#ffecaf,#815a19)}
+.portal-honours-pole{position:relative;z-index:2;height:5px;border-radius:4px;background:linear-gradient(180deg,#fff1c5,#dcae48 48%,#94651c);box-shadow:0 1px 2px #583c2866}
+.portal-honours-pole::before,.portal-honours-pole::after{content:"";position:absolute;top:-1px;width:6px;height:7px;border-radius:50%;background:radial-gradient(circle at 35% 20%,#fff5cc,#ca9636 65%,#8e621c)}
+.portal-honours-pole::before{left:-1px}.portal-honours-pole::after{right:-1px}
+.portal-honours-rail{position:relative;display:flex;align-items:flex-start;justify-content:center;gap:0;padding:0 1px 0;text-decoration:none}
+.portal-honours-medal{display:block;flex:none;transform-origin:top center;animation:portal-medal-settle .55s ease-out both;animation-delay:var(--medal-delay,0ms)}
+.portal-honours-medal svg{display:block;width:100%;height:auto;overflow:visible}
+.portal-honours-empty{background:var(--color-paper-raised);border:1px solid var(--color-line);border-top:0;border-radius:0 0 7px 7px;padding:7px 5px;color:var(--color-ink-soft);text-align:center;font-size:11px}
+.portal-honours-empty a,.portal-honours-empty button{font-weight:600;color:var(--color-indigo)}
+.portal-honours-glitter{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.portal-honours-glitter i{position:absolute;left:var(--x);top:var(--y);width:5px;height:5px;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);background:#ffe58a;opacity:0;animation:portal-sparkle .85s .15s ease-out both}
+.portal-honours-glitter i:nth-child(1){--x:10%;--y:16%;--dx:-10px;--dy:8px}.portal-honours-glitter i:nth-child(2){--x:36%;--y:35%;--dx:-5px;--dy:14px}.portal-honours-glitter i:nth-child(3){--x:72%;--y:12%;--dx:6px;--dy:11px}.portal-honours-glitter i:nth-child(4){--x:88%;--y:34%;--dx:10px;--dy:9px}
+@keyframes portal-rod-drop{from{opacity:0;transform:translateY(-8px) rotate(-3deg) scale(.94)}to{opacity:1;transform:translateY(0) rotate(0) scale(1)}}
+@keyframes portal-medal-settle{0%{transform:rotate(-7deg) scaleY(.88)}60%{transform:rotate(3deg)}100%{transform:rotate(0) scaleY(1)}}
+@keyframes portal-sparkle{0%{opacity:0;transform:scale(.3)}35%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3)}}
+@media(prefers-reduced-motion:reduce){.portal-honours-dropdown,.portal-honours-drop,.portal-honours-medal,.portal-honours-glitter i{animation:none!important}.portal-honours-star{transition:none}}
+@media(max-width:600px){.portal-honours-star{width:33px;height:33px;border-radius:8px}}

@@ -95,7 +95,7 @@ export default function QuestionRenderer({ question, questionNumber, answer, onA
           <GraphAnswer key={question.id} spec={question.answerSpec.graph} value={answer} onChange={onAnswer} />
         ) : question.answerSpec?.type === "draw" ? (
           <MoleculeDrawer key={question.id} value={answer} onChange={onAnswer} hint={question.answerSpec.draw?.hint ?? ""} />
-        ) : question.questionType === "Calculation" ? (
+        ) : (question.answerSpec?.type === "numeric" || question.questionType === "Calculation") ? (
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--color-ink-soft)]" htmlFor={`ans-${question.id}`}>Your answer</label>
             <NumericAnswer key={question.id} id={`ans-${question.id}`} value={answer} onChange={onAnswer} onFocusInput={onFocusInput}
