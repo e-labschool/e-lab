@@ -1,3 +1,4 @@
+import { splitStimulus } from "./answerSpec.js";
 import { supabase } from "./supabaseClient.js";
 import { learnCheckStimulus, questionForLearnCheck } from "./learnCheckQuestion.js";
 import { canStudentAccessLessonLevel, lessonOrderValue, normalizeStudentLevel } from "./learnLevelAccess.js";
@@ -234,6 +235,7 @@ export async function addManualCheckQuestion(pageId, question, position) {
     page_id: pageId,
     question_type: question.questionType,
     question_text: question.questionText.trim(),
+    parts: question.parts ?? [], marks: question.marks ?? 1, markscheme: question.markscheme ?? null,
     options: question.questionType === "mcq" ? question.options : [],
     stimulus: question.stimulus && typeof question.stimulus === "object" ? question.stimulus : {},
     position,
@@ -265,6 +267,7 @@ export async function updateManualCheckQuestion(rowId, pageId, question) {
       page_id: pageId,
       question_type: question.questionType,
       question_text: question.questionText.trim(),
+    parts: question.parts ?? [], marks: question.marks ?? 1, markscheme: question.markscheme ?? null,
       options: question.questionType === "mcq" ? question.options : [],
       stimulus: question.stimulus && typeof question.stimulus === "object" ? question.stimulus : {},
     },
@@ -391,7 +394,8 @@ export async function getPublishedLearnCheckItems(pageId) {
         ? "MCQ"
         : row.question_content.questionType,
       options: Array.isArray(row.question_content.options) ? row.question_content.options : [],
-      stimulus: learnCheckStimulus(row.question_content.stimulus),
+      stimulus: row.source_type==="canonical"?splitStimulus(learnCheckStimulus(row.question_content.stimulus)).stimulus:learnCheckStimulus(row.question_content.stimulus),
+      ...(row.source_type==="canonical"?{answerSpec:splitStimulus(learnCheckStimulus(row.question_content.stimulus)).answerSpec,answerUnit:splitStimulus(learnCheckStimulus(row.question_content.stimulus)).answerUnit}:{}),
     } : null,
   }));
 
@@ -436,7 +440,7 @@ export async function getPublishedLearnCheckItems(pageId) {
  * the browser before submission. */
 export async function submitLearnCheckAnswers(pageId, items) {
   if (!supabase) throw new Error("Not connected to Supabase.");
-  const { data, error } = await supabase.rpc("mark_learn_check_answers", {
+  const { data, error } = await supabase.rpc("elab_mark_learn_check_v2", {
     p_page_id: pageId,
     p_items: items.map((i) => ({
       item_id: i.itemId,

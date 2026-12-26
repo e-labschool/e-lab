@@ -1,3 +1,4 @@
+import AssessmentReviewQueue from "../../../components/answer/AssessmentReviewQueue.jsx";
 import { useState, useEffect, lazy, Suspense } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Search, Loader2, ChevronLeft, ChevronRight, Plus, HelpCircle, Upload, Copy, Pencil, MonitorPlay } from "lucide-react";
@@ -19,7 +20,7 @@ const PAPERS = ["Paper 1A", "Paper 1B", "Paper 2"];
 const QUESTION_TYPES = ["MCQ", "Calculation", "Short Response", "Extended Response", "Data-based"];
 const DIFFICULTIES = ["Easy", "Medium", "Hard", "Challenge"];
 const STATUSES = ["draft", "reviewed", "published", "archived"];
-const DEFAULT_FILTERS = { search: "", topicCode: "", concept: "", level: "", paper: "", questionType: "", difficulty: "", status: "", guide: "", needsReview: false };
+const DEFAULT_FILTERS = { search: "", topicCode: "", concept: "", level: "", paper: "", questionType: "", difficulty: "", status: "", guide: "", needsReview: false, letteredWithoutParts:false };
 
 const VISUAL_BADGE_TONE = {
   "no-visual": "neutral", "possible-visual-needed": "amber", "elab-visual": "indigo",
@@ -50,10 +51,11 @@ export default function AdminQuestionBank() {
   const [visualCounts, setVisualCounts] = useState(null);
 
   useEffect(() => {
+    let live=true;setLoading(true);setError(null);
     listQuestions({ filters, page, pageSize: PAGE_SIZE })
-      .then(({ rows: r, totalCount: t }) => { setRows(r); setTotalCount(t); })
-      .catch((err) => setError(err.message || "Couldn't load questions."))
-      .finally(() => setLoading(false));
+      .then(({ rows: r, totalCount: t }) => { if(live){setRows(r); setTotalCount(t);} })
+      .catch((err) => {if(live)setError(err.message || "Couldn't load questions.");})
+      .finally(() => {if(live)setLoading(false);});return()=>{live=false;};
   }, [filters, page]);
 
   useEffect(() => {
@@ -143,6 +145,7 @@ export default function AdminQuestionBank() {
           onChange={(e) => updateFilters({ concept: e.target.value })}
           className="w-40 rounded-md border border-[var(--color-line)] bg-transparent px-2.5 py-1.5 text-xs text-[var(--color-ink-soft)]"
         />
+        <label className="flex items-center gap-2 text-xs text-[var(--color-ink-soft)]"><input type="checkbox" checked={!!filters.letteredWithoutParts} onChange={e=>updateFilters({letteredWithoutParts:e.target.checked})}/> Lettered parts but no answer boxes</label>
         <FilterSelect label="Level" value={filters.level} options={LEVELS} onChange={(v) => updateFilters({ level: v })} />
         <FilterSelect label="Paper" value={filters.paper} options={PAPERS} onChange={(v) => updateFilters({ paper: v })} />
         <FilterSelect label="Type" value={filters.questionType} options={QUESTION_TYPES} onChange={(v) => updateFilters({ questionType: v })} />
@@ -203,7 +206,7 @@ export default function AdminQuestionBank() {
                   actions={[
                     { key: "edit", label: `Edit ${q.id}`, icon: Pencil, tone: "primary", onClick: () => openPage(`/admin/question-bank/${q.id}`) },
                     { key: "__preview" },
-                    { key: "student", label: `Preview ${q.id} as a student`, icon: MonitorPlay, onClick: () => setPreviewQuestion(q) },
+                    { key: "student", label: `Try ${q.id} as student`, icon: MonitorPlay, onClick: () => setPreviewQuestion(q) },
                     { key: "dup", label: `Duplicate ${q.id}`, icon: Copy, onClick: () => openPage(`/admin/question-bank/new?from=${encodeURIComponent(q.id)}`) },
                   ]}
                 />
@@ -221,9 +224,10 @@ export default function AdminQuestionBank() {
         </>
       )}
 
+      <AssessmentReviewQueue/>
       {previewQuestion && (
         <Suspense fallback={null}>
-          <StudentQuestionPreviewModal question={previewQuestion} onClose={() => setPreviewQuestion(null)} />
+          <StudentQuestionPreviewModal tryMode question={previewQuestion} onClose={() => setPreviewQuestion(null)} />
         </Suspense>
       )}
     </div>

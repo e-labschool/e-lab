@@ -1,3 +1,4 @@
+import AssessmentReviewQueue from "../../components/answer/AssessmentReviewQueue.jsx";
 import {useEffect,useMemo,useState,useRef} from "react";
 import {Link,useSearchParams} from "react-router-dom";
 import {ArrowRight,BookOpen,CalendarDays,CheckCircle2,ClipboardList,Copy,FileText,GraduationCap,LayoutDashboard,Plus,RefreshCw,Users} from "lucide-react";
@@ -60,7 +61,7 @@ function TeacherWorkspace(){
       </>}
       {view==="tasks"&&(creating?<TaskComposer key={classId} cls={cls} onClose={()=>navigate({view:"tasks"})} onSave={async(f,file)=>{if(op.current)return;op.current=true;setSaving(true);setError(null);try{const result=await createClassroomTask(classId,f,file);navigate({view:"tasks",task:result.id});setMessage(f.publish?"Task published to your class.":"Draft saved.");refresh();}catch(e){setError(e.message);refresh();}finally{op.current=false;setSaving(false);}}} busy={saving}/>:selected?<TaskDetail key={selected.task.id} summary={selected} attempts={activeData.attempts} requestedStudent={params.get("student")} busy={saving} onBack={()=>navigate({view:"tasks"})} onPublish={()=>run(()=>publishClassroomTask(selected.task.id),"Task published.")} onEdit={fields=>run(()=>editClassroomTask(selected.task,fields),"Task updated.")} onDelete={()=>{if(window.confirm("Delete this task? It is allowed only if no student work exists."))run(async()=>{await deleteClassroomTask(selected.task);navigate({view:"tasks"});},"Task deleted.");}} onReview={(attempt,status,marks,feedback,notes)=>run(()=>reviewClassroomTask(selected.task,attempt,status,marks,feedback,notes),status==="returned"?"Revision requested.":"Feedback released to student.")}/>:<TasksView key={classId+"|"+(params.get("filter")||"all")} initialFilter={params.get("filter")} summaries={summaries} onOpen={id=>navigate({view:"tasks",task:id})} onCreate={()=>navigate({view:"tasks",create:true})}/>)}
       {view==="students"&&<Roster roster={activeData.roster} summaries={published} onRemove={student=>{if(window.confirm("Remove "+student.full_name+" from "+nameOf(cls)+"? Existing records are retained, but the student loses class access."))run(()=>removeStudent(cls.id,student.student_id),"Student removed.");}} busy={saving}/>}
-      {view==="marks"&&<Gradebook roster={activeData.roster} summaries={published} onOpen={(task,student)=>navigate({view:"tasks",task,student})}/>}
+      {view==="marks"&&<><Gradebook roster={activeData.roster} summaries={published} onOpen={(task,student)=>navigate({view:"tasks",task,student})}/><AssessmentReviewQueue classId={classId}/></>}
      </>}
     </main>
    </div>}

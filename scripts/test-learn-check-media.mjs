@@ -22,7 +22,7 @@ globalThis.__elabLearnCheckMock = {
     calls.push({ name, args });
     if (name === "get_learn_check_items") return { data: rpcRows, error: rpcError };
     if (name === "admin_save_learn_manual_question") return { data: { id: args.p_question_id || "new", ...args.p_question }, error: null };
-    if (name === "mark_learn_check_answers") return { data: [{ item_id: "id", is_correct: true }], error: null };
+    if (name === "elab_mark_learn_check_v2") return { data: [{ item_id: "id", is_correct: true }], error: null };
     assert.fail("Unexpected RPC " + name);
   },
   from(table) {
@@ -60,6 +60,8 @@ for (const [i, image] of [link, upload].entries()) {
   assert.equal(validateStimulus(questionForLearnCheck(edited).stimulus).valid, true);
 }
 assert.deepEqual(questionForLearnCheck(rawManual("preview", JSON.stringify(upload))).stimulus, upload);
+const partItems=[{id:"a",questionText:"First",marks:1},{id:"b",questionText:"Second",marks:1}];
+assert.deepEqual(questionForLearnCheck({...rawManual("multipart",upload,"short_answer"),parts:partItems,marks:2}).parts,partItems);
 assert.equal(questionForLearnCheck(rawManual("no-image", {})).stimulus, null);
 assert.equal(learnCheckStimulus("{}"), null);
 assert.equal(learnCheckStimulus("null"), null);

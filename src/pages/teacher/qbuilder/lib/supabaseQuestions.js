@@ -1,3 +1,4 @@
+import { readPagedQuestions } from "../../../../lib/pagedQuestionCatalog.js";
 import { splitStimulus } from "../../../../lib/answerSpec.js";
 import { supabase } from "../../../../lib/supabaseClient.js";
 import { SOURCE, SYLLABUS_VERSION } from "../../../../data/questions/schema.js";
@@ -17,9 +18,7 @@ import { SOURCE, SYLLABUS_VERSION } from "../../../../data/questions/schema.js";
 // the normal browsing pool.
 export async function getPublishedQuestionsForBuilder() {
   if (!supabase) return [];
-  const { data, error } = await supabase.from("questions").select("*").eq("status", "published");
-  if (error) throw error;
-  return data.map(mapSupabaseQuestionToLegacyShape);
+  return (await readPagedQuestions(supabase)).map(mapSupabaseQuestionToLegacyShape);
 }
 
 function mapSupabaseQuestionToLegacyShape(row) {

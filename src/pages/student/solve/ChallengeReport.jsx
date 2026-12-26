@@ -8,6 +8,8 @@ import { hydrateChallengeQuestions, getCanonicalReviewContent } from "../../../l
 import { getFirstConceptIdForSubtopicCode } from "../../../lib/learn-tree.js";
 import { refreshPredictionSnapshot } from "../../../lib/progressAnalytics.js";
 import ELabLoader from "../../../components/ui/ELabLoader.jsx";
+import AssessmentReview, { saveSelfCheck } from "../../../components/answer/AssessmentReview.jsx";
+import { markBreakdown, markedEvidence } from "../../../lib/assessmentReview.js";
 import Button from "../../../components/ui/Button.jsx";
 
 function formatDuration(seconds) {
@@ -58,7 +60,7 @@ export default function ChallengeReport() {
           if (!existing) continue;
           hydrated.set(row.id, {
             ...existing,
-            correctAnswer: review.correct_answer_data?.value ?? existing.correctAnswer,
+            correctAnswerData: review.correct_answer_data,
             correctStructure: cleanMolecule(review.correct_answer_data?.structure) ?? null, // model drawing for "Draw a structure" questions
             explanation: review.explanation ?? existing.explanation,
             markscheme: review.markscheme ?? existing.markscheme,
@@ -93,23 +95,24 @@ export default function ChallengeReport() {
     for (const r of rows) {
       if (!map.has(r.topic_code)) map.set(r.topic_code, { correct: 0, total: 0 });
       const entry = map.get(r.topic_code);
-      entry.total += 1;
-      if (r.is_correct) entry.correct += 1;
+      const e=markedEvidence(r); entry.total += e.possible; entry.correct += e.awarded;
     }
-    return [...map.entries()].map(([code, { correct, total }]) => ({ code, correct, total, pct: Math.round((correct / total) * 100) }));
+    return [...map.entries()].map(([code, { correct, total }]) => ({ code, correct, total, pct: total ? Math.round((correct / total) * 100) : null }));
   }, [rows]);
 
-  const strengths = byTopic.filter((t) => t.pct >= 75);
-  const areasToReview = byTopic.filter((t) => t.pct < 50);
+  const strengths = byTopic.filter((t) => t.pct != null && t.pct >= 75);
+  const areasToReview = byTopic.filter((t) => t.pct != null && t.pct < 50);
 
+  const breakdown=markBreakdown(rows);
   if (loading) return <div className="flex min-h-[60vh] items-center justify-center"><ELabLoader /></div>;
   if(loadError)return <div className="p-10 text-center"><p role="alert" className="text-[var(--color-coral)]">{loadError}</p><button className="sw-control mt-4" onClick={()=>setRetry(n=>n+1)}>Retry report</button></div>;
+  if (challenge && challenge.status !== "submitted") return <p className="p-10 text-center">Submit the challenge before reviewing your answers.</p>;
   if (!challenge) return <p className="p-10 text-center text-sm text-[var(--color-ink-faint)]">Challenge not found.</p>;
 
   const pct = challenge.max_score > 0 ? Math.round((challenge.score / challenge.max_score) * 100) : null;
 
   if (reviewing) {
-    return <ReviewAnswers rows={rows} questionsMap={questionsMap} onBack={() => setReviewing(false)} />;
+    return <ReviewAnswers rows={rows} questionsMap={questionsMap} onBack={() => setReviewing(false)} onSaved={(updated)=>{const next=rows.map(r=>r.id===updated.id?updated:r);setRows(next);setChallenge(c=>({...c,score:next.reduce((n,r)=>n+Number(r.marks_awarded??0),0)}));refreshPredictionSnapshot(challenge.level).catch(()=>{});}} />;
   }
 
   return (
@@ -120,6 +123,7 @@ export default function ChallengeReport() {
         {pct != null && <p className="pb-1 text-lg text-[var(--color-ink-faint)]">{pct}%</p>}
       </div>
 
+      <div className="mt-3 flex flex-wrap gap-2 text-xs text-[var(--color-ink-soft)]">{[["Auto-marked","auto"],["Self-checked","self"],["Teacher-confirmed","teacher"],["Historical","legacy"]].filter(([,k])=>breakdown[k].max>0).map(([name,k])=><span key={k} className="sw-panel px-3 py-2">{name}: {breakdown[k].marks}/{breakdown[k].max}</span>)}{breakdown.pending>0&&<span className="sw-panel px-3 py-2">Pending review: {breakdown.pending} marks</span>}</div>
       <div className="mt-6 grid grid-cols-2 gap-3">
         <div className="sw-panel p-4"><p className="text-xs text-[var(--color-ink-faint)]">Time</p><p className="mt-1 text-lg font-semibold text-[var(--color-ink)]">{formatDuration(challenge.duration_seconds)}</p></div>
         <div className="sw-panel p-4"><p className="text-xs text-[var(--color-ink-faint)]">Questions</p><p className="mt-1 text-lg font-semibold text-[var(--color-ink)]">{challenge.question_count}</p></div>
@@ -131,9 +135,9 @@ export default function ChallengeReport() {
           <div key={t.code} className="sw-panel p-3">
             <div className="flex items-center justify-between text-sm">
               <span className="font-medium text-[var(--color-ink)]">{t.code}</span>
-              <span className="text-[var(--color-ink-faint)]">{t.correct} / {t.total} &middot; {t.pct}%</span>
+              <span className="text-[var(--color-ink-faint)]">{t.total ? `${t.correct} / ${t.total} marks · ${t.pct}%` : "Pending review"}</span>
             </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--color-line)]"><div className="h-full rounded-full bg-[var(--color-indigo)]" style={{ width: `${t.pct}%` }} /></div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--color-line)]"><div className="h-full rounded-full bg-[var(--color-indigo)]" style={{ width: `${t.pct??0}%` }} /></div>
           </div>
         ))}
       </div>
@@ -163,11 +167,9 @@ export default function ChallengeReport() {
   );
 }
 
-import SelfMark from "../../../components/answer/SelfMark.jsx";
-import MoleculeView from "../../../components/answer/MoleculeView.jsx";
-import { cleanMolecule, formula, sameMolecule } from "../../../lib/molecule.js";
+import { cleanMolecule } from "../../../lib/molecule.js";
 
-function ReviewAnswers({ rows, questionsMap, onBack }) {
+function ReviewAnswers({ rows, questionsMap, onBack, onSaved }) {
   return (
     <div className="mx-auto max-w-2xl px-6 py-10">
       <button type="button" onClick={onBack} className="text-sm text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]">&larr; Back to report</button>
@@ -176,7 +178,7 @@ function ReviewAnswers({ rows, questionsMap, onBack }) {
       <div className="mt-6 flex flex-col gap-5">
         {rows.map((row) => {
           const q = questionsMap.get(row.id);
-          if (!q) return null;
+          if (!q) return <div key={row.id} className="sw-panel p-4">Historical question {row.question_id} · {row.marks_awarded??"—"}/{row.marks_possible} marks</div>;
           const conceptId = getFirstConceptIdForSubtopicCode(row.topic_code);
           const status = row.is_correct === true ? "correct" : row.is_correct === false ? "incorrect" : "review";
           return (
@@ -187,23 +189,7 @@ function ReviewAnswers({ rows, questionsMap, onBack }) {
                 {status === "incorrect" && <XCircle size={16} className="shrink-0 text-[var(--color-coral)]" />}
                 {status === "review" && <HelpCircle size={16} className="shrink-0 text-[var(--color-amber)]" />}
               </div>
-              {cleanMolecule(row.student_answer)?.atoms.length > 0 ? (
-                <div className="mt-2" data-testid="review-structure">
-                  <p className="text-xs text-[var(--color-ink-faint)]">Your structure{row.student_answer.note ? ` (${row.student_answer.note})` : ""}: <span className="font-semibold text-[var(--color-ink-soft)]">{formula(cleanMolecule(row.student_answer))}</span></p>
-                  <MoleculeView molecule={row.student_answer} maxHeight={170} className="mt-1 rounded border border-[var(--color-line)] bg-white" label="Your drawn structure" />
-                  {q.correctStructure && <>
-                    <p className="mt-2 text-xs text-[var(--color-ink-faint)]">Model structure: <span className="font-semibold text-[var(--color-ink-soft)]">{formula(q.correctStructure)}</span>{" "}
-                      <span className={sameMolecule(cleanMolecule(row.student_answer), q.correctStructure) ? "font-semibold text-[var(--color-teal)]" : "font-semibold text-[var(--color-amber)]"} data-testid="review-structure-match">{sameMolecule(cleanMolecule(row.student_answer), q.correctStructure) ? "Yours is the same molecule \u2713" : "Yours differs \u2013 compare the two and mark yourself below"}</span></p>
-                    <MoleculeView molecule={q.correctStructure} maxHeight={170} className="mt-1 rounded border border-[var(--color-line)] bg-white" label="Model structure" />
-                  </>}
-                </div>
-              ) : (
-              <p className="mt-2 text-xs text-[var(--color-ink-faint)]">Your answer: <span className="text-[var(--color-ink-soft)]">{typeof row.student_answer === "object" ? JSON.stringify(row.student_answer) : (row.student_answer ?? "\u2014")}</span></p>
-              )}
-              {status !== "review" && q.correctAnswer && <p className="mt-1 text-xs text-[var(--color-ink-faint)]">Correct answer: <span className="text-[var(--color-ink-soft)]">{q.correctAnswer}</span></p>}
-              {row.marks_awarded != null && <p className="mt-1 text-xs text-[var(--color-ink-faint)]">{row.marks_awarded} / {row.marks_possible} marks</p>}
-              {q.explanation && <p className="mt-2 text-xs text-[var(--color-ink-soft)]">{q.explanation}</p>}
-              {status === "review" && <SelfMark storageKey={row.id} markscheme={q.markscheme} marks={row.marks_possible} />}
+              <AssessmentReview question={q} row={row} onSave={async(part,checked)=>onSaved(await saveSelfCheck(row.id,part,checked))} />
               <div className="mt-2 flex items-center justify-between">
                 <span className="text-xs text-[var(--color-ink-faint)]">{row.topic_code}</span>
                 {conceptId && (

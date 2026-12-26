@@ -7,7 +7,7 @@ import { SOURCE, SYLLABUS_VERSION } from "../data/questions/schema.js";
 
 export async function listQuestions({ filters = {}, page = 1, pageSize = 25 } = {}) {
   if (!supabase) return { rows: [], totalCount: 0 };
-  let query = supabase.from("questions").select("*", { count: "exact" });
+  let query = supabase.from("elab_admin_question_search").select("*", { count: "exact" });
 
   if (filters.topicCode) query = query.eq("topic_code", filters.topicCode);
   if (filters.concept) query = query.eq("concept", filters.concept);
@@ -19,14 +19,20 @@ export async function listQuestions({ filters = {}, page = 1, pageSize = 25 } = 
   // review / reuse metadata with NO migration: guide version = the existing syllabus_version column, review flag = the existing tags list ("needs-review")
   if (filters.guide?.trim()) query = query.ilike("syllabus_version", `%${filters.guide.trim()}%`);
   if (filters.needsReview) query = query.contains("tags", ["needs-review"]);
+  if (filters.letteredWithoutParts) query=query.eq("lettered_without_parts",true);
   if (filters.search?.trim()) {
     const q = filters.search.trim();
-    query = query.or(`id.ilike.%${q}%,question_content.ilike.%${q}%`);
+    // Do not interpolate user-supplied text into PostgREST's OR grammar.
+    // Parentheses and commas are ordinary characters in this scalar filter.
+    const escaped=q.replace(/[\\%_]/g,c=>"\\"+c);
+    if (/^EL-[A-Z][0-9]+-[0-9]+-[0-9]+$/i.test(q)) query=query.eq("id",q.toUpperCase());
+    else if (/^EL-/i.test(q)) query=query.ilike("id",`%${escaped}%`);
+    else query=query.ilike("question_content",`%${escaped}%`);
   }
 
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
-  const { data, error, count } = await query.order("updated_at", { ascending: false }).range(from, to);
+  const { data, error, count } = await query.order("updated_at", { ascending: false }).order("id",{ascending:true}).range(from, to);
   if (error) throw error;
   return { rows: data, totalCount: count ?? 0 };
 }

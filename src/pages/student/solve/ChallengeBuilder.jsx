@@ -1,3 +1,4 @@
+import { getCurriculumCode } from "../../teacher/qbuilder/lib/paperUtils.js";
 import "../../../styles/student-workspace.css";
 import { initialPracticeTopics } from "../../../lib/workspacePresentation.js";
 import { challengeQuestionCount, challengePreset } from "../../../lib/premiumWorkspace.js";
@@ -6,7 +7,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronLeft, Loader2, AlertTriangle } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext.jsx";
 import CurriculumCheckboxTree from "../../../components/curriculum/CurriculumCheckboxTree.jsx";
-import { curateChallenge, estimateMinutesFor, createChallenge } from "../../../lib/challengeService.js";
+import { curateChallenge, estimateMinutesFor, createChallenge, isEligibleForSolve } from "../../../lib/challengeService.js";
 import { getPublishedCanonicalQuestions } from "../../../lib/canonicalQuestions.js";
 import Button from "../../../components/ui/Button.jsx";
 
@@ -62,6 +63,7 @@ export default function ChallengeBuilder() {
 
   const effectiveCount = mode === "questions" ? challengeQuestionCount(customCount,questionCount) : null;
 
+  const available = pool&&level ? pool.filter(q=>isEligibleForSolve(q,level)&&topicCodes.includes(getCurriculumCode(q))).length : null;
   const invalidCount=mode==="questions"&&effectiveCount===null;
   const preview = useMemo(() => {
     if (topicCodes.length === 0 || !pool || invalidCount || !level) return null;
@@ -108,7 +110,7 @@ export default function ChallengeBuilder() {
         {/* Topics */}
         <div className="elab-ui-panel rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-4 lg:col-span-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-faint)]">Topics</p>
-          <p className="mt-1 text-xs text-[var(--color-ink-faint)]">{topicCodes.length} selected \u2014 select any combination</p>
+          <p className="mt-1 text-xs text-[var(--color-ink-faint)]">{topicCodes.length} selected — select any combination</p>
           <div className="mt-3 max-h-[420px] overflow-y-auto pr-1">
             <CurriculumCheckboxTree selectedCodes={topicCodes} onChange={setTopicCodes} counts={{}} />
           </div>
@@ -126,6 +128,7 @@ export default function ChallengeBuilder() {
                   </button>
                   ))}
               </div>
+              {available!==null&&topicCodes.length>0&&<p className="mt-2 text-xs text-[var(--color-ink-soft)]">{available} eligible questions · up to {Math.min(40,available)} per challenge</p>}
               {mode === "questions" ? (
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {QUESTION_COUNT_OPTIONS.map((c) => (
@@ -133,7 +136,7 @@ export default function ChallengeBuilder() {
                       {c}
                     </button>
                   ))}
-                  <input type="number" min={1} max={40} step={1} aria-label="Custom question count" aria-invalid={invalidCount} placeholder="Custom" value={customCount} onChange={(e) => setCustomCount(e.target.value)} className="elab-ui-field w-16 rounded-md border border-[var(--color-line)] bg-transparent px-2 py-1.5 text-xs text-[var(--color-ink)]" />
+                  <input type="number" min={1} max={Math.min(40,available??40)} step={1} aria-label="Custom question count" aria-invalid={invalidCount} placeholder="Custom" value={customCount} onChange={(e) => setCustomCount(e.target.value)} className="elab-ui-field w-16 rounded-md border border-[var(--color-line)] bg-transparent px-2 py-1.5 text-xs text-[var(--color-ink)]" />
                 </div>
               ) : (
                 <div className="mt-3 flex flex-wrap gap-1.5">

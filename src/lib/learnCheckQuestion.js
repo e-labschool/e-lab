@@ -25,7 +25,8 @@ export function questionForLearnCheck(item) {
     questionText: item.question_text,
     questionType: String(item.question_type || "").toLowerCase() === "mcq" ? "MCQ" : "Short Response",
     options: Array.isArray(item.options) ? item.options : [],
-    parts: [],
+    parts: Array.isArray(item.parts) ? item.parts : [],
+    marks: item.marks ?? 1,
     stimulus: learnCheckStimulus(item.stimulus),
   };
 }

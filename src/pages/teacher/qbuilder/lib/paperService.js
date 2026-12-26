@@ -16,7 +16,7 @@ import { supabase } from "../../../../lib/supabaseClient.js";
 export async function resolveLatestVersionId(questionId) {
   if (!supabase) return null;
   const { data, error } = await supabase
-    .from("question_versions")
+    .from("elab_assessment_versions")
     .select("id")
     .eq("question_id", questionId)
     .order("version_number", { ascending: false })
@@ -61,7 +61,7 @@ function hydrateItems(items, versionsById) {
  * call sites below. */
 async function fetchVersionsById(versionIds) {
   if (versionIds.length === 0) return {};
-  const { data: versions, error } = await supabase.from("question_versions").select("id, content_snapshot").in("id", versionIds);
+  const { data: versions, error } = await supabase.from("elab_assessment_versions").select("id, content_snapshot").in("id", versionIds);
   if (error) throw error;
   return Object.fromEntries(versions.map((v) => [v.id, v.content_snapshot]));
 }

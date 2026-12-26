@@ -1,3 +1,6 @@
+import { supabase } from "../../lib/supabaseClient.js";
+import AssessmentReview,{saveSelfCheck} from "../answer/AssessmentReview.jsx";
+import { markedEvidence } from "../../lib/assessmentReview.js";
 import { useState } from "react";
 import { Lightbulb, Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { submitLearnCheckAnswers } from "../../lib/learnContentService.js";
@@ -17,6 +20,18 @@ export default function CheckYourUnderstanding({ pageId, checkQuestions = [], pr
 
   if (checkQuestions.length === 0) return null;
 
+  async function reviewPrevious() {
+    setSubmitting(true);setSubmitError("");
+    try {
+      const {data,error}=await supabase.from("elab_learn_check_attempts").select("id,item_id,student_answer,marking_details,marks_awarded,marks_possible,created_at").eq("page_id",pageId).order("created_at",{ascending:false}).order("id",{ascending:false});
+      if(error)throw error;
+      const ids=new Set(checkQuestions.map(q=>q.item_id||q.id)),latest=new Map();
+      for(const row of data??[])if(ids.has(row.item_id)&&!latest.has(row.item_id))latest.set(row.item_id,{...row,attempt_id:row.id});
+      if(latest.size!==ids.size){setSubmitError("No complete previous check is available for this version of the lesson.");return;}
+      setAnswers(Object.fromEntries([...latest].map(([id,r])=>[id,r.student_answer])));setResults(latest);setStarted(true);
+    } catch(e){setSubmitError(e.message||"Previous check unavailable.");} finally{setSubmitting(false);}
+  }
+
   async function handleSubmit() {
     setSubmitting(true);
     setSubmitError("");
@@ -35,7 +50,8 @@ export default function CheckYourUnderstanding({ pageId, checkQuestions = [], pr
       // are not invented as correct/wrong.
       if (progressConceptIds.length) {
         const marked = data.filter((r) => typeof r.is_correct === "boolean");
-        const score = marked.length ? Math.round((marked.filter((r) => r.is_correct).length / marked.length) * 100) : 0;
+        const total=data.reduce((s,r)=>s+markedEvidence(r).possible,0);
+        const score = total ? Math.round(data.reduce((s,r)=>s+markedEvidence(r).awarded,0)/total*100) : 0;
         for (const conceptId of progressConceptIds) {
           for (const r of marked) {
           await recordCheckAttempt(conceptId, {
@@ -63,7 +79,8 @@ export default function CheckYourUnderstanding({ pageId, checkQuestions = [], pr
       {!started ? (
         <>
           <p className="mt-2 text-sm text-[var(--color-ink-soft)]">Ready to test the concept?</p>
-          <Button className="mt-3" onClick={() => setStarted(true)}>Start Check</Button>
+          <div className="mt-3 flex flex-wrap gap-2"><Button onClick={() => setStarted(true)}>Start Check</Button>{progressConceptIds.length>0&&<Button variant="secondary" disabled={submitting} onClick={reviewPrevious}>Review last submitted check</Button>}</div>
+          {submitError&&<p role="alert" className="mt-2 text-xs text-[var(--color-coral)]">{submitError}</p>}
         </>
       ) : (
         <div className="mt-4 space-y-4">
@@ -77,6 +94,7 @@ export default function CheckYourUnderstanding({ pageId, checkQuestions = [], pr
                 answer={answers[key]}
                 onAnswer={(val) => setAnswers((prev) => ({ ...prev, [key]: val }))}
                 result={results?.get(key)}
+                onSaved={updated=>setResults(prev=>{const next=new Map(prev);next.set(key,{...next.get(key),...updated});return next;})}
               />
             );
           })}
@@ -98,17 +116,17 @@ export default function CheckYourUnderstanding({ pageId, checkQuestions = [], pr
   );
 }
 
-function CheckQuestionCard({ index, item, answer, onAnswer, result }) {
+function CheckQuestionCard({ index, item, answer, onAnswer, result, onSaved }) {
   const question = questionForLearnCheck(item);
   return (
     <div className="rounded-md border border-[#DCE1F0] bg-[#FFFFFF] p-5 text-[#12161C] shadow-sm">
       {question ? (
-        <QuestionRenderer
+        <fieldset disabled={!!result}><QuestionRenderer
           question={question}
           questionNumber={index + 1}
           answer={answer}
-          onAnswer={onAnswer}
-        />
+          onAnswer={result?()=>{}:onAnswer}
+        /></fieldset>
       ) : (
         <div>
           <p className="text-xs font-medium text-[#666D7A]">Question {index + 1}</p>
@@ -124,15 +142,9 @@ function CheckQuestionCard({ index, item, answer, onAnswer, result }) {
         </div>
       )}
 
-      {result && (
-        <div className={`mt-4 flex items-start gap-1.5 rounded-md p-3 text-xs ${result.is_correct ? "bg-[#E7F3F0] text-[#2B7A6E]" : result.is_correct === false ? "bg-[#F8ECE9] text-[#B85C4A]" : "bg-[#EEF1FB] text-[#4A5160]"}`}>
-          {result.is_correct ? <CheckCircle2 size={14} className="mt-0.5 shrink-0" /> : <XCircle size={14} className="mt-0.5 shrink-0" />}
-          <div>
-            <p className="font-semibold">{result.is_correct ? "Correct" : result.is_correct === false ? "Not quite" : "Submitted"}</p>
-            {result.explanation && <p className="mt-0.5 text-[#4A5160]">{result.explanation}</p>}
-          </div>
-        </div>
-      )}
+      {result && <div className="mt-4">
+        <AssessmentReview question={{...question,correctAnswerData:result.correct_answer_data,markscheme:result.markscheme,explanation:result.explanation}} row={{...result,student_answer:answer}} onSave={result.attempt_id?async(part,checked)=>onSaved(await saveSelfCheck(result.attempt_id,part,checked,true)):undefined}/>
+      </div>}
     </div>
   );
 }

@@ -16,7 +16,7 @@ const toNumber = (x) => { const p = parseNumeric(x); return p.ok ? p.value : par
 // published" visibility: only fully `published` questions are eligible
 // for a student-facing timed assessment, per the brief's question-
 // security requirements — draft/reviewed-only content stays out of Solve.
-function isEligibleForSolve(q, level) {
+export function isEligibleForSolve(q, level) {
   if (q.status !== "published") return false;
   if (level === "SL") return q.level === "SL" || q.level === "SL/HL";
   // HL challenges may include appropriate SL foundation content.
@@ -181,7 +181,7 @@ export function curateChallenge({ topicCodes, level, mode, questionCount, timeLi
     return legacyResult;
   }
 
-  return { questions: [], insufficientReason: "Not enough questions are currently available for this combination." };
+  return { questions: [], insufficientReason: `Not enough questions are currently available for this combination (available: ${canonicalEligible.length}).` };
 }
 
 // ============================================================
@@ -236,7 +236,7 @@ export async function createChallenge({ topicCodes, level, mode, timeLimitSecond
     question_version_id: q.isSupabaseQuestion ? versionIdByQuestionId[q.id] : null,
   }));
   const { error: qError } = await supabase.from("challenge_questions").insert(rows);
-  if (qError) throw qError;
+  if (qError) { await supabase.from("student_challenges").delete().eq("id",challenge.id).eq("status","in_progress"); throw qError; }
 
   return challenge;
 }
@@ -267,11 +267,7 @@ export async function getChallengeQuestions(challengeId) {
 
 export async function saveAnswer(challengeId, questionId, answer) {
   if (!supabase) return;
-  const { error } = await supabase
-    .from("challenge_questions")
-    .update({ student_answer: answer, answered_at: new Date().toISOString() })
-    .eq("challenge_id", challengeId)
-    .eq("question_id", questionId);
+  const { error } = await supabase.rpc("elab_save_assessment_answer",{p_challenge_id:challengeId,p_question_id:questionId,p_answer:answer??null});
   if (error) throw error;
 }
 
@@ -348,7 +344,7 @@ function markAnswer(question, studentAnswer) {
  * completion time, and updates the streak. Guards against duplicate
  * submission by checking status first.
  */
-export async function submitChallenge(challengeId, { questionsById, durationSeconds, terminationReason = "submitted", focusViolationCount }) {
+export async function submitChallenge(challengeId, { questionsById, answers, durationSeconds, terminationReason = "submitted", focusViolationCount }) {
   if (!supabase) throw new Error("Not connected to Supabase.");
 
   const { data: challenge, error: fetchError } = await supabase
@@ -373,7 +369,8 @@ export async function submitChallenge(challengeId, { questionsById, durationSeco
     // itself, and markAnswer() is never called for these questions —
     // it can't be, since correctAnswer is never fetched to the client
     // for a canonical question in the first place.
-    const { data, error } = await supabase.rpc("submit_and_mark_challenge", {
+    const { data, error } = await supabase.rpc(answers?"elab_submit_challenge_answers":"submit_and_mark_challenge", {
+      ...(answers?{p_answers:answers}:{}),
       p_challenge_id: challengeId,
       p_duration_seconds: durationSeconds,
       p_termination_reason: terminationReason,
@@ -382,39 +379,7 @@ export async function submitChallenge(challengeId, { questionsById, durationSeco
     if (error) throw error;
     updated = data;
   } else if (isAllLegacy) {
-    // Existing legacy path — entirely unchanged in behavior.
-    let score = 0;
-    let maxScore = 0;
-    for (const row of rows) {
-      const question = questionsById[row.question_id];
-      if (!question) continue;
-      const marksPossible = question.marks ?? 1;
-      maxScore += marksPossible;
-      const { is_correct, marks_awarded } = markAnswer(question, row.student_answer);
-      if (marks_awarded != null) score += marks_awarded;
-      await supabase
-        .from("challenge_questions")
-        .update({ is_correct, marks_awarded })
-        .eq("id", row.id);
-    }
-
-    const { data, error: updateError } = await supabase
-      .from("student_challenges")
-      .update({
-        status: "submitted",
-        submitted_at: new Date().toISOString(),
-        duration_seconds: durationSeconds,
-        score,
-        max_score: maxScore,
-        termination_reason: terminationReason,
-        ...(focusViolationCount != null ? { focus_violation_count: focusViolationCount } : {}),
-      })
-      .eq("id", challengeId)
-      .eq("status", "in_progress") // extra guard against a race producing a double submit
-      .select()
-      .single();
-    if (updateError) throw updateError;
-    updated = data;
+    throw new Error("This older, unpinned assessment cannot be securely marked. Its existing answers are preserved.");
   } else {
     // A mixture of pinned and unpinned rows should never happen — the
     // curation step guarantees a homogeneous challenge. If it's somehow

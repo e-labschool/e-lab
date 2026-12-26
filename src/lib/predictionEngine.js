@@ -1,3 +1,4 @@
+import { markedEvidence } from "./assessmentReview.js";
 import { supabase } from "./supabaseClient.js";
 import { PREDICTION_CONFIG } from "./progressConfig.js";
 
@@ -108,7 +109,7 @@ export async function buildDifficultyMap(questionIds) {
   // Supabase is the single canonical question source. Resolve every
   // requested ID in one bulk query; unknown/old IDs simply remain absent.
   if (supabase) {
-    const { data } = await supabase.from("questions").select("id, difficulty").in("id", uniqueIds);
+    const { data } = await supabase.from("elab_assessment_questions").select("id, difficulty").in("id", uniqueIds);
     for (const row of data ?? []) {
       if (row.difficulty) map.set(row.id, row.difficulty);
     }
@@ -128,10 +129,10 @@ function difficultyWeightFor(difficultyMap, questionId) {
 // ============================================================
 
 function marksRatio(attempts) {
-  const marked = attempts.filter((a) => a.marks_awarded != null && a.marks_possible != null);
+  const marked = attempts.filter((a) => markedEvidence(a).possible > 0);
   if (marked.length === 0) return null;
-  const awarded = marked.reduce((s, a) => s + a.marks_awarded, 0);
-  const possible = marked.reduce((s, a) => s + a.marks_possible, 0);
+  const awarded = marked.reduce((s, a) => s + markedEvidence(a).awarded, 0);
+  const possible = marked.reduce((s, a) => s + markedEvidence(a).possible, 0);
   return possible > 0 ? (awarded / possible) * 100 : null;
 }
 
@@ -156,14 +157,14 @@ function computeSyllabusCoverage(subtopicStats) {
 }
 
 function computeDifficultyPerformance(attempts, difficultyMap) {
-  const marked = attempts.filter((a) => a.marks_awarded != null && a.marks_possible != null);
+  const marked = attempts.filter((a) => markedEvidence(a).possible > 0);
   if (marked.length === 0) return null;
   let weightedAwarded = 0;
   let weightedPossible = 0;
   for (const a of marked) {
     const w = difficultyWeightFor(difficultyMap, a.question_id);
-    weightedAwarded += a.marks_awarded * w;
-    weightedPossible += a.marks_possible * w;
+    weightedAwarded += markedEvidence(a).awarded * w;
+    weightedPossible += markedEvidence(a).possible * w;
   }
   return weightedPossible > 0 ? (weightedAwarded / weightedPossible) * 100 : null;
 }
@@ -320,7 +321,7 @@ export async function calculatePrediction({ subtopicStats, challenges, attempts,
     difficultyPerformance: Math.round(difficultyPerformance * 10) / 10,
     consistencyScore: Math.round(consistencyScore * 10) / 10,
     evidenceChallenges,
-    evidenceMarks: cycleAttempts.filter((a) => a.marks_awarded != null).reduce((s, a) => s + a.marks_possible, 0),
+    evidenceMarks: cycleAttempts.filter((a) => a.marks_awarded != null).reduce((s, a) => s + markedEvidence(a).possible, 0),
     subtopicsWithEvidence,
   };
 }

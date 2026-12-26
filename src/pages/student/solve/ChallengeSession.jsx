@@ -30,6 +30,7 @@ export default function ChallengeSession() {
   const [rows, setRows] = useState([]);
   const [questionsMap, setQuestionsMap] = useState(new Map());
   const [answers, setAnswers] = useState({});
+  const answersRef=useRef({});
   const [flagged, setFlagged] = useState(new Set());
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -93,7 +94,8 @@ export default function ChallengeSession() {
         setRows(qRows);
         setIndex(c.current_question_index ?? 0);
         setFlagged(new Set(c.flagged_question_ids ?? []));
-        setAnswers(Object.fromEntries(qRows.map((r) => [r.question_id, r.student_answer])));
+        answersRef.current=Object.fromEntries(qRows.map((r) => [r.question_id, r.student_answer]));
+        setAnswers(answersRef.current);
         setViolationCount(c.focus_violation_count ?? 0);
         violationCountRef.current = c.focus_violation_count ?? 0;
         startedAtRef.current = new Date(c.started_at).getTime();
@@ -123,7 +125,7 @@ export default function ChallengeSession() {
     const durationSeconds = Math.round((Date.now() - startedAtRef.current) / 1000);
     try {
       if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-      await submitChallenge(challenge.id, { questionsById, durationSeconds, terminationReason, focusViolationCount: violationCountRef.current });
+      await submitChallenge(challenge.id, { questionsById, answers:answersRef.current, durationSeconds, terminationReason, focusViolationCount: violationCountRef.current });
       navigate(`/student/solve/${challenge.id}/report`, { replace: true });
     } catch (err) {
       setError(err.message || "Something went wrong submitting your challenge.");
@@ -231,7 +233,7 @@ export default function ChallengeSession() {
   }
 
   async function goTo(nextIndex) {
-    if (currentRow) await saveAnswer(challenge.id, currentRow.question_id, answers[currentRow.question_id]);
+    if (currentRow) await saveAnswer(challenge.id, currentRow.question_id, answersRef.current[currentRow.question_id]??null);
     setIndex(nextIndex);
     updateChallengeProgress(challenge.id, { currentQuestionIndex: nextIndex });
   }
@@ -398,7 +400,7 @@ export default function ChallengeSession() {
               question={current}
               questionNumber={index + 1}
               answer={answers[current.id]}
-              onAnswer={(value) => setAnswers((prev) => ({ ...prev, [current.id]: value }))}
+              onAnswer={(value) => {if(submittedRef.current)return;answersRef.current={...answersRef.current,[current.id]:value};setAnswers(answersRef.current);}}
               onFocusInput={registerActiveInput}
             />
           </div>

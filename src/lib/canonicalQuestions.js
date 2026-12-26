@@ -1,3 +1,4 @@
+import { readPagedQuestions } from "./pagedQuestionCatalog.js";
 import { splitStimulus } from "./answerSpec.js";
 import { supabase } from "./supabaseClient.js";
 
@@ -19,9 +20,7 @@ import { supabase } from "./supabaseClient.js";
  */
 export async function getPublishedCanonicalQuestions() {
   if (!supabase) return [];
-  const { data, error } = await supabase.from("questions").select("*").eq("status", "published");
-  if (error) throw error;
-  return data.map(mapToRenderableQuestion);
+  return (await readPagedQuestions(supabase)).map(mapToRenderableQuestion);
 }
 
 function mapToRenderableQuestion(row) {
@@ -78,7 +77,7 @@ export async function resolveLatestVersionIds(questionIds) {
   if (!supabase || questionIds.length === 0) return {};
   const uniqueIds = [...new Set(questionIds)];
   const { data, error } = await supabase
-    .from("question_versions")
+    .from("elab_latest_assessment_versions")
     .select("question_id, id, version_number")
     .in("question_id", uniqueIds)
     .order("version_number", { ascending: false });
@@ -122,7 +121,7 @@ export async function hydrateChallengeQuestions(rows) {
   const versionIds = [...new Set(rows.filter((r) => r.question_version_id).map((r) => r.question_version_id))];
   let snapshotsById = {};
   if (versionIds.length > 0 && supabase) {
-    const { data, error } = await supabase.from("question_versions").select("id, content_snapshot").in("id", versionIds);
+    const { data, error } = await supabase.from("elab_assessment_versions").select("id, content_snapshot").in("id", versionIds);
     if (error) throw error;
     snapshotsById = Object.fromEntries(data.map((v) => [v.id, v.content_snapshot]));
   }

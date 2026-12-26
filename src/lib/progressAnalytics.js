@@ -1,3 +1,4 @@
+import { markedEvidence,markBreakdown } from "./assessmentReview.js";
 import { supabase } from "./supabaseClient.js";
 import { getLearnTree, summarizeProgress } from "./learn-tree.js";
 import { getStreak } from "./challengeService.js";
@@ -37,14 +38,14 @@ function buildSubtopicIndex(studentLevel = "SL") {
  * silently corrupt the average by being treated as 0 or skipped
  * inconsistently; they're excluded from the denominator entirely. */
 function isMarkedAttempt(row) {
-  return row.marks_awarded != null && row.marks_possible != null;
+  return markedEvidence(row).possible > 0;
 }
 
 function aggregateAssessment(rows) {
   const marked = rows.filter(isMarkedAttempt);
   if (marked.length === 0) return { assessedPercent: null, attemptCount: 0 };
-  const awarded = marked.reduce((s, r) => s + r.marks_awarded, 0);
-  const possible = marked.reduce((s, r) => s + r.marks_possible, 0);
+  const awarded = marked.reduce((s, r) => s + markedEvidence(r).awarded, 0);
+  const possible = marked.reduce((s, r) => s + markedEvidence(r).possible, 0);
   return {
     assessedPercent: possible > 0 ? Math.round((awarded / possible) * 100) : null,
     attemptCount: marked.length,
@@ -71,6 +72,10 @@ export async function getProgressOverview(studentLevel = "SL") {
 
   if(learnError||attemptError||challengeError)throw (learnError||attemptError||challengeError);
   const learn = learnRows ?? [];
+  const {data:learnChecks,error:learnCheckError}=await supabase.from("elab_learn_check_attempts").select("id,page_id,item_id,created_at,marking_details,marks_awarded,marks_possible").eq("user_id",userId).order("created_at",{ascending:false}).order("id",{ascending:false});
+  const latestChecks=new Map();
+  for(const row of learnChecks??[]){const id=row.page_id+":"+row.item_id;if(!latestChecks.has(id))latestChecks.set(id,row);}
+  const learnCheckMarkBreakdown=learnCheckError?null:markBreakdown([...latestChecks.values()]);
   const allAttempts = attemptRows ?? [];
   const challenges = challengeRows ?? [];
 
@@ -98,13 +103,13 @@ export async function getProgressOverview(studentLevel = "SL") {
   const questionsAttempted = attempts.filter(hasAnswer).length;
   const questionsCorrect = attempts.filter((a) => hasAnswer(a) && a.is_correct === true).length;
   const questionsWrong = attempts.filter((a) => hasAnswer(a) && a.is_correct === false).length;
-  const questionsNeedsReview = attempts.filter((a) => hasAnswer(a) && a.is_correct == null && a.marks_awarded == null).length;
+  const questionsNeedsReview = attempts.filter((a) => hasAnswer(a) && a.is_correct == null && (a.marks_awarded == null || a.marking_details?.some(p=>p.marks==null))).length;
   const questionsUnattempted = attempts.filter((a) => !hasAnswer(a)).length;
   // Accuracy is correct / attempted-and-autogradable — NOT correct/total,
   // and NOT diluted by unattempted or needs-review questions, per the
   // brief's explicit warning against exactly that miscalculation.
   const autoGradableAttempted = questionsCorrect + questionsWrong;
-  const accuracy = autoGradableAttempted > 0 ? Math.round((questionsCorrect / autoGradableAttempted) * 100) : null;
+  const accuracy = aggregateAssessment(attempts).assessedPercent;
 
   // ---- Subtopic-level rollup ----
   const subtopicStats = subtopics.map((s) => {
@@ -201,6 +206,8 @@ export async function getProgressOverview(studentLevel = "SL") {
   return {
     challengeHistory,
     activityDates,
+    markBreakdown:markBreakdown(attempts),
+    learnCheckMarkBreakdown,
     overallLearnedPercent,
     overallAssessedPercent: overallAssessment.assessedPercent,
     questionsAttempted,
@@ -252,6 +259,10 @@ export async function refreshPredictionSnapshot(studentLevel = "SL") {
     supabase.from("student_challenges").select("*").eq("user_id", userId).eq("status", "submitted").order("submitted_at", { ascending: false }),
   ]);
   const learn = learnRows ?? [];
+  const {data:learnChecks,error:learnCheckError}=await supabase.from("elab_learn_check_attempts").select("id,page_id,item_id,created_at,marking_details,marks_awarded,marks_possible").eq("user_id",userId).order("created_at",{ascending:false}).order("id",{ascending:false});
+  const latestChecks=new Map();
+  for(const row of learnChecks??[]){const id=row.page_id+":"+row.item_id;if(!latestChecks.has(id))latestChecks.set(id,row);}
+  const learnCheckMarkBreakdown=learnCheckError?null:markBreakdown([...latestChecks.values()]);
   const challenges = challengeRows ?? [];
   const submittedChallengeIds = new Set(challenges.map((c) => c.id));
   const attempts = (attemptRows ?? []).filter((a) => submittedChallengeIds.has(a.challenge_id));

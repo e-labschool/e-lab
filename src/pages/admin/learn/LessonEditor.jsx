@@ -1,3 +1,4 @@
+import MultipartEditor,{multipartWarnings} from "../../../components/answer/MultipartEditor.jsx";
 import { ProtectedImage } from "../../../components/image-viewer/ProtectedMedia.jsx";
 import { useState, useEffect, useRef, Fragment } from "react";
 import { useParams, useSearchParams, useNavigate, useLocation } from "react-router-dom";
@@ -953,7 +954,8 @@ function CheckQuestionPicker({ selected, pageId, onAdd, onAddManual, onUpdateMan
       setEditingManual({
         item,
         initial: {
-          questionType: item.question_type,
+          questionType: item.parts?.length ? "multipart" : item.question_type,
+          parts: item.parts??[], marks:item.marks??1, markscheme:secret?.markscheme??null,
           questionText: item.question_text,
           options: Array.isArray(item.options) ? item.options : [],
           correctAnswerData: secret?.correctAnswerData ?? (item.question_type === "mcq" ? { type: "mcq", value: "" } : { type: "text", value: "", alternatives: [] }),
@@ -1024,6 +1026,7 @@ function CheckQuestionPicker({ selected, pageId, onAdd, onAddManual, onUpdateMan
           mediaKey={editingManual?.item?.id || "draft"}
           onCancel={() => { setEditingManual(null); setMode("bank"); }}
           onSave={async (question) => {
+            if (editingManual?.item && !editingManual.initial) throw new Error("The existing answer key could not be loaded. Reopen the question before editing.");
             if (editingManual?.item) await onUpdateManual(editingManual.item, question);
             else await onAddManual(question);
             setEditingManual(null);
@@ -1038,6 +1041,11 @@ function CheckQuestionPicker({ selected, pageId, onAdd, onAddManual, onUpdateMan
 function ManualQuestionForm({ initial, editing, pageId, mediaKey, onSave, onCancel }) {
   const defaultOptions = ["A", "B", "C", "D"].map((id) => ({ id, text: "" }));
   const [questionType, setQuestionType] = useState(initial?.questionType || "mcq");
+  const [parts,setParts]=useState(initial?.parts??[]);
+  const [partKey,setPartKey]=useState(initial?.correctAnswerData??{});
+  const [marks,setMarks]=useState(initial?.marks??1);
+  const [markingMethod,setMarkingMethod]=useState(initial?.correctAnswerData?.markingMethod??"");
+  const [scheme,setScheme]=useState(initial?.markscheme??null);
   const [questionText, setQuestionText] = useState(initial?.questionText || "");
   const [options, setOptions] = useState(initial?.options?.length ? initial.options : defaultOptions);
   const [correct, setCorrect] = useState(initial?.correctAnswerData?.value || "");
@@ -1063,17 +1071,18 @@ function ManualQuestionForm({ initial, editing, pageId, mediaKey, onSave, onCanc
       const validOptions = options.filter((o) => o.text.trim());
       if (validOptions.length < 2) { setLocalError("Add at least two options."); return; }
       if (!correct || !validOptions.some((o) => o.id === correct)) { setLocalError("Select the correct option."); return; }
-    } else if (!correct.trim()) { setLocalError("Enter the accepted answer."); return; }
+    } else if (questionType==="multipart") {const problems=multipartWarnings(parts,partKey,marks,questionText);if(!parts.length||problems.length){setLocalError(problems.join(" ")||"Add at least one part.");return;}} else if (markingMethod!=="self"&&!correct.trim()) { setLocalError("Enter the accepted answer."); return; }
 
     setSaving(true); setLocalError("");
     try {
       await onSave({
-        questionType,
+        questionType: questionType==="multipart"?"short_answer":questionType,
+        parts:questionType==="multipart"?parts:[],marks,markscheme:scheme,
         questionText,
         options: questionType === "mcq" ? options.filter((o) => o.text.trim()) : [],
-        correctAnswerData: questionType === "mcq"
+        correctAnswerData: questionType==="multipart"?partKey:questionType === "mcq"
           ? { type: "mcq", value: correct }
-          : { type: "text", value: correct.trim(), alternatives: alternatives.split(";").map((v) => v.trim()).filter(Boolean) },
+          : { type: "text", markingMethod, value: correct.trim(), alternatives: alternatives.split(";").map((v) => v.trim()).filter(Boolean) },
         explanation,
         stimulus: stimulus?.src ? { type: "image", src: stimulus.src, alt: stimulus.alt || "", caption: stimulus.caption || "" } : {},
       });
@@ -1090,6 +1099,7 @@ function ManualQuestionForm({ initial, editing, pageId, mediaKey, onSave, onCanc
           <select className={inputCls} value={questionType} onChange={(e) => { setQuestionType(e.target.value); setCorrect(""); }}>
             <option value="mcq">Multiple Choice</option>
             <option value="short_answer">Short Answer</option>
+            <option value="multipart">Multipart (a, b, c)</option>
           </select>
         </div>
         <div className="sm:col-span-2">
@@ -1116,7 +1126,8 @@ function ManualQuestionForm({ initial, editing, pageId, mediaKey, onSave, onCanc
           )}
         </div>
 
-        {questionType === "mcq" ? (
+        <div><label className={labelCls}>Maximum marks</label><input className={inputCls} type="number" min="1" value={marks} onChange={e=>setMarks(Number(e.target.value))}/></div>
+        {questionType==="multipart"?<div className="sm:col-span-2"><MultipartEditor parts={parts} answerKey={partKey} markscheme={scheme} onChange={(p,k)=>{setParts(p);setPartKey(k);setMarks(p.reduce((n,x)=>n+Number(x.marks||0),0));}}/></div>:questionType === "mcq" ? (
           <div className="space-y-2 sm:col-span-2">
             <label className={labelCls}>Options</label>
             {options.map((opt, i) => (
@@ -1132,6 +1143,8 @@ function ManualQuestionForm({ initial, editing, pageId, mediaKey, onSave, onCanc
           </div>
         ) : (
           <>
+            <div className="sm:col-span-2"><label className={labelCls}>Marking method</label><select className={inputCls} value={markingMethod} onChange={e=>setMarkingMethod(e.target.value)}><option value="">Default</option><option value="auto">Automatic</option><option value="self">Self-check</option></select></div>
+            {markingMethod==="self"&&<div className="sm:col-span-2"><label className={labelCls}>Markscheme (one criterion per line, 1 mark each)</label><textarea className={inputCls} value={typeof scheme==="string"?scheme:(scheme?.points??[]).map(p=>p.criterion??p.text).join("\n")} onChange={e=>setScheme(e.target.value)}/></div>}
             <div className="sm:col-span-2"><label className={labelCls}>Accepted Answer</label><input className={inputCls} value={correct} onChange={(e) => setCorrect(e.target.value)} onPaste={(e) => pasteEquationFriendly(e, correct, setCorrect)} /></div>
             <div className="sm:col-span-2"><label className={labelCls}>Alternative Accepted Answers <span className="text-[var(--color-ink-faint)]">(optional, separate with ;)</span></label><input className={inputCls} value={alternatives} onChange={(e) => setAlternatives(e.target.value)} onPaste={(e) => pasteEquationFriendly(e, alternatives, setAlternatives)} placeholder="e.g. solid; solid state" /></div>
           </>

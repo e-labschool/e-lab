@@ -1,3 +1,4 @@
+import MultipartEditor,{parseEditorJson,multipartWarnings} from "../../../components/answer/MultipartEditor.jsx";
 import { useState, useEffect, lazy, Suspense } from "react";
 import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { ChevronLeft, Loader2, AlertTriangle, Eye, Plus, Trash2, Copy } from "lucide-react";
@@ -210,6 +211,8 @@ export default function QuestionEditor() {
         correctAnswerData: jsonOrEmpty(form.correctAnswerData), markscheme: jsonOrEmpty(form.markscheme),
         explanation: form.explanation || null,
       };
+      const warnings=multipartWarnings(payload.parts,payload.correctAnswerData,payload.marks,payload.questionContent);
+      if(warnings.length&&!window.confirm(warnings.join("\n")+"\nSave anyway?"))return;
       await saveQuestionWithSecrets(payload);
       navigate(`/admin/question-bank/${form.id}`, { replace: true, state: location.state });
     } catch (err) {
@@ -306,7 +309,9 @@ export default function QuestionEditor() {
           ) : (
             <Field label="Options (JSON array, MCQ only)"><textarea rows={3} className={`${inputClasses} font-mono text-xs`} value={form.options} onChange={(e) => set("options", e.target.value)} placeholder='[{"id":"A","text":"..."},{"id":"B","text":"..."}]' /></Field>
           )}
-          <Field label="Parts (JSON array, multipart only)"><textarea rows={3} className={`${inputClasses} font-mono text-xs`} value={form.parts} onChange={(e) => set("parts", e.target.value)} placeholder='[{"id":"a","questionText":"...","marks":1}]' /></Field>
+          <Field label="Separate answer boxes"><MultipartEditor parts={parseEditorJson(form.parts,[])} answerKey={parseEditorJson(form.correctAnswerData,{})} markscheme={parseEditorJson(form.markscheme)} onChange={(parts,key)=>setForm(prev=>({...prev,parts:JSON.stringify(parts,null,2),correctAnswerData:JSON.stringify(key,null,2)}))}/></Field>
+          {multipartWarnings(parseEditorJson(form.parts,[]),parseEditorJson(form.correctAnswerData),form.marks,form.questionContent).map(w=><p key={w} className="text-xs text-[var(--color-amber)]">{w}</p>)}
+          <details><summary className="cursor-pointer text-xs text-[var(--color-ink-faint)]">Advanced: Parts JSON</summary><textarea rows={4} className={`${inputClasses} font-mono text-xs`} value={form.parts} onChange={e=>set("parts",e.target.value)}/></details>
         </Section>
 
         <Suspense fallback={<div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-[var(--color-ink-faint)]" /></div>}>
@@ -331,6 +336,7 @@ export default function QuestionEditor() {
               </div>
             </div>
           )}
+          <Field label="Marking method (whole question)"><select className={inputClasses} value={parseEditorJson(form.correctAnswerData,{})?.markingMethod??""} onChange={e=>set("correctAnswerData",JSON.stringify({...parseEditorJson(form.correctAnswerData,{}),markingMethod:e.target.value},null,2))}><option value="">Default (based on answer type)</option><option value="auto">Automatic</option><option value="self">Self-check</option></select></Field>
           <Field label="Correct Answer Data (JSON)"><textarea rows={3} className={`${inputClasses} font-mono text-xs`} value={form.correctAnswerData} onChange={(e) => set("correctAnswerData", e.target.value)} placeholder='{"type":"mcq","value":"B"}' /></Field>
           <Field label="Markscheme (JSON)"><textarea rows={3} className={`${inputClasses} font-mono text-xs`} value={form.markscheme} onChange={(e) => set("markscheme", e.target.value)} placeholder='{"points":[{"text":"...","marks":1}]}' /></Field>
           <Field label="Explanation"><textarea rows={3} className={inputClasses} value={form.explanation} onChange={(e) => set("explanation", e.target.value)} /></Field>

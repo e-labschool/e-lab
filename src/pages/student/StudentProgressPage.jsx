@@ -43,6 +43,8 @@ export default function StudentProgressPage() {
     return()=>{live=false;};
   },[studentLevel,user?.id,retry]);
 
+  useEffect(()=>{const focus=()=>reload();window.addEventListener("focus",focus);return()=>window.removeEventListener("focus",focus);},[reload]);
+
   if (loading) {
     return <LoadingState className="min-h-[50vh]" label="Loading progress" />;
   }
@@ -60,11 +62,13 @@ export default function StudentProgressPage() {
       {/* Top summary metrics */}
       <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MetricCard tone="indigo" icon={BookOpen} value={hasAnyLearn ? `${data.overallLearnedPercent}%` : "0%"} label="Learning Progress" />
-        <MetricCard tone="teal" icon={Target} value={data.accuracy != null ? `${data.accuracy}%` : "\u2014"} label="Accuracy" />
+        <MetricCard tone="teal" icon={Target} value={data.accuracy != null ? `${data.accuracy}%` : "\u2014"} label="Marked Accuracy" />
         <MetricCard tone="violet" icon={HelpCircle} value={data.questionsAttempted} label="Questions Attempted" />
         <MetricCard tone="amber" icon={Flame} value={`${data.streak?.current_streak ?? 0} Day${(data.streak?.current_streak ?? 0) === 1 ? "" : "s"}`} label="Challenge Streak" />
       </div>
 
+      {data.markBreakdown&&<div className="mt-3 flex flex-wrap gap-2 text-xs text-[var(--color-ink-soft)]">{[["Auto-marked","auto"],["Self-checked","self"],["Teacher-confirmed","teacher"],["Historical","legacy"]].filter(([,k])=>data.markBreakdown[k].max>0).map(([label,k])=><span key={k} className="sw-panel px-3 py-2">{label} {data.markBreakdown[k].marks}/{data.markBreakdown[k].max}</span>)}{data.markBreakdown.pending>0&&<span className="sw-panel px-3 py-2">{data.markBreakdown.pending} marks pending</span>}</div>}
+      {data.learnCheckMarkBreakdown&&["auto","self","teacher"].some(k=>data.learnCheckMarkBreakdown[k].max>0)&&<div className="mt-2 flex flex-wrap gap-2 text-xs text-[var(--color-ink-soft)]"><span className="font-semibold self-center">Lesson checks</span>{[["Auto-marked","auto"],["Self-checked","self"],["Teacher-confirmed","teacher"]].filter(([,k])=>data.learnCheckMarkBreakdown[k].max>0).map(([label,k])=><span key={k} className="sw-panel px-3 py-2">{label} {data.learnCheckMarkBreakdown[k].marks}/{data.learnCheckMarkBreakdown[k].max}</span>)}{data.learnCheckMarkBreakdown.pending>0&&<span>{data.learnCheckMarkBreakdown.pending} marks pending</span>}</div>}
       {/* Estimated IB Grade — the visual headline of this page */}
       <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,0.42fr)_minmax(0,0.58fr)]">
         <GradePlacard prediction={data.prediction} predictionTrend={data.predictionTrend} />

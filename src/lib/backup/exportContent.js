@@ -76,6 +76,7 @@ async function fetchManualSecrets(manualQuestions, onProgress) {
           manual_question_id: mq.id,
           correct_answer_data: data.correctAnswerData ?? null,
           explanation: data.explanation ?? null,
+          markscheme: data.markscheme ?? null,
         });
       }
       onProgress?.(`Reading manual question answers… (${results.length}/${manualQuestions.length})`);
