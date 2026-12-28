@@ -6,9 +6,11 @@ import { CURRICULA, SUBJECTS, ROLE_NAMES, isOfficeExtension, stemOf } from "../.
 import { teachingUnits, unitLabel } from "../../lib/lesson-library/uploadScope.js";
 import { adminFolderIndex, adminFolderLocation, mapAdminUploadPath } from "../../lib/lesson-library/adminFolders.js";
 import { collectDroppedFiles, reviewDroppedFiles } from "../../lib/lesson-library/drop.js";
+import LibraryTrashControls from "../../components/lesson-library/LibraryTrashControls.jsx";
+import {Trash2} from "lucide-react";
 import AdminFolderBrowser from "../../components/lesson-library/AdminFolderBrowser.jsx";
 import { readFolder, readZip } from "../../lib/lesson-library/import.js";
-import { listImports, listLibraryFiles, importLibrary, publishImport, setDownload, setTier, saveLibraryTeachingMetadata, attachPdfPreview, discardDraft } from "../../lib/lesson-library/service.js";
+import { listImports, listLibraryFiles, importLibrary, publishImport, setDownload, setTier, saveLibraryTeachingMetadata, attachPdfPreview } from "../../lib/lesson-library/service.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useSessionState, sessionKey } from "../../lib/sessionState.js";
 import { adminReturnState } from "../../lib/adminNavigation.jsx";
@@ -24,6 +26,9 @@ export default function LessonLibraryAdmin({embedded=false}){
   const [busy,setBusy]=useState(false),[progress,setProgress]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState(""),[issues,setIssues]=useState([]);
   const [loading,setLoading]=useState(true);
   const [uploadUnit,setUploadUnit]=useSessionState(key("unit"),"S1",{validate:v=>v===""||teachingUnits.some(u=>u.code===v)}),[uploadCode,setUploadCode]=useSessionState(key("subtopic"),"S1.1",{validate:v=>typeof v==="string"}),[chosenFolder,setChosenFolder]=useSessionState(key("folder"),null,{validate:v=>v===null||typeof v==="string"});
+  const [trashOpen,setTrashOpen]=useState(false),[actionRequest,setActionRequest]=useState(null),[undo,setUndo]=useState(null),[selectMode,setSelectMode]=useState(false),[selectedIds,setSelectedIds]=useState([]);
+  function selectFiles(ids,yes){setSelectedIds(old=>yes?[...new Set([...old,...ids])]:old.filter(id=>!ids.includes(id)));}
+  function requestAction(request){if(request.ids.length)setActionRequest(request);}
   const [manageOpen,setManageOpen]=useState(false);
   const manageRef=useRef(null);
   useEffect(()=>{if(manageOpen)manageRef.current?.scrollIntoView?.({block:"start",behavior:window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches?"instant":"smooth"});},[manageOpen]);
@@ -40,6 +45,7 @@ export default function LessonLibraryAdmin({embedded=false}){
     return()=>{live=false;};
   },[scopeKey,curriculum,subject]);
   const scopeLoading=scopeData.key!==scopeKey||scopeData.loading;
+  useEffect(()=>{setSelectedIds([]);setSelectMode(false);},[curriculum,subject]);
   const scopeError=scopeData.key===scopeKey?scopeData.error:"";
   const index=useMemo(()=>adminFolderIndex(scopeData.key===scopeKey?scopeData.rows:[]),[scopeData,scopeKey]);
   const code=ib&&subtopic?subtopic.code:"";
@@ -75,7 +81,7 @@ export default function LessonLibraryAdmin({embedded=false}){
     if(!review||!label.trim())return;
     await run(async()=>{const result=await importLibrary({label:label.trim(),curriculum,subject,entries:review.accepted,onProgress:setProgress});
       setIssues(result.issues);setReview(null);await refresh(result.id);setManageOpen(true);const pending=result.pendingPreviews.length;
-      setNotice(result.issues.length ? `Draft saved: ${result.uploaded}/${review.accepted.length} originals uploaded. Review the issues below.` : pending ? `Draft imported. ${pending} Office file${pending===1?"":"s"} saved with preview pending. Attach PDF previews when ready.` : "Draft imported. Check all previews before publishing.");});
+      setNotice(result.issues.length ? `Draft saved: ${result.uploaded}/${review.accepted.length} originals uploaded. Review the issues below.` : pending ? `Draft imported. ${pending} Office file${pending===1?"":"s"} saved with preview pending. Attach PDF previews when ready.` : "Draft imported. Check all previews before teaching.");});
   }
   async function loadBatch(id){setManageOpen(true);await run(async()=>{setSelected(id);setFiles(await listLibraryFiles({importId:id}));setIssues([]);});}
   const byId=new Map(files.map(f=>[f.id,f]));
@@ -83,7 +89,7 @@ export default function LessonLibraryAdmin({embedded=false}){
   const originalsSaved=files.filter(f=>f.source_ready).length;
   const pendingCount=files.filter(f=>f.source_ready&&!ready(f)).length;
   const hasTeachingFiles=files.some(f=>f.role!=="index");
-  const complete=!!batch&&files.length===batch.expected_files&&files.every(ready)&&hasTeachingFiles;
+  const complete=!!batch&&files.length===batch.expected_files&&files.every(f=>ready(f)||(f.source_ready&&isOfficeExtension(f.extension)&&!f.preview_owner_id&&!f.preview_count))&&hasTeachingFiles;
   const reviewPdfStems=new Set((review?.accepted||[]).filter(f=>f.extension==="pdf").map(f=>stemOf(f.relative_path)));
   function choosePdf(f){pdfRow.current=f;pdf.current?.click();}
   return <div className={embedded?"w-full":"mx-auto max-w-7xl p-5 md:p-8"} data-testid="admin-lesson-library">
@@ -99,15 +105,18 @@ export default function LessonLibraryAdmin({embedded=false}){
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">{teachingUnits.map(u=><button type="button" key={u.code} disabled={busy} aria-pressed={uploadUnit===u.code} className={btn+" !px-2 "+(uploadUnit===u.code?"!bg-[var(--color-action-indigo)] !border-[var(--color-action-indigo)] !text-white":"")} onClick={()=>chooseUnit(u.code)}>{unitLabel(u.code)}</button>)}</div>
         {scopeUnit&&<div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{scopeUnit.subtopics.map(t=><button type="button" key={t.code} disabled={busy} aria-pressed={uploadCode===t.code} className={btn+" !justify-start !px-3 text-left "+(uploadCode===t.code?"!bg-[var(--color-indigo-soft)] !border-[var(--color-indigo)] text-[var(--color-indigo)]":"")} onClick={()=>chooseSubtopic(t.code)}><span className="flex-1">{t.code} · {t.title}</span><ChevronDown size={15} className="shrink-0"/></button>)}</div>}
       </div>}
+      <div className="mt-4 flex flex-wrap items-center gap-2"><button type="button" className={btn} onClick={()=>{setSelectMode(v=>!v);setSelectedIds([]);}}>{selectMode?"Cancel selection":"Select"}</button><button type="button" className={btn} onClick={()=>setTrashOpen(v=>!v)}><Trash2 size={16}/> Trash</button>{selectMode&&scopeUnit&&<button className={btn} onClick={()=>selectFiles(scopeData.rows.filter(f=>code?f.syllabus_code===code:scopeUnit.subtopics.some(t=>t.code===f.syllabus_code)).map(f=>f.id),true)}>Select {code||scopeUnit.code}</button>}</div>
       <div className="mt-4">
-        {needsSubtopic?<p className="rounded-xl border border-dashed border-[var(--color-line)] p-5 text-sm text-[var(--color-ink-soft)]">Select a syllabus subtopic to open its folders.</p>:<AdminFolderBrowser location={folderLocation} scopeName={ib&&subtopic?subtopic.code:"All folders"} busy={busy} loading={scopeLoading||loading} error={scopeError} onRetry={()=>setRevision(v=>v+1)} onOpen={openFolder} onDrop={(transfer,path)=>inspect(transfer,"drop",path)} onPickFolder={()=>folder.current?.click()} onPickZip={()=>zip.current?.click()} onPickFiles={()=>single.current?.click()} onManage={loadBatch} imports={batches}/>}
+        {needsSubtopic?<p className="rounded-xl border border-dashed border-[var(--color-line)] p-5 text-sm text-[var(--color-ink-soft)]">Select a syllabus subtopic to open its folders.</p>:<AdminFolderBrowser location={folderLocation} scopeName={ib&&subtopic?subtopic.code:"All folders"} busy={busy} loading={scopeLoading||loading} error={scopeError} onRetry={()=>setRevision(v=>v+1)} onOpen={openFolder} onDrop={(transfer,path)=>inspect(transfer,"drop",path)} onPickFolder={()=>folder.current?.click()} onPickZip={()=>zip.current?.click()} onPickFiles={()=>single.current?.click()} onManage={loadBatch} imports={batches} onAction={requestAction} rows={scopeData.rows} selectMode={selectMode} selectedIds={selectedIds} onSelect={selectFiles}/>}
       </div>
-      <input type="file" hidden accept=".zip" ref={restore} onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)run(async()=>{const {restoreLibraryBackup}=await import("../../lib/lesson-library/backup.js");const id=await restoreLibraryBackup(f,setProgress);await refresh(id);setManageOpen(true);setNotice("Backup restored as a draft. Review before publishing.");});}}/>
+      {selectMode&&selectedIds.length>0&&<div className="sticky bottom-2 z-10 mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3 shadow-lg"><span className="mr-auto text-sm font-semibold">{selectedIds.length} selected</span><button className={btn+" text-[var(--color-coral)]"} onClick={()=>requestAction({action:"delete",ids:selectedIds,label:"Selected files"})}>Delete selected ({selectedIds.length})</button><button className={btn} onClick={()=>requestAction({action:"move",ids:selectedIds,label:"Selected files"})}>Move selected</button><button className={btn} onClick={()=>{setSelectMode(false);setSelectedIds([]);}}>Cancel</button></div>}
+      <LibraryTrashControls request={actionRequest} onClose={()=>setActionRequest(null)} rows={scopeData.rows} onRefresh={async()=>{setSelectedIds([]);await refresh();}} open={trashOpen} onOpen={()=>setTrashOpen(false)} undo={undo} onUndo={setUndo} clearUndo={()=>setUndo(null)}/>
+      <input type="file" hidden accept=".zip" ref={restore} onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)run(async()=>{const {restoreLibraryBackup}=await import("../../lib/lesson-library/backup.js");const id=await restoreLibraryBackup(f,setProgress);await refresh(id);setManageOpen(true);setNotice("Backup restored as a draft. Review before teaching.");});}}/>
       <input type="file" hidden multiple webkitdirectory="" ref={folder} onChange={e=>{const list=Array.from(e.target.files);e.target.value="";inspect(list,"folder");}}/>
       <input type="file" hidden accept=".zip,application/zip" ref={zip} onChange={e=>{const list=Array.from(e.target.files);e.target.value="";inspect(list,"zip");}}/>
       <input type="file" hidden multiple accept=".pdf,.pptx,.docx,.xlsx,.png,.jpg,.jpeg,.webp,.txt,.csv" ref={single} onChange={e=>{const list=Array.from(e.target.files);e.target.value="";inspect(list,"folder");}}/>
-      <input type="file" hidden accept=".pdf,application/pdf" ref={pdf} onChange={e=>{const f=e.target.files?.[0],row=pdfRow.current;e.target.value="";if(f&&row)run(async()=>{await attachPdfPreview(row,f,setProgress);await refresh(selected);setNotice("Protected preview prepared. Review it before publishing.");});}}/>
-      <p className="mt-3 text-xs text-[var(--color-ink-faint)]">25 MB per source file · 150 MB per ZIP · 350 MB expanded. Office files can be saved without a PDF. Attach a PDF preview later, before publishing. INDEX text files need no preview.</p>
+      <input type="file" hidden accept=".pdf,application/pdf" ref={pdf} onChange={e=>{const f=e.target.files?.[0],row=pdfRow.current;e.target.value="";if(f&&row)run(async()=>{await attachPdfPreview(row,f,setProgress);await refresh(selected);setNotice("Protected preview prepared. Review it before teaching.");});}}/>
+      <p className="mt-3 text-xs text-[var(--color-ink-faint)]">25 MB per source file · 150 MB per ZIP · 350 MB expanded. Office files can be saved without a PDF. Attach a PDF preview whenever ready. INDEX text files need no preview.</p>
       {review&&<div data-testid="admin-upload-review" className="mt-4 border-t border-[var(--color-line)] pt-4">
         <h3 className="mb-2 font-bold">Review upload</h3><p className="mb-3 break-all text-sm text-[var(--color-ink-soft)]">Destination: {review.destination||"Original hierarchy"}</p>
         <label className="block text-sm font-semibold">Import name<input value={label} disabled={busy} className={select+" mt-1"} onChange={e=>setLabel(e.target.value)} maxLength={200}/></label>
@@ -132,15 +141,16 @@ export default function LessonLibraryAdmin({embedded=false}){
           <select aria-label="Access tier" disabled={busy} className="rounded-lg border border-[var(--color-line)] bg-[var(--color-paper)] px-3 text-sm" value={batch.access_tier} onChange={e=>run(async()=>{await setTier(batch.id,e.target.value);await refresh(batch.id);})}><option value="free">Free registered teachers</option><option value="premium">Premium teachers</option></select>
           {batch.status==="published"?<button className={btn} disabled={busy} onClick={()=>run(async()=>{await publishImport(batch.id,false);await refresh(batch.id);})}>Unpublish</button>:<button className={primary} disabled={busy||!complete||batch.status==="discarding"} onClick={()=>run(async()=>{await publishImport(batch.id);await refresh(batch.id);setNotice("Published to Teach and Class Planner.");})}>Publish import</button>}
           <button className={btn} disabled={busy||files.length!==batch.expected_files||files.some(f=>!f.source_ready)} onClick={()=>run(async()=>{const {exportLibraryBackup}=await import("../../lib/lesson-library/backup.js");await exportLibraryBackup(batch.id,setProgress);setNotice("Private library backup prepared. Store it securely.");})}>Backup import</button>
-          {["draft","discarding"].includes(batch.status)&&<button className={btn+" text-[var(--color-coral)]"} disabled={busy} onClick={()=>{if(window.confirm("Discard this draft and its uploaded originals and previews? This does not affect other imports."))run(async()=>{try{await discardDraft(batch.id);setNotice("Draft discarded.");}finally{await refresh(null);}});}}>Discard draft</button>}
+          <button className={btn+" text-[var(--color-coral)]"} disabled={busy||!files.length} onClick={()=>requestAction({action:"delete",ids:files.map(f=>f.id),label:batch.label})}>Move import to Trash</button>
         </div></div>
-        {!complete&&<p className="mt-3 text-sm text-[var(--color-ink-soft)]">All originals and protected teaching previews must be ready before publication. Files marked Preview pending have already been saved; use Attach PDF preview. Administrative index files do not require previews.{!hasTeachingFiles&&" Add a teaching file to publish."}</p>}
+        {!complete&&<p className="mt-3 text-sm text-[var(--color-ink-soft)]">All originals must be saved before publication. Standalone Office files may be published with preview pending. Files marked Preview pending have already been saved; use Attach PDF preview. Administrative index files do not require previews.{!hasTeachingFiles&&" Add a teaching file to publish."}</p>}
         {batch.curriculum==="ib-dp"&&batch.subject==="Chemistry"&&<SessionTopicMapping files={files} busy={busy} onSave={(ids,patch)=>run(async()=>{await saveLibraryTeachingMetadata(ids,patch);await refresh(batch.id);setNotice("Session topic mapping saved.");})}/>}
         <div className="mt-3 divide-y divide-[var(--color-line)]">
           {files.map(f=><div key={f.id} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-[180px] flex-1"><p className="break-all text-sm font-semibold">{f.relative_path}</p><p className="mt-1 text-xs text-[var(--color-ink-faint)]">{ROLE_NAMES[f.role]} · {ready(f)?"Ready":f.source_ready?"Preview pending":"Original missing"}</p></div>
+            <button className={btn+" !px-2 text-[var(--color-coral)]"} disabled={busy} aria-label={"Delete "+f.filename} onClick={()=>requestAction({action:"delete",ids:[f.id],label:f.filename})}><Trash2 size={16}/></button>
             {f.role!=="index"&&<><FileTeachingMetadata key={f.id+":"+f.presentation_order+":"+f.teacher_only} file={f} busy={busy} onSave={(ids,patch)=>run(async()=>{await saveLibraryTeachingMetadata(ids,patch);await refresh(batch.id);setNotice("Presentation settings saved.");})}/><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={f.download_allowed} disabled={busy} onChange={e=>run(async()=>{await setDownload(f.id,e.target.checked);await refresh(batch.id);})}/><Lock size={13}/> Allow download</label>
             {ready(f)&&<Link className={btn} to={"/admin/lesson-library/"+f.id+"/present"} state={adminReturnState(location)}><Eye size={15}/> Review</Link>}
-            {batch.status==="draft"&&f.source_ready&&<button className={btn} disabled={busy} onClick={()=>choosePdf(f)}>{ready(f)?"Replace preview":"Attach PDF preview"}</button>}</>}
+            {(batch.status==="draft"||(batch.status==="published"&&!ready(f)&&isOfficeExtension(f.extension)))&&f.source_ready&&<button className={btn} disabled={busy} onClick={()=>choosePdf(f)}>{ready(f)?"Replace preview":"Attach PDF preview"}</button>}</>}
           </div>)}
         </div>
       </section>}

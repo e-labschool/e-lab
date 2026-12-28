@@ -4,6 +4,7 @@ import { Search, Loader2, ChevronLeft, ChevronRight, ShieldCheck } from "lucide-
 import { getAccessCounts, listAccessPage, ACCESS_PAGE_SIZE } from "../../../lib/accessService.js";
 import { useAuth } from "../../../context/AuthContext.jsx";
 import Badge from "../../../components/ui/Badge.jsx";
+import TopicAccessPanel from "./TopicAccessPanel.jsx";
 import AccessDetailDrawer from "./AccessDetailDrawer.jsx";
 
 const PLAN_TONE = { free: "neutral", premium: "indigo", school: "teal" };
@@ -22,6 +23,7 @@ function formatDate(d) {
 export default function AdminAccess() {
   const { isConfigured } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [topicView,setTopicView]=useState(false);
   const [counts, setCounts] = useState(null);
   const [rows, setRows] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -85,6 +87,9 @@ export default function AdminAccess() {
       <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)]">Access</h1>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Manage platform access and future plans.</p>
 
+      <div className="mt-4 flex gap-2">{[[false,"Account access"],[true,"Topic access"]].map(([v,label])=><button key={label} aria-pressed={topicView===v} onClick={()=>setTopicView(v)} className={"rounded-lg border border-[var(--color-line)] px-4 py-2.5 text-sm font-semibold "+(topicView===v?"bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]":"bg-[var(--color-paper-raised)]")}>{label}</button>)}</div>
+      {topicView&&<TopicAccessPanel/>}
+      <div hidden={topicView}>
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {summaryCards.map((c) => (
           <div key={c.label} className="rounded-lg border border-[var(--color-line)] p-4">
@@ -188,6 +193,7 @@ export default function AdminAccess() {
           onSaved={() => { closeDrawer(); setReloadToken((t) => t + 1); }}
         />
       )}
+      </div>
     </div>
   );
 }

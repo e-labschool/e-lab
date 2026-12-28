@@ -21,7 +21,7 @@ export default function LibraryPresent({admin=false}){
   useEffect(()=>{let live=true;setPage(1);
     (async()=>{const source=await getLibraryFile(fileId);if(!source)throw new Error("This resource is not available.");
       const file=source.preview_owner_id?await getLibraryFile(source.preview_owner_id):source;
-      if(!file?.preview_count)throw new Error("A preview is not available.");
+      if(!file?.preview_count)throw new Error("Preview pending — your administrator can attach a PDF later.");
       if(live){setState({key,source,file,groups:[]});if(lastPage.current){setPage(file.preview_count);lastPage.current=false;}}
       if(!admin&&!planId&&!fileTeacherOnly(source)&&allDeck){
         const sessionPath=source.session_path||source.folder_path||"";
@@ -61,6 +61,7 @@ export default function LibraryPresent({admin=false}){
     <main className="relative flex min-h-0 flex-1 overflow-hidden">
       {!current?<div role="status" className="m-auto flex items-center gap-2 text-white/80"><Loader2 size={20} className="animate-spin"/> Loading protected page…</div>:current.error?<div className="m-auto max-w-md rounded-xl border border-white/20 p-5 text-center"><p role="alert">{current.error}</p></div>:file&&<ProtectedLibraryPage fileId={file.id} page={page} pageCount={count} onPageChange={go}/>}
     </main>
+    {file?.topic_locked&&page===count&&<div className="border-t border-amber-400/30 bg-[#283044] px-4 py-3 text-center text-sm text-amber-100">🔒 Preview ends here — {Math.max(0,(file.total_preview_count||count)-count)} more pages. This topic is locked.</div>}
     {fullError&&<p role="status" className="px-4 pb-2 text-sm text-white/75">{fullError}</p>}
     <footer className="flex items-center justify-between gap-2 border-t border-white/15 p-3">
       <button className={btn} disabled={!canPrev} onClick={()=>step(-1)}><ChevronLeft size={18}/> Previous</button>

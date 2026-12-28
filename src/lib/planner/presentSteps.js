@@ -12,7 +12,7 @@ export async function buildSteps(blocks, { getDeck, questions = [], simIds = nul
     } else if (o?.type === "lesson-library") {
       const f=libraryFiles.get(o.id);
       if(!f||f.private||!Number.isInteger(f.previewCount)||f.previewCount<1||f.previewCount>120)continue;
-      for(let page=1;page<=f.previewCount;page++)steps.push({...base,kind:"library-page",fileId:f.id,page,pageCount:f.previewCount,label:b.title,libraryRole:f.role});
+      for(let page=1;page<=f.previewCount;page++)steps.push({...base,kind:"library-page",fileId:f.id,page,pageCount:f.previewCount,topicLocked:f.topicLocked,totalPages:f.totalPages,label:b.title,libraryRole:f.role});
     } else if (o?.type === "sim") { if (simIds && !simIds.has(o.id)) continue; steps.push({ ...base, kind: "sim", simId: o.id, label: b.title }); }
     else if (o?.type === "resource") { if (!b.content?.resource) continue; steps.push({ ...base, kind: "file", resource: b.content.resource, label: b.title }); }
     else if (o?.type === "questions") { const list = (o.ids ?? []).map((id) => questions.find((q) => q.id === id)).filter(Boolean); steps.push({ ...base, kind: "questions", questions: list, label: b.title }); }

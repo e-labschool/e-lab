@@ -65,6 +65,16 @@ export function mapAdminUploadPath(raw,destination,code=""){
     const result=[...targetParts.slice(0,-1),...parts].join("/");
     checkPath(result);return result;
   }
-  if(code&&codes.length)throw new Error("This folder already contains a syllabus path outside the opened destination. Open its matching folder or choose Keep original hierarchy.");
+  if(code&&codes.length){
+    const at=parts.findIndex(p=>syllabusTopic("",p)===code);
+    const rootAt=targetParts.findIndex(p=>syllabusTopic("",p)===code);
+    // A matching incoming syllabus folder can sit below a unit ZIP wrapper.
+    // Place its descendants under the opened syllabus root, not inside another session.
+    if(at>=0&&rootAt===targetParts.length-1){
+      const result=[...targetParts,...parts.slice(at+1)].join("/");
+      checkPath(result);return result;
+    }
+    throw new Error("This upload is outside the opened destination. Open the matching syllabus folder or choose Keep original hierarchy.");
+  }
   const result=destination+"/"+raw;checkPath(result);return result;
 }

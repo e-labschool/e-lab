@@ -45,7 +45,7 @@ export async function resolveLibraryBlocks(blocks,getFiles) {
       if(!source?.source_ready||source.role==="index")continue;
       const pageFile=source.preview_owner_id?byId.get(source.preview_owner_id):source;
       if(!availableLibraryFile(pageFile)||pageFile.preview_owner_id)continue;
-      map.set(id,{id:pageFile.id,previewCount:pageFile.preview_count,private:fileTeacherOnly(source)||fileTeacherOnly(pageFile),role:source.role,filename:source.filename});
+      map.set(id,{id:pageFile.id,previewCount:pageFile.preview_count,topicLocked:pageFile.topic_locked,totalPages:pageFile.total_preview_count,private:fileTeacherOnly(source)||fileTeacherOnly(pageFile),role:source.role,filename:source.filename});
     }
   }catch{/* fail closed, no preview on retrieval failure */}
   return map;

@@ -133,7 +133,7 @@ const officeRow=db.lesson_library_files.find(f=>f.filename==="WS - Pending.docx"
 assert.ok(officeRow.source_ready&&!officeRow.preview_count&&!officeRow.preview_owner_id);
 assert.equal($('[data-testid="library-import-status"]').textContent,"2/2 originals saved · 1 preview pending");
 assert.ok(findButton("Attach PDF preview"));
-assert.ok(findButton("Publish import").disabled);
+assert.ok(!findButton("Publish import").disabled,"standalone Office preview pending does not block publication");
 assert.ok(!$("#root").textContent.includes("Import needs attention"));
 assert.ok(!findButton("Backup import").disabled,"pending original can be backed up");
 await until(()=>$$('[data-testid="admin-folder-child"]').some(b=>b.textContent.includes("Session 4 - Office")),"pending folder refreshed");

@@ -141,6 +141,7 @@ export const supabase = {
   },
   from: (table) => new Query(table),
   rpc: async (name,args) => {
+    if (["elab_library_live_import_counts","elab_library_access_info"].includes(name)) return {data:null,error:{code:"PGRST202",message:"Migration not installed in legacy fixture"}};
     if (name === "resource_downloads_enabled") return {data:db.test_resource_downloads_enabled===true,error:null};
     if (name === "publish_learn_page") {
       const row = db.learn_pages.find(r => r.id === args.p_page_id);

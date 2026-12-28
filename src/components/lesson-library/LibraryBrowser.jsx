@@ -30,8 +30,8 @@ function ResourceRow({g,onDownload,downloadsEnabled,scheduleMode=false}){
   const usable=g.preview?.preview_count>0;
   return <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-[var(--color-line)] px-3 py-2.5">
     <BookOpen size={19} className="shrink-0 text-[var(--color-indigo)]"/>
-    <div className="min-w-[120px] flex-1"><p className="text-sm font-semibold">{g.role==="other"?g.name:ROLE_NAMES[g.role]}</p><p className={"break-words text-xs "+subtle}>{g.sources.map(x=>x.extension.toUpperCase()).join(" / ")}{g.teacherOnly?" · Teacher only":""}</p></div>
-    {scheduleMode?null:usable?<Link className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-[var(--color-indigo)]" to={viewPath(g.preview)+"?deck=single"}><Eye size={15}/> View</Link>:<span className={"text-xs "+subtle}>Preview unavailable</span>}
+    <div className="min-w-[120px] flex-1"><p className="text-sm font-semibold">{g.role==="other"?g.name:ROLE_NAMES[g.role]}</p><p className={"break-words text-xs "+subtle}>{g.sources.map(x=>x.extension.toUpperCase()).join(" / ")}{g.teacherOnly?" · Teacher only":""}{g.preview?.topic_locked?" · Locked · 2-page preview":""}</p></div>
+    {scheduleMode?null:usable?<Link className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-[var(--color-indigo)]" to={viewPath(g.preview)+"?deck=single"}><Eye size={15}/> View</Link>:<span className={"text-xs "+subtle}>Preview pending</span>}
     {!scheduleMode&&g.sources.filter(x=>downloadsEnabled&&x.download_allowed).map(f=><button key={f.id} className="inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-[var(--color-indigo)]" aria-label={"Download "+f.filename} onClick={()=>onDownload(f)}><Download size={15}/>{f.extension.toUpperCase()}</button>)}
     {!scheduleMode&&!g.sources.some(x=>downloadsEnabled&&x.download_allowed)&&<Lock size={14} className={subtle} aria-label="Download not authorised"/>}
   </div>;
@@ -45,10 +45,10 @@ function SessionCard({session,onDownload,downloadsEnabled,initialOpen,onSchedule
     <div className="flex flex-wrap items-start gap-3">
       <button onClick={()=>setOpen(v=>!v)} className="flex min-w-[175px] flex-1 items-start gap-3 text-left" aria-expanded={open}>
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]"><Folder size={22}/></span>
-        <span><span className="block text-base font-bold">{session.name}</span><span className={"mt-1 block text-xs "+subtle}>{session.files.length} source files{session.level?" · "+session.level:""}{session.code?" · "+session.code:""}</span></span>
+        <span><span className="block text-base font-bold">{session.name}</span><span className={"mt-1 block text-xs "+subtle}>{session.files.length} source files{session.level?" · "+session.level:""}{session.code?" · "+session.code:""}{session.files.some(f=>f.topic_locked)?" · 🔒 Locked":""}</span></span>
       </button>
       {onSchedule&&<button type="button" className={primary} data-testid="schedule-session" onClick={()=>onSchedule(session)}><CalendarPlus size={16}/> Schedule session</button>}
-      {!onSchedule&&first&&<Link className={primary} to={viewPath(first.preview)+"?deck=all"}><Play size={16}/> Teach now</Link>}
+      {!onSchedule&&first&&<Link className={primary} to={viewPath(first.preview)+"?deck=all"}><Play size={16}/> {first.preview.topic_locked?"Preview deck":"Teach now"}</Link>}
       {!onSchedule&&ppt&&<Link className={btn} to={viewPath(ppt.preview)+"?deck=single"}><BookOpen size={16}/> PPT only</Link>}
       {!onSchedule&&<Link className={btn} to={"/teacher/class-planner/library?"+new URLSearchParams({session:session.key,curriculum:session.files[0].curriculum,subject:session.files[0].subject})}><CalendarPlus size={16}/> Schedule</Link>}
       <button title={open?"Hide session files":"Show session files"} aria-label={open?"Collapse session":"Expand session"} aria-expanded={open} onClick={()=>setOpen(v=>!v)} className={btn+" !px-2"}>{open?<ChevronDown size={17}/>:<ChevronRight size={17}/>}</button>
@@ -56,7 +56,7 @@ function SessionCard({session,onDownload,downloadsEnabled,initialOpen,onSchedule
     {open&&<div className="mt-4">
       {slides.map(g=><div key={g.id} className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-[var(--color-line)] bg-[var(--color-indigo-soft)] p-3">
         <div className="min-w-[160px] flex-1"><p className="font-semibold">Teaching presentation</p><p className="mt-1 break-words text-xs text-[var(--color-ink-soft)]">{g.name}</p></div>
-        {onSchedule?<span className="text-sm text-[var(--color-ink-soft)]">{g.preview.preview_count} slides/pages</span>:g.preview.preview_count>0?<Link className={primary} to={viewPath(g.preview)+"?deck=single"}><Play size={16}/> PPT only</Link>:<span className="text-sm">Preview unavailable</span>}
+        {onSchedule?<span className="text-sm text-[var(--color-ink-soft)]">{g.preview.preview_count} slides/pages</span>:g.preview.preview_count>0?<Link className={primary} to={viewPath(g.preview)+"?deck=single"}><Play size={16}/> PPT only</Link>:<span className="text-sm">Preview pending</span>}
         {!onSchedule&&g.sources.filter(x=>downloadsEnabled&&x.download_allowed).map(f=><button className={btn} key={f.id} onClick={()=>onDownload(f)}><Download size={15}/>{f.extension.toUpperCase()}</button>)}
       </div>)}
       {resources.length>0&&<><h3 className="mb-2 text-sm font-semibold">Session resources</h3><div className="grid gap-2 md:grid-cols-2">{resources.map(g=><ResourceRow key={g.id} g={g} onDownload={onDownload} downloadsEnabled={downloadsEnabled} scheduleMode={!!onSchedule}/>)}</div></>}

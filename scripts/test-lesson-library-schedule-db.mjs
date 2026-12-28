@@ -72,5 +72,24 @@ await as("authenticated",teacher);assert.equal((await schedule()).id,a.id);
 await as("authenticated",admin);await db.query("select public.elab_library_set_publication($1,false)",[batch]);
 await as("authenticated",teacher);await assert.rejects(schedule(),/no longer available/);assert.equal((await query("select public.elab_library_request_page($1,1) v",[pdf]))[0].v,"denied");
 await db.exec("reset role");await db.query("update public.profiles set status='suspended' where id=$1",[teacher]);await as("authenticated",teacher);await assert.rejects(schedule(),/active teacher/);
+// Test the v9.5 migration chain on the established planner schema and existing plans.
+await db.exec("reset role");
+await db.exec("update public.profiles set status='active'; alter table public.profiles add column if not exists full_name text; create or replace function public.elab_active_account() returns boolean language sql stable security definer as $$ select exists(select 1 from public.profiles where id=auth.uid() and status='active') $$; create or replace function public.has_entitlement(text) returns boolean language sql stable security definer as $$ select public.elab_library_admin() $$; create or replace function public.resource_downloads_enabled() returns boolean language sql stable as $$ select true $$;");
+await db.exec(sql("20261228_08_teaching_deck_navigation.sql"));
+if(process.env.ELAB_SQL_BUNDLE)await db.exec(fs.readFileSync(process.env.ELAB_SQL_BUNDLE,"utf8"));
+else for(const name of ["20261228_10_topic_access_decks.sql","20261228_11_library_trash.sql","20261228_12_library_schedule_pending.sql"])await db.exec(sql(name));
+await as("authenticated",admin);
+const pending=uuid(18),pendingImport=uuid(19);
+await db.query("insert into lesson_library_imports(id,curriculum,subject,label,expected_files) values($1,'ib-dp','Chemistry','Pending office',1)",[pendingImport]);
+await db.query("insert into lesson_library_files(id,import_id,curriculum,subject,relative_path,filename,extension,folder_path,session_path,role,syllabus_code,file_size,sha256,source_ready) values($1,$2,'ib-dp','Chemistry',$3,'Worksheet pending.docx','docx',$4,$4,'worksheet','S1.1',100,repeat('a',64),true)",[pending,pendingImport,session+"/Worksheet pending.docx",session]);
+await db.query("insert into storage.objects values('lesson-library-originals',$1)",[pending+"/source.docx"]);
+await db.query("select elab_library_set_publication($1,true),elab_library_set_publication($2,true)",[batch,pendingImport]);
+await db.query("select elab_set_library_topic_policy(true)");
+await as("authenticated",teacher);
+const scheduled=await schedule(clsA,"2027-01-10");assert.equal(scheduled.count,3);
+assert.equal(await count("select count(*) from lesson_library_files"),5); // published non-index files, including pending Office
+await as("authenticated",admin);
+const trashPlan=(await query("select elab_library_delete_plan($1) result",[[pdf]]))[0].result;assert.ok(trashPlan.scheduled.length>=1);
+console.log("v9.5 planner: existing schema, locked-preview scheduling with standalone pending Office, teacher-only exclusions and schedule deletion warning passed.");
 await db.close();
 console.log("Schedule DB: real migration twice, teacher ownership, draft/premium/revocation, atomic insert and rollback, retry deduplication, companion grouping, private resources, no direct storage access passed.");

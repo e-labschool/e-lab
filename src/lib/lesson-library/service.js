@@ -10,19 +10,44 @@ async function paged(make) {
     const page = check(await make().range(start,start+499)); all.push(...page); if (page.length<500) return all;
   }
 }
-export async function listImports() { return paged(() => db().from("lesson_library_imports").select("*").order("created_at",{ascending:false}).order("id")); }
+// The post-migration RPC supplies the actual per-account page cap. Only an
+// older server without the RPC uses legacy metadata; errors on installed servers fail closed.
+function missingRpc(error){return error?.code==="PGRST202"||error?.code==="42883";}
+async function enrichAccess(rows) {
+  const result=[];
+  for(let i=0;i<rows.length;i+=500){
+    const chunk=rows.slice(i,i+500);
+    const {data,error}=await db().rpc("elab_library_access_info",{p_ids:chunk.map(f=>f.id)});
+    if(error){if(missingRpc(error))return rows;throw new Error(error.message);}
+    if(!Array.isArray(data))throw new Error("Could not verify protected preview access.");
+    const byId=new Map(data.map(r=>[r.file_id,r]));
+    for(const f of chunk){const a=byId.get(f.id);if(a)result.push({...f,total_preview_count:a.total_pages,preview_count:a.allowed_pages,topic_locked:a.locked,download_allowed:!!a.can_download});}
+  }
+  return result;
+}
+export async function listImports() {
+  const rows=await paged(() => db().from("lesson_library_imports").select("*").order("created_at",{ascending:false}).order("id"));
+  if(!rows.length)return rows;
+  const {data,error}=await db().rpc("elab_library_live_import_counts",{p_ids:rows.map(r=>r.id)});
+  if(error){if(missingRpc(error))return rows;throw new Error(error.message);}
+  const counts=new Map((data||[]).map(r=>[r.import_id,r.expected]));
+  return rows.map(r=>({...r,expected_files:counts.get(r.id)??r.expected_files}));
+}
 export async function listLibraryFiles({ curriculum,subject,importId,sessionPath }={}) {
-  return paged(() => {
+  return enrichAccess(await paged(() => {
     let q = db().from("lesson_library_files").select("*").order("relative_path").order("id");
     if (curriculum) q=q.eq("curriculum",curriculum); if(subject) q=q.eq("subject",subject); if(importId) q=q.eq("import_id",importId); if(sessionPath) q=q.eq("session_path",sessionPath); return q;
-  });
+  }));
 }
 export async function listLibraryFilesByIds(ids) {
   const all=[],unique=[...new Set(ids.filter(x=>typeof x==="string"&&x.length<=80))];
   for(let i=0;i<unique.length;i+=75) all.push(...check(await db().from("lesson_library_files").select("*").in("id",unique.slice(i,i+75))));
-  return all;
+  return enrichAccess(all);
 }
-export const getLibraryFile = async (id) => check(await db().from("lesson_library_files").select("*").eq("id",id).maybeSingle());
+export async function getLibraryFile(id) {
+ const row=check(await db().from("lesson_library_files").select("*").eq("id",id).maybeSingle());
+ return row?(await enrichAccess([row]))[0]??null:null;
+}
 export const setDownload = async (id,allow) => check(await db().from("lesson_library_files").update({download_allowed:allow}).eq("id",id).select("id").single());
 export const setTier = async (id,tier) => check(await db().from("lesson_library_imports").update({access_tier:tier}).eq("id",id).select("id").single());
 export const publishImport = async (id,publish=true) => check(await db().rpc("elab_library_set_publication",{p_id:id,p_publish:publish}));
@@ -47,7 +72,7 @@ export async function libraryDownloadsEnabled() {
 }
 export async function downloadLibraryOriginal(file) {
   // The server policy, not this flag, is the actual security boundary.
-  if (!file.download_allowed) throw new Error("Download is not authorised for this file.");
+  if (file.topic_locked || !file.download_allowed) throw new Error("Download is not authorised for this file.");
   const blob = check(await db().storage.from(ORIGINALS).download(originalPath(file),{}, {cache:"no-store"}));
   const url=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=url; a.download=file.filename; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
@@ -120,3 +145,21 @@ export async function saveLibraryTeachingMetadata(ids,patch) {
   const unique=[...new Set(ids)];
   for(let i=0;i<unique.length;i+=75)check(await db().from("lesson_library_files").update(patch).in("id",unique.slice(i,i+75)).select("id"));
 }
+
+export const getTopicAccessState=async()=>check(await db().rpc("elab_topic_access_state"));
+export const setTopicAccess=async(curriculum,subject,code,free)=>check(await db().rpc("elab_set_topic_access",{p_curriculum:curriculum,p_subject:subject,p_code:code,p_free:free}));
+export const activateLibraryTopicPolicy=async(enabled)=>check(await db().rpc("elab_set_library_topic_policy",{p_enabled:enabled}));
+export const getTrashPlan=async(ids)=>check(await db().rpc("elab_library_delete_plan",{p_ids:ids}));
+export const trashFiles=async(ids,expected,label)=>check(await db().rpc("elab_library_trash_files",{p_ids:ids,p_expected:expected,p_label:label}));
+export const listTrash=async()=>check(await db().rpc("elab_library_trash_list"));
+export const restoreTrash=async(id)=>check(await db().rpc("elab_library_restore_trash",{p_id:id}));
+export async function purgeTrash(id){
+ const rows=check(await db().rpc("elab_library_begin_purge",{p_id:id}));
+ for(const row of rows){
+   check(await db().storage.from(ORIGINALS).remove([originalPath(row)]));
+   const pages=check(await db().storage.from(PREVIEWS).list(row.id,{limit:200}));
+   if(pages.length)check(await db().storage.from(PREVIEWS).remove(pages.map(p=>row.id+"/"+p.name)));
+ }
+ check(await db().rpc("elab_library_finish_purge",{p_id:id}));
+}
+export const moveLibraryPaths=async(moves)=>check(await db().rpc("elab_library_move_paths",{p_moves:moves}));

@@ -86,7 +86,7 @@ export default function PresentClass() {
       <div className="relative flex min-h-0 flex-1">
         <main className="relative min-h-0 flex-1 overflow-auto" data-testid="pc-stage" data-kind={s?.kind}>
           {!s && <p className="p-10 text-lg text-[var(--deck-soft)]">{loadError||"No classroom resources are available in this lesson."}</p>}
-          {s?.kind === "library-page" && <ProtectedLibraryPage fileId={s.fileId} page={s.page} pageCount={s.pageCount} onPageChange={p=>go(i+p-s.page)}/>}
+          {s?.kind === "library-page" && <div className="flex h-full min-h-0 flex-1 flex-col"><div className="relative min-h-0 flex-1"><ProtectedLibraryPage fileId={s.fileId} page={s.page} pageCount={s.pageCount} onPageChange={p=>go(i+p-s.page)}/></div>{s.topicLocked&&s.page===s.pageCount&&<p className="bg-[#283044] p-3 text-center text-sm text-amber-100">🔒 Preview ends here — {Math.max(0,(s.totalPages||s.pageCount)-s.pageCount)} more pages. This topic is locked.</p>}</div>}
           {s?.kind === "slide" && <SlideView key={`${s.deckId}:${s.slide.id}`} slide={s.slide} present scope={`lesson:${planId}:${s.deckId}`} />}
           {s?.kind === "sim" && <iframe key={s.simId} title={s.label} src={`/interactives/${s.simId}`} className="h-full w-full border-0 bg-white" data-testid="pc-sim" />}
           {s?.kind === "file" && (
