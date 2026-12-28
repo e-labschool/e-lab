@@ -17,8 +17,8 @@ export default function DisplaySettingsButton() {
     if (!open) return;
     const onKey = (e) => e.key === "Escape" && setOpen(false);
     const onDown = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
-    document.addEventListener("keydown", onKey); document.addEventListener("mousedown", onDown);
-    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onDown); };
+    document.addEventListener("keydown", onKey); document.addEventListener("pointerdown", onDown);
+    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onDown); };
   }, [open]);
   return <div className="relative" ref={ref}>
     <button type="button" onClick={() => setOpen((v) => !v)} aria-label="Display settings" aria-expanded={open}

@@ -47,8 +47,8 @@ export default function SiteSearch({ role }) {
       const inMobile = mobileRef.current && mobileRef.current.contains(e.target);
       if (!inDesktop && !inMobile) setOpen(false);
     }
-    document.addEventListener("mousedown", onClickOutside);
-    return () => document.removeEventListener("mousedown", onClickOutside);
+    document.addEventListener("pointerdown", onClickOutside);
+    return () => document.removeEventListener("pointerdown", onClickOutside);
   }, []);
 
   useEffect(() => {

@@ -39,8 +39,9 @@ function CurriculaMenu({ onNavigate, stacked = false }) {
   useEffect(() => {
     if (!open) return undefined;
     const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    const key=e=>{if(e.key==="Escape")setOpen(false);};
+    document.addEventListener("pointerdown", close);document.addEventListener("keydown",key);
+    return () => {document.removeEventListener("pointerdown", close);document.removeEventListener("keydown",key);};
   }, [open]);
   const ibTo = user && (profile?.role === "student" || profile?.role === "teacher") ? `/${profile.role}` : "/explore/ib-dp";
   const items = CURRICULA_MENU.map((c) => c.live
@@ -56,10 +57,10 @@ function CurriculaMenu({ onNavigate, stacked = false }) {
 }
 
 function AuthControls({ onNavigate, stacked = false }) {
-  const { isConfigured, user, loadingSession } = useAuth();
+  const { isConfigured, user, profile, loadingSession } = useAuth();
   if (!isConfigured) return null;
   if (loadingSession) return <div className="h-8 w-8 animate-pulse rounded-full bg-[var(--color-line)]" />;
-  if (user) return <div className="flex items-center gap-2"><AccountMenu /><PortalHonours/></div>;
+  if (user) return <div className="flex items-center gap-2">{profile?.role==="admin"&&<Link to="/admin" onClick={onNavigate} className="rounded-lg bg-[var(--color-action-indigo)] px-3 py-2 text-xs font-semibold text-white">Admin console</Link>}<AccountMenu /><PortalHonours/></div>;
   return (
     <div className={stacked ? "flex flex-col gap-2" : "flex items-center gap-2"}>
       <Link to="/auth" onClick={onNavigate} className="landing-action landing-signin landing-nav-action">Sign in</Link>
@@ -74,8 +75,9 @@ export default function PublicNav() {
   const items = useNavItems();
   const location = useLocation();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false),mobileButton=useRef(null),mobileMenu=useRef(null);
   useEffect(() => { setOpen(false); }, [location.pathname, location.hash]);
+  useEffect(()=>{if(!open)return;const outside=e=>{if(!mobileButton.current?.contains(e.target)&&!mobileMenu.current?.contains(e.target))setOpen(false);};const escape=e=>{if(e.key==="Escape"){setOpen(false);mobileButton.current?.focus();}};document.addEventListener("pointerdown",outside);document.addEventListener("keydown",escape);return()=>{document.removeEventListener("pointerdown",outside);document.removeEventListener("keydown",escape);};},[open]);
 
   function onItemClick(e, to) {
     setOpen(false);
@@ -98,13 +100,13 @@ export default function PublicNav() {
       <div className="flex items-center gap-2">
         {!user && <ThemeToggle />}
         <div className={user ? "" : "hidden xl:block"}><AuthControls /></div>
-        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="public-mobile-menu" aria-label={open ? "Close menu" : "Open menu"}
+        <button ref={mobileButton} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="public-mobile-menu" aria-label={open ? "Close menu" : "Open menu"}
           className="rounded-md p-2 text-[var(--color-ink)] hover:bg-[var(--color-line)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-indigo)] xl:hidden">
           {open ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
         </button>
       </div>
       {open && (
-        <div id="public-mobile-menu" className="absolute inset-x-0 top-full border-b border-[var(--color-line)] bg-[var(--color-paper)] px-4 py-3 shadow-lg xl:hidden">
+        <div ref={mobileMenu} id="public-mobile-menu" className="absolute inset-x-0 top-full border-b border-[var(--color-line)] bg-[var(--color-paper)] px-4 py-3 shadow-lg xl:hidden">
           <nav aria-label="Main (mobile)" className="flex flex-col">
             <CurriculaMenu stacked onNavigate={() => setOpen(false)} />
             {items.map((it) => <Link key={it.label} to={it.to} onClick={(e) => onItemClick(e, it.to)} className={`${linkCls} py-2.5`}>{it.label}</Link>)}

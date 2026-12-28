@@ -24,7 +24,8 @@ const AccessConfigContext = createContext({
 export function AccessConfigProvider({ children }) {
   const auth=useAuth({optional:true});
   const userId=auth?.user?.id,role=auth?.profile?.role,status=auth?.profile?.status;
-  const [entitlementState,setEntitlementState]=useState(null);
+  const [entitlementState,setEntitlementState]=useState(null),[topicsState,setTopicsState]=useState(null);
+  useEffect(()=>{let live=true;const load=async()=>{if(!userId||!supabase||status!=="active")return;try{const {data,error}=await supabase.rpc("elab_topic_access_state");if(live)setTopicsState({userId,policy:error?null:data,failed:!!error&&!["PGRST202","42883"].includes(error.code)});}catch{if(live)setTopicsState({userId,policy:null,failed:true});}};load();const timer=setInterval(load,60000);window.addEventListener("focus",load);return()=>{live=false;clearInterval(timer);window.removeEventListener("focus",load);};},[userId,status]);
   useEffect(()=>{let live=true;
     const refresh=async()=>{if(!userId||!supabase||status!=="active")return;
       if(role==="admin"){if(live)setEntitlementState({userId,entitlement:{plan:"premium"}});return;}
@@ -54,8 +55,16 @@ export function AccessConfigProvider({ children }) {
     return () => { cancelled = true;clearInterval(timer);window.removeEventListener("focus",load); };
   }, [load]);
 
-  const catalogue = useMemo(() => applyAccessOverrides(SIMULATION_CATALOGUE, state.overrides), [state.overrides]);
-  const value = useMemo(() => ({ ...state, catalogue, entitlement, entitlementLoading:Boolean(userId&&status==="active"&&entitlementState?.userId!==userId), refresh: load }), [state, catalogue, load, entitlement, userId, status, entitlementState]);
+  const topicPolicy=topicsState&&topicsState.userId===userId?topicsState.policy:null;
+  const selectedCurriculum=auth?.profile?.curriculum||"IB Diploma Programme";
+  const isIB=!/cambridge|igcse|a.level|as.level/i.test(selectedCurriculum);
+  const catalogue = useMemo(() => {
+    const entries=applyAccessOverrides(SIMULATION_CATALOGUE,state.overrides);
+    if(!isIB||!topicPolicy?.learning_enabled)return entries;
+    const free=new Set(topicPolicy.topics.filter(t=>t.curriculum==="ib-dp"&&t.subject==="Chemistry"&&t.is_free).map(t=>t.code));
+    return entries.map(e=>{const codes=(e.syllabus||[]).map(c=>String(c).match(/^[SR]\d\.\d+/)?.[0]).filter(Boolean);return codes.length?{...e,topicRestricted:true,topicLocked:!topicPolicy.premium&&!codes.every(c=>free.has(c))}:e;});
+  },[state.overrides,topicPolicy,isIB]);
+  const value = useMemo(() => ({ ...state, catalogue, entitlement, entitlementLoading:Boolean(userId&&status==="active"&&entitlementState?.userId!==userId), topicLoading:Boolean(userId&&status==="active"&&topicsState?.userId!==userId),topicFailed:!!topicsState&&topicsState.userId===userId&&topicsState.failed, refresh: load }), [state, catalogue, load, entitlement, userId, status, entitlementState,topicsState]);
   return <AccessConfigContext.Provider value={value}>{children}</AccessConfigContext.Provider>;
 }
 
@@ -64,7 +73,7 @@ export const useAccessConfig = () => useContext(AccessConfigContext);
 
 /** UI access context. Entitlements come from the existing RLS-protected user_access table, never from user metadata. */
 export function useAccessContext() {
-  const { config,entitlement,loading,entitlementLoading,source,overridesAvailable } = useAccessConfig();
+  const { config,entitlement,loading,entitlementLoading,topicLoading,topicFailed,source,overridesAvailable } = useAccessConfig();
   const auth=useAuth({optional:true}), user=auth?.user,profile=auth?.profile;
-  return useMemo(() => ({ signedIn: Boolean(user&&profile?.status==="active"), role: profile?.role, entitlement, config, verified:source==="database"&&(!config.premiumEnabled||overridesAvailable), loading:loading||entitlementLoading }), [user, profile?.role, profile?.status, entitlement,config,loading,entitlementLoading,source,overridesAvailable]);
+  return useMemo(() => ({ signedIn: Boolean(user&&profile?.status==="active"), role: profile?.role, entitlement, config, verified:!topicFailed&&source==="database"&&(!config.premiumEnabled||overridesAvailable), loading:loading||entitlementLoading||topicLoading }), [user, profile?.role, profile?.status, entitlement,config,loading,entitlementLoading,topicLoading,topicFailed,source,overridesAvailable]);
 }

@@ -310,7 +310,8 @@ export async function listPublishedLessonMeta(studentLevel = "HL") {
     .eq("status", "published")
     .order(orderField, { ascending: true }).order("id", { ascending: true });
   if (error) throw error;
-  return (data || [])
+  const access=await fetchLearnTopicAccess((data||[]).map(row=>row.id));
+  return (data || []).map(row=>({...row,topic_locked:access.get(row.id)===false}))
     .filter((row) => canStudentAccessLessonLevel(learner, row.level))
     .sort((a, b) => lessonOrderValue(a, learner) - lessonOrderValue(b, learner) || String(a.id).localeCompare(String(b.id)));
 }
@@ -342,16 +343,25 @@ export async function findPublishedLessonBySyllabusCode(code, studentLevel = "HL
   return (legacy || []).find((row) => canStudentAccessLessonLevel(learner, row.level)) ?? null;
 }
 
+async function fetchLearnTopicAccess(ids){
+  const access=new Map();
+  for(let i=0;i<ids.length;i+=500){
+    const {data,error}=await supabase.rpc("elab_learn_topic_access",{p_ids:ids.slice(i,i+500)});
+    if(error){if(error.code==="PGRST202"||error.code==="42883")return access;throw error;}
+    for(const id of ids.slice(i,i+500))access.set(id,false);
+    for(const row of data||[])access.set(row.page_id,row.allowed===true);
+  }
+  return access;
+}
 export async function getPublishedLesson(pageId, studentLevel = "HL") {
   if (!supabase) return null;
-  const [{ data: page, error: pageError }, blocks, checkItems] = await Promise.all([
-    supabase.from("learn_pages").select("*").eq("id", pageId).eq("status", "published").single(),
-    listVisibleBlocks(pageId),
-    getPublishedLearnCheckItems(pageId),
-  ]);
-  if (pageError) throw pageError;
-  if (!canStudentAccessLessonLevel(studentLevel, page?.level)) throw new Error("This lesson is not available for your course level.");
-  return { page, blocks, checkQuestions: checkItems };
+  const { data:page,error:pageError }=await supabase.from("learn_pages").select("*").eq("id",pageId).eq("status","published").single();
+  if(pageError)throw pageError;
+  if (!canStudentAccessLessonLevel(studentLevel,page?.level))throw new Error("This lesson is not available for your course level.");
+  const access=await fetchLearnTopicAccess([pageId]);
+  if(access.get(pageId)===false)return {page,blocks:[],checkQuestions:[],locked:true};
+  const [blocks,checkItems]=await Promise.all([listVisibleBlocks(pageId),getPublishedLearnCheckItems(pageId)]);
+  return {page,blocks,checkQuestions:checkItems};
 }
 
 async function listVisibleBlocks(pageId) {

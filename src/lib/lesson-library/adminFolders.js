@@ -3,7 +3,7 @@ import { syllabusTopic } from "./topicMap.js";
 import { teachingDestination } from "./uploadScope.js";
 
 // A view over actual private-library metadata, not a second folder database.
-export function adminFolderIndex(files) {
+export function adminFolderIndex(files,folders=[]) {
   const nodes=new Map([["",{path:"",name:"All folders",children:[],files:[],count:0}]]);
   const add=(path)=>{
     if(nodes.has(path))return nodes.get(path);
@@ -11,6 +11,7 @@ export function adminFolderIndex(files) {
     const node={path,name:parts.at(-1),children:[],files:[],count:0};
     nodes.set(path,node);parent.children.push(node);return node;
   };
+  for(const folder of folders) add(folder.folder_path);
   for(const file of files){
     const parts=checkPath(file.relative_path),parent=add(parts.slice(0,-1).join("/"));
     parent.files.push(file);nodes.get("").count++;
@@ -77,4 +78,42 @@ export function mapAdminUploadPath(raw,destination,code=""){
     throw new Error("This upload is outside the opened destination. Open the matching syllabus folder or choose Keep original hierarchy.");
   }
   const result=destination+"/"+raw;checkPath(result);return result;
+}
+
+// In syllabus view the subtopic is a virtual navigation root, not the
+// original topic folder. Original paths remain stable for existing imports.
+export function adminTopicFolderLocation(index,code,chosen=null){
+  if(!code)return adminFolderLocation(index,code,chosen);
+  const root=teachingDestination(code).root;
+  const roots=adminSyllabusRoots(index,code);
+  if(chosen && [root,...roots].some(r=>inside(chosen,r)) && chosen!==root)
+    return {roots:[root,...roots.filter(r=>r!==root)],root,path:chosen,node:index.get(chosen)??{path:chosen,name:chosen.split("/").at(-1),children:[],files:[],count:0},topicRoot:root};
+  const node=index.get(root)??{path:root,name:root.split("/").at(-1),children:[],files:[],count:0};
+  const children=[...node.children,...roots.filter(r=>r!==root).map(r=>index.get(r)).filter(Boolean)].sort((a,b)=>compareNatural(a.name,b.name));
+  return {roots:[root],root,path:root,node:{...node,children,count:node.count+roots.filter(r=>r!==root).reduce((n,r)=>n+(index.get(r)?.count||0),0)},topicRoot:root};
+}
+export function createChildFolderPath(parent,name,code){
+  const parts=checkPath(name);
+  if(parts.length!==1||ignorePath(name))throw new Error("Enter a single folder name.");
+  const found=syllabusTopic("",name);
+  if(found&&found!==code)throw new Error("Choose the matching syllabus subtopic.");
+  const path=parent?parent+"/"+name:name;checkPath(path);return path;
+}
+export function mapTopicUploadPath(raw,destination,code,topicRoot,knownRoots=[]){
+  if(!code||!topicRoot)return mapAdminUploadPath(raw,destination,code);
+  const parts=checkPath(raw);
+  if(ignorePath(raw))return raw;
+  if(raw.startsWith(destination+"/"))return raw;
+  const codes=parts.slice(0,-1).map(p=>syllabusTopic("",p)).filter(Boolean);
+  if(codes.some(c=>c!==code))throw new Error("This upload belongs to another syllabus subtopic: "+raw);
+  const shortAt=parts.findIndex((p,i)=>i<parts.length-1&&/^[SR]\s*\d\.\d/i.test(p)&&syllabusTopic("",p)===code);
+  const at=shortAt>=0?shortAt:parts.findIndex((p,i)=>i<parts.length-1&&syllabusTopic("",p)===code);
+  if(at>=0){
+    const suffix=parts.slice(at);
+    const last=destination.split("/").at(-1);
+    if(fold(suffix[0])===fold(last))return mapAdminUploadPath(suffix.join("/"),destination,code);
+    if(destination===topicRoot){const existing=knownRoots.find(r=>r!==topicRoot&&fold(r.split("/").at(-1))===fold(suffix[0]));const result=existing?existing+"/"+suffix.slice(1).join("/"):destination+"/"+suffix.join("/");checkPath(result);return result;}
+    throw new Error("Open the matching topic folder or the syllabus subtopic to import this folder.");
+  }
+  return mapAdminUploadPath(raw,destination,code);
 }

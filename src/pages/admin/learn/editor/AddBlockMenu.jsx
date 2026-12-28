@@ -7,9 +7,9 @@ export default function AddBlockMenu({ onPick, onClose, align = "right", label =
   useEffect(() => {
     const down = (e) => { if (ref.current && !ref.current.contains(e.target) && !e.target.closest?.("[data-add-trigger]")) onClose?.(); };
     const key = (e) => { if (e.key === "Escape") onClose?.(); };
-    document.addEventListener("mousedown", down); document.addEventListener("keydown", key);
+    document.addEventListener("pointerdown", down); document.addEventListener("keydown", key);
     ref.current?.scrollIntoView?.({ block: "nearest" });
-    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); };
+    return () => { document.removeEventListener("pointerdown", down); document.removeEventListener("keydown", key); };
   }, [onClose]);
   return (
     <div ref={ref} role="menu" aria-label={label} data-testid="add-block-menu" className={`absolute top-full z-40 mt-1 max-h-[70vh] w-[min(34rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-2 shadow-lg ${align === "right" ? "right-0" : "left-0"}`}>

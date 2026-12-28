@@ -75,7 +75,7 @@ export default function LearnLessonPage() {
   const lesson=loadedLesson?.scope===JSON.stringify([pageId,studentLevel,user?.id])?loadedLesson.data:null;
   const [retry,setRetry]=useState(0);
   const {catalogue} = useAccessConfig();
-  const media = useLessonMedia(pageId,studentLevel,user?.id,{enabled:!!lesson && lesson.page.parent_topic!=="__welcome__"});
+  const media = useLessonMedia(pageId,studentLevel,user?.id,{enabled:!!lesson && !lesson.locked && lesson.page.parent_topic!=="__welcome__"});
   const [allPublishedLessons, setAllPublishedLessons] = useState([]);
   const [adjacent, setAdjacent] = useState({ prev: null, next: null, nextIsNewTopic: false });
   const [loading, setLoading] = useState(true);
@@ -134,7 +134,7 @@ export default function LearnLessonPage() {
           const remembered = user?.id ? loadUserScopedValue(user.id, `learn:last-page:${pageId}`, 0) : 0;
           setContentPage(remembered);
         }
-        if (user?.id) saveUserScopedValue(user.id, "learn:last-lesson", pageId);
+        if (user?.id&&!data.locked) saveUserScopedValue(user.id, "learn:last-lesson", pageId);
         if (restoreScrollRef.current) restoreScrollRef.current = false; else window.scrollTo({ top: 0, behavior: "auto" });
       })
       .catch((err) => {if(live)setError(err.message || "Couldn't load this lesson.");})
@@ -146,7 +146,7 @@ export default function LearnLessonPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageId, studentLevel, user?.id,retry]);
 
-  const permittedSyllabusCodes = lesson?.page ? filterSyllabusCodesForStudent((lesson.page.syllabus_codes?.length ? lesson.page.syllabus_codes : [lesson.page.lesson_code]), studentLevel) : [];
+  const permittedSyllabusCodes = lesson?.page&&!lesson.locked ? filterSyllabusCodesForStudent((lesson.page.syllabus_codes?.length ? lesson.page.syllabus_codes : [lesson.page.lesson_code]), studentLevel) : [];
   const progressConceptIds = getConceptIdsForLessonCodes(permittedSyllabusCodes);
   useEffect(() => {
     for (const conceptId of progressConceptIds) openConcept(conceptId);
@@ -165,7 +165,7 @@ export default function LearnLessonPage() {
   // safe page independently of the render-only `pages`/`safePage`
   // variables further down, which don't exist yet before `lesson` loads.
   useEffect(() => {
-    if (!user?.id || !lesson || loading) return;
+    if (!user?.id || !lesson || lesson.locked || loading) return;
     const blocks = filterBlocksForStudent(lesson.blocks, studentLevel);
     const pageCount = splitLearnReadingPages(blocks,lesson.page.parent_topic==="__welcome__").length;
     const safe = clampLessonPage(contentPage,pageCount);
@@ -184,6 +184,7 @@ export default function LearnLessonPage() {
   if (error) return <div className="p-10 text-center text-sm"><p role="alert" className="text-[var(--color-coral)]">{error}</p><button className="sw-control mt-3" onClick={()=>setRetry(n=>n+1)}>Retry lesson</button></div>;
   if (!lesson) return <div className="flex min-h-[50vh] items-center justify-center"><ELabLoader/></div>;
 
+  if(lesson.locked)return <section className="mx-auto mt-12 max-w-2xl rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-8 text-center"><span aria-hidden="true" className="text-3xl">🔒</span><h1 className="mt-3 text-2xl font-bold">{lesson.page.title}</h1><p className="mt-3 text-[var(--color-ink-soft)]">This topic is locked. Premium access unlocks the full lesson, linked practice and media.</p><button className="sw-control mt-4" onClick={()=>setRetry(n=>n+1)}>Check access again</button></section>;
   const isWelcome = lesson.page.parent_topic === "__welcome__";
   const curriculumTree = getLearnCmsCurriculumTree();
   const orderedTopicIds = curriculumTree.flatMap((section) => section.topics.flatMap((topic) => topic.subtopics.map((subtopic) => subtopic.id)));

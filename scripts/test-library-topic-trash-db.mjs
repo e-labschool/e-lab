@@ -13,7 +13,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema auth,storage,public to public;
 create table public.profiles(id uuid primary key,role text,status text,full_name text);
 insert into public.profiles values ('${admin}','admin','active','Administrator'),('${free}','teacher','active','Free'),('${premium}','teacher','active','Premium'),('${student}','student','active','Student');
-create function public.elab_active_account() returns boolean language sql stable security definer as $$ select exists(select 1 from profiles where id=auth.uid() and status='active') $$;
+create function public.elab_active_account() returns boolean language sql stable security definer as $$ select exists(select 1 from public.profiles where id=auth.uid() and status='active') $$;
 create function public.has_entitlement(text) returns boolean language sql stable security definer as $$ select auth.uid() in ('${admin}','${premium}') $$;
 create function public.resource_downloads_enabled() returns boolean language sql stable as $$ select true $$;
 create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
@@ -29,6 +29,7 @@ await db.exec(sql("20261228_10_topic_access_decks.sql"));
 await db.exec(sql("20261228_11_library_trash.sql"));
 // Idempotence for the ordered upgrade set.
 await db.exec(sql("20261228_10_topic_access_decks.sql"));await db.exec(sql("20261228_11_library_trash.sql"));
+await db.exec(sql("20261228_13_ib_deck_controls.sql"));await db.exec(sql("20261228_13_ib_deck_controls.sql"));
 await as(admin);
 await db.exec(`insert into public.lesson_library_imports(id,curriculum,subject,label,expected_files) values('${imp}','ib-dp','Chemistry','Bundle',3);
 insert into public.lesson_library_files(id,import_id,curriculum,subject,relative_path,filename,extension,folder_path,session_path,role,syllabus_code,file_size,sha256,source_ready,preview_count,download_allowed) values
@@ -53,7 +54,8 @@ await assert.rejects(query("select elab_set_topic_access('ib-dp','Chemistry','S1
 await assert.rejects(query("select elab_library_trash_files($1,$1,'No')",[[pdf]]));
 await as(premium);
 assert.equal(await value("select elab_library_request_page($1,4) value",[pdf]),"allowed");
-assert.equal(await value("select count(*)::int value from storage.objects where bucket_id='lesson-library-originals'"),2);
+assert.equal(await value("select count(*)::int value from storage.objects where bucket_id='lesson-library-originals'"),0);
+await as(admin);await query("select elab_ib_set_downloads(true)");await as(premium);assert.equal(await value("select count(*)::int value from storage.objects where bucket_id='lesson-library-originals'"),2);
 await as(student);
 assert.equal(await value("select count(*)::int value from lesson_library_files"),0);
 assert.equal(await value("select elab_library_request_page($1,1) value",[pdf]),"denied");
@@ -91,4 +93,18 @@ await db.exec("delete from storage.objects");await query("select elab_library_fi
 await db.exec("reset role");assert.equal(await value("select count(*)::int value from lesson_library_files"),0);
 assert.equal(await value("select count(*)::int value from lesson_library_imports"),0);
 assert.equal(await value("select count(*)::int value from class_plans"),1);
-await db.close();console.log("Topic/trash DB: default locked, role isolation, first two pages, free/premium, pending Office publication, companion-safe trash, restore, rename, schedule reference, purge guard passed.");
+await as(admin);
+const fpath="Structure 1/S1.1 - Matter, Classification";
+await query("select elab_library_create_folder('ib-dp','Chemistry',$1)",[fpath]);
+await query("select elab_library_create_folder('ib-dp','Chemistry',$1)",[fpath+"/Session 1"]);
+assert.equal((await value("select elab_library_list_folders('ib-dp','Chemistry') value")).length,2);
+let fp=await value("select elab_library_folder_plan('ib-dp','Chemistry',$1) value",[fpath]);assert.equal(fp.folders,2);assert.equal(fp.files,0);
+const dest="Structure 1/S1.1 - Matter";
+await query("select elab_library_move_folder('ib-dp','Chemistry',$1,$2,'[]'::jsonb,$3)",[fpath,dest,fp.folder_ids]);
+fp=await value("select elab_library_folder_plan('ib-dp','Chemistry',$1) value",[dest]);
+const fop=await value("select elab_library_trash_folder('ib-dp','Chemistry',$1,$2,$3,'Folder') value",[dest,fp.ids,fp.folder_ids]);
+assert.equal((await value("select elab_library_list_folders('ib-dp','Chemistry') value")).length,0);
+await query("select elab_library_restore_trash($1)",[fop]);assert.equal((await value("select elab_library_list_folders('ib-dp','Chemistry') value")).length,2);
+await query("select elab_ib_set_topics(array['S1.1','S1.2'],true)");assert.equal((await value("select elab_topic_access_state() value")).topics.filter(t=>t.curriculum==="ib-dp"&&["S1.1","S1.2"].includes(t.code)&&t.is_free).length,2);
+await as(free);await assert.rejects(query("select elab_library_create_folder('ib-dp','Chemistry','Unauthorized')"));await assert.rejects(query("select elab_ib_set_downloads(true)"));await assert.rejects(query("select elab_ib_set_topics(array['S1.1'],true)"));
+await db.close();console.log("Topic/trash DB: default locked, role isolation, first two pages, free/premium, pending Office publication, companion-safe trash, restore, rename, schedule reference, purge guard, IB master download and saved empty folder CRUD/Trash passed.");

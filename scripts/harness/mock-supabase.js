@@ -141,7 +141,9 @@ export const supabase = {
   },
   from: (table) => new Query(table),
   rpc: async (name,args) => {
-    if (["elab_library_live_import_counts","elab_library_access_info"].includes(name)) return {data:null,error:{code:"PGRST202",message:"Migration not installed in legacy fixture"}};
+    if (name==="elab_library_list_folders") return {data:(db.lesson_library_folders||[]).filter(f=>f.curriculum===args.p_curriculum&&f.subject===args.p_subject),error:null};
+    if(name==="elab_library_create_folder"){const row={id:crypto.randomUUID(),curriculum:args.p_curriculum,subject:args.p_subject,folder_path:args.p_path};(db.lesson_library_folders??=[]).push(row);persist();return {data:row.id,error:null};}
+    if (["elab_learn_topic_access","elab_topic_access_state","elab_library_live_import_counts","elab_library_access_info"].includes(name)) return {data:null,error:{code:"PGRST202",message:"Migration not installed in legacy fixture"}};
     if (name === "resource_downloads_enabled") return {data:db.test_resource_downloads_enabled===true,error:null};
     if (name === "publish_learn_page") {
       const row = db.learn_pages.find(r => r.id === args.p_page_id);

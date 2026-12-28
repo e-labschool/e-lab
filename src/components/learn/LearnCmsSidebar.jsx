@@ -153,7 +153,7 @@ export default function LearnCmsSidebar({ activeConceptId: activePageId, basePat
                             to={`${basePath}/${lesson.id}`}
                             className={`block rounded-md px-2 py-1.5 text-[13px] leading-snug ${lesson.id === activePageId ? "bg-[var(--color-indigo-soft)] font-medium text-[var(--color-indigo)]" : "text-[var(--color-ink-faint)] hover:bg-[var(--color-line)]/30 hover:text-[var(--color-ink)]"}`}
                           >
-                            <span className="font-mono text-xs">{lesson.lesson_code}</span> {lesson.title}
+                            <span className="font-mono text-xs">{lesson.lesson_code}</span> {lesson.title}{lesson.topic_locked&&<span aria-label="Locked topic" className="ml-1">🔒</span>}
                           </Link>
                         ))
                       )}

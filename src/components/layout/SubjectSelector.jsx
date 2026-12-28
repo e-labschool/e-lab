@@ -12,10 +12,10 @@ export default function SubjectSelector({ subject }) {
     if (!open) return;
     const outside = (event) => { if (!ref.current?.contains(event.target)) setOpen(false); };
     const escape = (event) => { if (event.key === "Escape") { setOpen(false); triggerRef.current?.focus(); } };
-    document.addEventListener("mousedown", outside);
+    document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", escape);
     return () => {
-      document.removeEventListener("mousedown", outside);
+      document.removeEventListener("pointerdown", outside);
       document.removeEventListener("keydown", escape);
     };
   }, [open]);

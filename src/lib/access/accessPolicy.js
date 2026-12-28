@@ -46,6 +46,7 @@ export function hasPremiumEntitlement(entitlement, now = Date.now()) {
 export function checkAccess(item, ctx = {}) {
   const config = { ...DEFAULT_ACCESS_CONFIG, ...(ctx.config || {}) };
   const tier = normaliseTier(item?.tier);
+  if(item?.topicRestricted){if(!ctx.signedIn)return {allowed:false,reason:"login-required"};if(item.topicLocked)return {allowed:false,reason:"premium-required"};return {allowed:true,reason:"ok"};}
   if (!config.premiumEnabled && !config.requireLoginForSimulations) return { allowed: true, reason: "ok" };
   if (tier === TIERS.DEMO) return { allowed: true, reason: "ok" };
   if (config.requireLoginForSimulations && !ctx.signedIn) return { allowed: false, reason: "login-required" };
@@ -137,7 +138,7 @@ export const showTierFilters = (config = DEFAULT_ACCESS_CONFIG) => showPremiumUi
 /** Should this item show a lock chip for this user?  Only while Premium is on
  *  and the user would not be allowed in -- never while everything is free. */
 export function showLockChip(item, ctx = {}) {
-  if (!showPremiumUi(ctx.config)) return false;
+  if (!showPremiumUi(ctx.config)&&!item?.topicRestricted) return false;
   return !checkAccess(item, ctx).allowed;
 }
 

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ArrowLeft, ChevronRight, LogOut, Moon, SlidersHorizontal, Sun, UserRound } from "lucide-react";
+import { ArrowLeft, ShieldCheck, ChevronRight, LogOut, Moon, SlidersHorizontal, Sun, UserRound } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useTheme } from "../../context/ThemeContext.jsx";
 import { DisplaySettingsFields } from "../layout/DisplaySettingsButton.jsx";
@@ -48,10 +48,10 @@ export default function AccountMenu({ displaySettings = false }) {
       if (panel === "display") { setPanel("account"); requestAnimationFrame(() => displayButtonRef.current?.focus()); }
       else { close(); avatarRef.current?.focus(); }
     }
-    document.addEventListener("mousedown", handleClick);
+    document.addEventListener("pointerdown", handleClick);
     document.addEventListener("keydown", handleKey);
     return () => {
-      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("pointerdown", handleClick);
       document.removeEventListener("keydown", handleKey);
     };
   }, [open, panel]);
@@ -88,6 +88,7 @@ export default function AccountMenu({ displaySettings = false }) {
                 <p className="truncate text-xs text-[var(--color-ink-soft)]">{user?.email}</p>
               </div>
               <Link to={`/${profile?.role ?? "student"}/profile`} onClick={close} className="account-menu-row"><UserRound size={16} aria-hidden="true"/> Profile</Link>
+              {profile?.role==="admin"&&<Link to="/admin" onClick={close} className="account-menu-row"><ShieldCheck size={16}/> Admin console</Link>}
               <Appearance/>
               {displaySettings && <button ref={displayButtonRef} type="button" className="account-menu-row" onClick={() => setPanel("display")}><SlidersHorizontal size={16} aria-hidden="true"/> Display settings <ChevronRight size={15} className="ml-auto" aria-hidden="true"/></button>}
               <div className="account-signout"><button type="button" onClick={() => { close(); signOut(); }} className="account-menu-row"><LogOut size={16} aria-hidden="true"/> Sign out</button></div>

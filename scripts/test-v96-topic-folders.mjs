@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import {adminFolderIndex,adminTopicFolderLocation,createChildFolderPath,mapTopicUploadPath} from "../src/lib/lesson-library/adminFolders.js";
+import {teachingDestination} from "../src/lib/lesson-library/uploadScope.js";
+const root=teachingDestination("S1.1").root;
+const topic=createChildFolderPath(root,"S1.1 - Matter, Classification","S1.1");
+const session=createChildFolderPath(topic,"Session 1","S1.1");
+assert.equal(session,root+"/S1.1 - Matter, Classification/Session 1");
+const index=adminFolderIndex([],[{folder_path:topic},{folder_path:session}]);
+assert.equal(adminTopicFolderLocation(index,"S1.1").node.children[0].path,topic);
+assert.equal(adminTopicFolderLocation(index,"S1.1",topic).node.children[0].path,session);
+assert.equal(mapTopicUploadPath("Structure 1/S1.1 - Separation/Session 2/WS.docx",root,"S1.1",root),root+"/S1.1 - Separation/Session 2/WS.docx");
+const r=teachingDestination("R3.3").root;
+assert.equal(mapTopicUploadPath("Reactivity 3.3/R3.3 - Radicals/Session 1/WS.docx",r,"R3.3",r),r+"/R3.3 - Radicals/Session 1/WS.docx");
+assert.throws(()=>createChildFolderPath(root,"S1.2 - Nuclear atom","S1.1"));
+assert.throws(()=>mapTopicUploadPath("S1.2 - Atoms/Session 1/WS.docx",root,"S1.1",root));
+console.log("PASS exact topic, subfolder, wrapper stripping, empty folder and scope guards");

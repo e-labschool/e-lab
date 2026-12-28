@@ -30,10 +30,10 @@ function ResourceRow({g,onDownload,downloadsEnabled,scheduleMode=false}){
   const usable=g.preview?.preview_count>0;
   return <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-[var(--color-line)] px-3 py-2.5">
     <BookOpen size={19} className="shrink-0 text-[var(--color-indigo)]"/>
-    <div className="min-w-[120px] flex-1"><p className="text-sm font-semibold">{g.role==="other"?g.name:ROLE_NAMES[g.role]}</p><p className={"break-words text-xs "+subtle}>{g.sources.map(x=>x.extension.toUpperCase()).join(" / ")}{g.teacherOnly?" · Teacher only":""}{g.preview?.topic_locked?" · Locked · 2-page preview":""}</p></div>
+    <div className="min-w-[120px] flex-1"><p className="text-sm font-semibold">{g.role==="other"?g.name:ROLE_NAMES[g.role]}</p><p className={"break-words text-xs "+subtle}>{g.sources.map(x=>x.extension.toUpperCase()).join(" / ")}{g.teacherOnly?" · Teacher only":""}{g.preview?.topic_locked?" · Locked · 2-page preview":""}{g.preview?.preview_origin==="office-browser"?" · Generated preview":""}</p></div>
     {scheduleMode?null:usable?<Link className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-[var(--color-indigo)]" to={viewPath(g.preview)+"?deck=single"}><Eye size={15}/> View</Link>:<span className={"text-xs "+subtle}>Preview pending</span>}
     {!scheduleMode&&g.sources.filter(x=>downloadsEnabled&&x.download_allowed).map(f=><button key={f.id} className="inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-[var(--color-indigo)]" aria-label={"Download "+f.filename} onClick={()=>onDownload(f)}><Download size={15}/>{f.extension.toUpperCase()}</button>)}
-    {!scheduleMode&&!g.sources.some(x=>downloadsEnabled&&x.download_allowed)&&<Lock size={14} className={subtle} aria-label="Download not authorised"/>}
+    {!scheduleMode&&!g.sources.some(x=>downloadsEnabled&&x.download_allowed)&&<span className={"inline-flex items-center gap-1 text-xs "+subtle}><Lock size={13}/> No download</span>}
   </div>;
 }
 function SessionCard({session,onDownload,downloadsEnabled,initialOpen,onSchedule,browseKey}){

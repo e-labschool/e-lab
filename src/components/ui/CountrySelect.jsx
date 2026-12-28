@@ -30,8 +30,8 @@ export default function CountrySelect({ id, value, onChange, placeholder = "Sele
         setQuery(value || "");
       }
     }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("pointerdown", handleClickOutside);
+    return () => document.removeEventListener("pointerdown", handleClickOutside);
   }, [value]);
 
   const filtered = query.trim()

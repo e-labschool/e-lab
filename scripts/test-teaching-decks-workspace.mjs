@@ -58,6 +58,7 @@ assert.ok([...document.querySelectorAll("button")].some(b=>b.textContent.include
 assert.ok(!findButton("Upload folder"));
 await click([...document.querySelectorAll("button")].find(b=>b.textContent.includes("S1.1 ·")));
 await until(()=>findButton("Upload folder")&&!findButton("Upload folder").disabled,"subtopic opens its folder");
+await click($$('[data-testid="admin-folder-child"]').find(b=>b.textContent.includes("S1.1 - Matter")));
 const topicCard=$$('[data-testid="admin-folder-child"]').find(b=>b.textContent.includes("Matter and classification"));
 await click(topicCard);
 assert.equal($('[data-testid="admin-open-folder"]').textContent,"Matter and classification");
@@ -97,6 +98,7 @@ assert.ok($$('[data-testid="admin-folder-child"]').some(b=>b.textContent.include
 await click(findButton("Structure 1"));
 await click($$("button").find(b=>b.textContent.includes("S1.1 ·")));
 const actual=name=>({name,isFile:true,file:ok=>ok(new File(["Index of teaching materials"],name,{type:"text/plain"}))});
+await click($$('[data-testid="admin-folder-child"]').find(b=>b.textContent.includes("S1.1 - Matter")));
 const uploadTree=entryDir("Matter and classification",[entryDir("Session 2",[actual("INDEX.txt")]),entryDir("Session 3",[actual("INDEX.txt")])]);
 const realDrop=new Event("drop",{bubbles:true,cancelable:true});
 Object.defineProperty(realDrop,"dataTransfer",{value:{types:["Files"],files:[],items:[{kind:"file",webkitGetAsEntry:()=>uploadTree}]}});
@@ -126,7 +128,7 @@ const mixedDrop=new Event("drop",{bubbles:true,cancelable:true});
 Object.defineProperty(mixedDrop,"dataTransfer",{value:{types:["Files"],files:[mixedFile],items:[]}});
 $('[data-testid="admin-folder-drop"]').dispatchEvent(mixedDrop);
 await until(()=> $('[data-testid="admin-upload-review"]'),"ZIP Office draft review");
-assert.ok($('[data-testid="admin-upload-review"]').textContent.includes("Preview pending after upload"));
+assert.ok($('[data-testid="admin-upload-review"]').textContent.includes("Automatic preview attempted"));
 await click(findButton("Upload as draft"));
 await until(()=>$("#root").textContent.includes("1 Office file saved with preview pending."),"ZIP original saved");
 const officeRow=db.lesson_library_files.find(f=>f.filename==="WS - Pending.docx");
@@ -134,7 +136,7 @@ assert.ok(officeRow.source_ready&&!officeRow.preview_count&&!officeRow.preview_o
 assert.equal($('[data-testid="library-import-status"]').textContent,"2/2 originals saved · 1 preview pending");
 assert.ok(findButton("Attach PDF preview"));
 assert.ok(!findButton("Publish import").disabled,"standalone Office preview pending does not block publication");
-assert.ok(!$("#root").textContent.includes("Import needs attention"));
+assert.ok(findButton("Generate missing previews"));
 assert.ok(!findButton("Backup import").disabled,"pending original can be backed up");
 await until(()=>$$('[data-testid="admin-folder-child"]').some(b=>b.textContent.includes("Session 4 - Office")),"pending folder refreshed");
 await click($$('[data-testid="admin-folder-child"]').find(b=>b.textContent.includes("Session 4 - Office")));

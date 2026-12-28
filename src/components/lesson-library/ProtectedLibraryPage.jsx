@@ -64,8 +64,10 @@ export default function ProtectedLibraryPage({fileId,page,pageCount,onPageChange
   const cancel=()=>{active.current=null;laser.current=null;repaint();};
   const clear=()=>{history.current.delete(key);cancel();refresh(x=>x+1);};
   const undo=()=>{history.current.set(key,strokes().slice(0,-1));cancel();refresh(x=>x+1);};
+  useEffect(()=>{const prevent=e=>{if((e.ctrlKey||e.metaKey)&&["p","s"].includes(e.key.toLowerCase()))e.preventDefault();};document.addEventListener("keydown",prevent);return()=>document.removeEventListener("keydown",prevent);},[]);
   const start=Math.min(Math.max(0,range),Math.max(0,Math.ceil(pageCount/3)-1))*3+1;
-  return <div className="flex h-full min-h-0 w-full flex-col" data-testid="protected-planner-page" onContextMenu={e=>e.preventDefault()}>
+  return <div className="flex h-full min-h-0 w-full flex-col" data-testid="protected-planner-page" data-protected-document="" onContextMenu={e=>e.preventDefault()}>
+    <style>{'@media print { body:has([data-protected-document]) #root { display:none !important; } body:has([data-protected-document])::after { content:"Protected e-Lab document — printing disabled."; color:#111; } }'}</style>
     <div className="tw-page-tools flex shrink-0 flex-wrap items-center justify-center gap-1.5 border-b border-white/10 px-2 py-1.5">
       {onPageChange&&pageCount>1&&<button type="button" className={button} aria-expanded={slides} onClick={()=>{setSlides(v=>!v);setRange(Math.floor((page-1)/3));}}><LayoutGrid size={15}/> Slides</button>}
       <button type="button" className={button} aria-label="Zoom out" disabled={zoom<=1} onClick={()=>setZoom(z=>Math.max(1,z-.25))}><ZoomOut size={15}/></button>
@@ -88,6 +90,7 @@ export default function ProtectedLibraryPage({fileId,page,pageCount,onPageChange
       {!current?<p role="status" className="m-auto flex items-center gap-2 text-white/80"><Loader2 size={20} className="animate-spin"/> Loading protected page…</p>:current.error?<div className="m-auto max-w-md rounded-xl border border-white/20 p-5 text-center"><p role="alert">{current.error}</p><button type="button" onClick={()=>setRetry(n=>n+1)} className={button+" mt-3"}><RefreshCw size={16}/> Retry</button></div>:
       <div className="relative m-auto shrink-0" style={width?{width,height}:{maxWidth:"100%",maxHeight:"100%"}}>
         <img src={current.url} alt={"Page "+page+" of "+pageCount} draggable={false} onLoad={e=>setNatural({url:current.url,w:e.currentTarget.naturalWidth,h:e.currentTarget.naturalHeight})} className="block select-none object-contain" style={width?{width,height}:{maxWidth:"100%",maxHeight:"100%"}}/>
+        <span aria-hidden="true" style={{position:"absolute",bottom:"2%",right:"2%",color:"rgba(30,64,100,.40)",background:"rgba(255,255,255,.45)",padding:"2px 5px",fontSize:"clamp(9px,1vw,14px)",pointerEvents:"none"}}>e-Lab.school · {user?.id?.slice(-8)}</span>
         <canvas ref={canvas} aria-label="Temporary annotation surface" className={"absolute inset-0 h-full w-full "+(tools?"touch-none cursor-crosshair":"pointer-events-none")} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onLostPointerCapture={cancel} onPointerLeave={()=>{if(tool==="laser"){laser.current=null;repaint();}}}/>
       </div>}
     </div>

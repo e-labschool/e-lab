@@ -85,18 +85,19 @@ async function renderToRow(row,file,ext,onProgress=()=>{}) {
   // Before retry, invalidate old preview metadata. This operation is only offered for drafts.
   check(await db().from("lesson_library_files").update({preview_count:0,preview_owner_id:null}).eq("id",row.id).select("id").single());
   check(await db().from("lesson_library_pages").delete().eq("file_id",row.id));
-  const render = ext==="pdf" ? renderPdf : ["png","jpg","jpeg","webp"].includes(ext) ? renderImage : renderText;
-  const count = await render(file,async(page,total,blob,w,h)=>{
+  const render = isOfficeExtension(ext) ? ((await import("./renderOffice.js")).renderOffice.bind(null, file, ext)) : ext==="pdf" ? renderPdf : ["png","jpg","jpeg","webp"].includes(ext) ? renderImage : renderText;
+  const callback=async(page,total,blob,w,h)=>{
     if(blob.size>12*1024*1024) throw new Error("Rendered page is too large. Supply a smaller PDF preview.");
     onProgress("Rendering "+row.filename+" • "+page+"/"+total);
     check(await db().storage.from(PREVIEWS).upload(pagePath(row.id,page),withLibraryMime(blob,"png"),{contentType:"image/png",upsert:true,cacheControl:"0"}));
     check(await db().from("lesson_library_pages").upsert({file_id:row.id,page_no:page,width:w,height:h}));
-  });
-  check(await db().from("lesson_library_files").update({preview_count:count}).eq("id",row.id).select("id").single()); return count;
+  };
+  const count=await (isOfficeExtension(ext)?render(callback):render(file,callback));
+  check(await db().from("lesson_library_files").update({preview_count:count,...(isOfficeExtension(ext)?{preview_origin:"office-browser"}:{})}).eq("id",row.id).select("id").single()); return count;
 }
 export async function attachPdfPreview(row,file,onProgress) {
   if (file.size>MAX_FILE_BYTES) throw new Error("PDF exceeds 25 MB.");
-  await verifyFile(file,"pdf"); return renderToRow(row,file,"pdf",onProgress);
+  await verifyFile(file,"pdf"); const count=await renderToRow(row,file,"pdf",onProgress);if(row.preview_origin)check(await db().from("lesson_library_files").update({preview_origin:null}).eq("id",row.id));return count;
 }
 export async function importLibrary({label,curriculum,subject,entries,onProgress=()=>{}}) {
   const id=crypto.randomUUID();
@@ -122,10 +123,16 @@ export async function importLibrary({label,curriculum,subject,entries,onProgress
       catch(e) { issues.push({path:row.relative_path,error:e.message}); }
     }
   }
+  // Generate from the original locally when a companion is not supplied.
+  const previewWarnings=[];
+  if(typeof document!=="undefined")for(const row of rows.filter(r=>r.role!=="index"&&isOfficeExtension(r.extension)&&!r.preview_count&&!r.preview_owner_id)){
+    try{const entry=entries.find(e=>e.relative_path===row.relative_path);onProgress("Preparing preview • "+row.filename);row.preview_count=await renderToRow(row,await entry.load(),row.extension,onProgress);}
+    catch(e){previewWarnings.push({path:row.relative_path,error:e.message});}
+  }
   // Office files are valid originals even without a PDF companion. They stay in
   // the draft with zero preview pages; only real upload/render errors are issues.
   const pendingPreviews=rows.filter(r=>r.role!=="index"&&isOfficeExtension(r.extension)&&!r.preview_count&&!r.preview_owner_id).map(r=>({id:r.id,path:r.relative_path}));
-  return {id,issues,pendingPreviews,uploaded:rows.length};
+  return {id,issues,pendingPreviews,previewWarnings,uploaded:rows.length};
 }
 export async function discardDraft(importId) {
   const imports=await listImports(); const batch=imports.find(i=>i.id===importId);
@@ -163,3 +170,24 @@ export async function purgeTrash(id){
  check(await db().rpc("elab_library_finish_purge",{p_id:id}));
 }
 export const moveLibraryPaths=async(moves)=>check(await db().rpc("elab_library_move_paths",{p_moves:moves}));
+
+export const listLibraryFolders=async(curriculum,subject)=> {
+ const {data,error}=await db().rpc("elab_library_list_folders",{p_curriculum:curriculum,p_subject:subject});
+ if(error&&missingRpc(error))return [];
+ if(error)throw new Error(error.message);return data||[];
+};
+export const createLibraryFolder=async(curriculum,subject,path)=>check(await db().rpc("elab_library_create_folder",{p_curriculum:curriculum,p_subject:subject,p_path:path}));
+export const folderTrashPlan=async(curriculum,subject,path)=>check(await db().rpc("elab_library_folder_plan",{p_curriculum:curriculum,p_subject:subject,p_path:path}));
+export const trashLibraryFolder=async(curriculum,subject,path,ids,folderIds,label)=>check(await db().rpc("elab_library_trash_folder",{p_curriculum:curriculum,p_subject:subject,p_path:path,p_expected:ids,p_folders:folderIds,p_label:label}));
+export const moveLibraryFolder=async(curriculum,subject,path,destination,moves,folderIds)=>check(await db().rpc("elab_library_move_folder",{p_curriculum:curriculum,p_subject:subject,p_path:path,p_destination:destination,p_moves:moves,p_folders:folderIds}));
+export const setMasterTopicAccess=async(codes,free)=>check(await db().rpc("elab_ib_set_topics",{p_codes:codes,p_free:free}));
+export const setMasterDownloadAccess=async(enabled)=>check(await db().rpc("elab_ib_set_downloads",{p_enabled:enabled}));
+
+export async function generateSavedOfficePreview(row,onProgress=()=>{}){
+ if(!isOfficeExtension(row.extension)||!row.source_ready||row.preview_count||row.preview_owner_id)throw new Error("Only saved Office files waiting for a preview can be generated.");
+ onProgress("Reading saved original • "+row.filename);
+ const source=check(await db().storage.from(ORIGINALS).download(originalPath(row),{}, {cache:"no-store"}));
+ return renderToRow(row,source,row.extension,onProgress);
+}
+
+export const setLearningTopicAccess=async(enabled)=>check(await db().rpc("elab_ib_set_learning",{p_enabled:enabled}));
