@@ -140,6 +140,7 @@ export const supabase = {
   },
   from: (table) => new Query(table),
   rpc: async (name,args) => {
+    if (name === "resource_downloads_enabled") return {data:db.test_resource_downloads_enabled===true,error:null};
     if (name === "publish_learn_page") {
       const row = db.learn_pages.find(r => r.id === args.p_page_id);
       if (!row || roleKey() !== "admin") return { data: null, error: { message: "Admin lesson required" } };

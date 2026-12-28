@@ -17,7 +17,7 @@ export default function LibraryPresent({admin=false}){
   const lastPage=useRef(false);
   const key=[user?.id,fileId].join(":");const current=state?.key===key?state:null;
   const file=current?.file,source=current?.source,count=file?.preview_count||0;
-  const exit=()=>admin?backToAdmin(navigate,location,"/admin/lesson-library"):navigate(planId?"/teacher/class-planner/"+encodeURIComponent(planId)+(params.get("return")==="ready"?"/ready":""):"/teacher/teach");
+  const exit=()=>admin?backToAdmin(navigate,location,"/admin/lesson-library"):navigate(planId?"/teacher/class-planner/"+encodeURIComponent(planId)+(params.get("return")==="ready"?"/ready":""):params.get("return")==="resources"?"/teacher/resources?view=teaching":"/teacher/teach");
   useEffect(()=>{let live=true;setPage(1);
     (async()=>{const source=await getLibraryFile(fileId);if(!source)throw new Error("This resource is not available.");
       const file=source.preview_owner_id?await getLibraryFile(source.preview_owner_id):source;

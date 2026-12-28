@@ -39,6 +39,12 @@ export async function fetchLibraryPage(fileId,page,{signal}={}) {
   if(!response.headers.get("content-type")?.startsWith("image/png")) throw new Error("Invalid preview response.");
   return response.blob();
 }
+// Use the established platform-wide RPC to reflect the same rule as storage RLS.
+// Missing or failed permission checks must not advertise an original download.
+export async function libraryDownloadsEnabled() {
+  try { const result=await db().rpc("resource_downloads_enabled"); return !result.error && result.data===true; }
+  catch { return false; }
+}
 export async function downloadLibraryOriginal(file) {
   // The server policy, not this flag, is the actual security boundary.
   if (!file.download_allowed) throw new Error("Download is not authorised for this file.");

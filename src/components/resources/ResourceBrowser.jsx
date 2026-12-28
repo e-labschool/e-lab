@@ -23,7 +23,7 @@ const inputBase = "rounded-md border border-[var(--color-line)] bg-[var(--color-
  */
 export default function ResourceBrowser({
   role, resources, resourcesLoading = false, resourcesError = null, initialFolderRef = null, redirectIfUnknown = null, assignedResourceRef = null,
-  emptyTitle = "Resources will be added here soon.", emptyDescription, accessConfig = null,
+  emptyTitle = "Resources will be added here soon.", emptyDescription, accessConfig = null, folderSearchParams = {},
 }) {
   const { folders, tree, loading: foldersLoading, source } = useResourceFolders(role);
   // Site access config comes from the provider (everything free while Premium is off); the `accessConfig` prop overrides it (tests).
@@ -58,7 +58,7 @@ export default function ResourceBrowser({
 
   const pathOf = (r) => { const f = folderOf.get(r.id); return f ? getAncestry(tree, f).map((n) => n.name).join(" / ") : ""; };
   const searching = query.trim().length > 0;
-  const selectFolder = (id) => { setQuery(""); setParams(id ? { folder: id } : {}); };
+  const selectFolder = (id) => { setQuery(""); setParams({ ...folderSearchParams, ...(id ? { folder: id } : {}) }); };
 
   const view = useMemo(() => {
     if (searching) return { folders: [], files: sortResources(searchResources(resources, query, pathOf), sort) };

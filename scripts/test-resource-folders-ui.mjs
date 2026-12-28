@@ -238,7 +238,7 @@ await t("a 'both' resource appears for students and for teachers (category mappe
   await unmount();
   const Outlet2 = () => React.createElement(Outlet, { context: { subject: { label: "IB Chemistry" } } });
   const app = React.createElement(Routes, null, React.createElement(Route, { element: React.createElement(Outlet2) }, React.createElement(Route, { path: "/teacher/resources", element: React.createElement(TeacherResources) })));
-  await mount(app, "/teacher/resources", { fake: post(), auth: { isConfigured: true, profile: {} } });
+  await mount(app, "/teacher/resources?view=reference", { fake: post(), auth: { isConfigured: true, profile: {} } });
   assert.deepEqual($$('[role="treeitem"] span.truncate').map((e) => norm(e.textContent)), ["All resources", "IB Resources", "Worksheets & Other Resources", "Shared"]);
   await click(byText('[data-testid="folder-row"]', "IB Resources"));
   assert.deepEqual(rowTitles().sort(), ["Shared guide", "Teacher plan"].sort());
@@ -247,7 +247,7 @@ await t("a 'both' resource appears for students and for teachers (category mappe
 await t("teacher page BEFORE the migration: two legacy teacher folders, same resources as before", async () => {
   const Outlet2 = () => React.createElement(Outlet, { context: { subject: { label: "IB Chemistry" } } });
   const app = React.createElement(Routes, null, React.createElement(Route, { element: React.createElement(Outlet2) }, React.createElement(Route, { path: "/teacher/resources", element: React.createElement(TeacherResources) })));
-  await mount(app, "/teacher/resources", { fake: pre(), auth: { isConfigured: true, profile: {} } });
+  await mount(app, "/teacher/resources?view=reference", { fake: pre(), auth: { isConfigured: true, profile: {} } });
   assert.deepEqual($$('[role="treeitem"] span.truncate').map((e) => norm(e.textContent)), ["All resources", "IB Resources", "Worksheets & Other Resources"]);
   await click(byText('[data-testid="folder-row"]', "IB Resources"));
   assert.deepEqual(rowTitles().sort(), ["Shared guide", "Teacher plan"].sort());
