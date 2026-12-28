@@ -93,11 +93,11 @@ async function renderToRow(row,file,ext,onProgress=()=>{}) {
     check(await db().from("lesson_library_pages").upsert({file_id:row.id,page_no:page,width:w,height:h}));
   };
   const count=await (isOfficeExtension(ext)?render(callback):render(file,callback));
-  check(await db().from("lesson_library_files").update({preview_count:count,...(isOfficeExtension(ext)?{preview_origin:"office-browser"}:{})}).eq("id",row.id).select("id").single()); return count;
+  check(await db().from("lesson_library_files").update({preview_count:count,...(isOfficeExtension(ext)?{preview_origin:"office-browser"}:row.preview_origin?{preview_origin:null}:{})}).eq("id",row.id).select("id").single()); return count;
 }
 export async function attachPdfPreview(row,file,onProgress) {
   if (file.size>MAX_FILE_BYTES) throw new Error("PDF exceeds 25 MB.");
-  await verifyFile(file,"pdf"); const count=await renderToRow(row,file,"pdf",onProgress);if(row.preview_origin)check(await db().from("lesson_library_files").update({preview_origin:null}).eq("id",row.id));return count;
+  await verifyFile(file,"pdf"); return renderToRow(row,file,"pdf",onProgress);
 }
 export async function importLibrary({label,curriculum,subject,entries,onProgress=()=>{}}) {
   const id=crypto.randomUUID();

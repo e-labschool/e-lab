@@ -17,9 +17,9 @@ export const lessonModeDefs=[
 ];
 export const lessonModeIds=lessonModeDefs.map(m=>m.id);
 export function LessonModeNav({mode,onChange}) {
-  return <nav aria-label="Learning modes" className="mt-5 grid grid-cols-5 gap-1 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-1.5 sm:gap-1.5">
+  return <nav aria-label="Learning modes" className="sw-mode-nav">
     {lessonModeDefs.map(({id,label,Icon})=><button key={id} type="button" aria-pressed={mode===id} onClick={()=>onChange(id)}
-      className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-indigo)] sm:min-h-11 sm:flex-row sm:gap-2 sm:px-2 sm:text-sm ${mode===id?"bg-[var(--color-action-indigo)] text-white shadow-sm":"text-[var(--color-ink-soft)] hover:bg-[var(--color-indigo-soft)] hover:text-[var(--color-ink)]"}`}><Icon size={17} className="shrink-0" aria-hidden="true"/><span>{label}</span></button>)}
+      className="sw-mode-tab"><Icon size={17} className="shrink-0" aria-hidden="true"/><span>{label}</span></button>)}
   </nav>;
 }
 export function useLessonMedia(pageId,level,userId,{enabled=true}={}) {

@@ -218,9 +218,8 @@ function AddToClassButton({ subtopic }) {
 export default function Teach() {
   const [mode,setMode]=useState("library");
   return <>
-    <Container className={mode==="library"?"pt-7 pb-8 tw-teach":"pt-7 tw-teach"}>
-      <div className="flex flex-wrap items-start justify-between gap-4 mb-5"><div><h1 className="elab-ui-page-title font-display text-[32px] font-bold tracking-tight">Teaching Decks</h1><p className="mt-1 text-sm text-[var(--color-ink-soft)]">Choose a session and start teaching instantly.</p></div><Link to="/teacher/class-planner" className="tw-secondary">Class Planner <ArrowRight size={15}/></Link></div>
-      <div className="flex justify-end"><button type="button" className="min-h-10 text-xs font-semibold text-[var(--color-indigo)] underline-offset-4 hover:underline" onClick={()=>setMode(mode==="library"?"legacy":"library")}>{mode==="library"?"My editable decks":"Back to Teaching Decks"}</button></div>
+    <Container className={mode==="library"?"pt-5 pb-8 tw-teach":"pt-5 tw-teach"}>
+      <div className="tw-teach-heading"><h1 className="elab-ui-page-title font-display font-bold tracking-tight">Teaching Decks</h1><div className="tw-teach-tools"><button type="button" className="tw-row-action" onClick={()=>setMode(mode==="library"?"legacy":"library")}>{mode==="library"?"My editable decks":"Back to Teaching Decks"}</button><Link to="/teacher/class-planner" className="tw-secondary">Class Planner <ArrowRight size={15}/></Link></div></div>
       {mode==="library"&&<LibraryBrowser />}
     </Container>
     {mode==="legacy"&&<LegacyTeach />}

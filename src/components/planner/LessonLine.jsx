@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState,useEffect,useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Play, MoreHorizontal } from "lucide-react";
 import { updateClassPlan, duplicateClassPlan, deleteClassPlan, listLessonBlocks } from "../../lib/classPlannerService.js";
@@ -28,6 +28,14 @@ export function DateCard({ date, today = todayIso(), muted = false }) {
 /** inClass: { name, section? } when the list is already inside one class, so only the section chips show. */
 export default function LessonLine({ plan, classes = [], reload, inClass = null, done = false, folders = [], onFlash }) {
   const navigate = useNavigate(); const [menu, setMenu] = useState(false); const [dlg, setDlg] = useState(null); const [err, setErr] = useState("");
+  const menuRef=useRef(null);
+  useEffect(()=>{
+    if(!menu)return;
+    const outside=e=>{if(!menuRef.current?.contains(e.target))setMenu(false);};
+    const escape=e=>{if(e.key==="Escape"){setMenu(false);menuRef.current?.querySelector("button")?.focus();}};
+    document.addEventListener("pointerdown",outside);document.addEventListener("keydown",escape);
+    return()=>{document.removeEventListener("pointerdown",outside);document.removeEventListener("keydown",escape);};
+  },[menu]);
   const today = todayIso(); const isToday = plan.planned_date === today;
   const labels = planClasses(plan);
   const chips = inClass ? labels.filter((l) => l.split(" · ")[0] === inClass.name).map((l) => l.split(" · ").slice(1).join(" · ") || "Whole class") : labels;
@@ -53,7 +61,7 @@ export default function LessonLine({ plan, classes = [], reload, inClass = null,
       </div>
       <button type="button" className={done ? plainBtn : blueBtn} onClick={() => navigate(`/teacher/class-planner/${plan.id}/present`)} data-testid="line-teach"><Play size={15} /> {done ? "Teach again" : "Teach"}</button>
       {!done && <button type="button" className={plainBtn} onClick={() => navigate(`/teacher/class-planner/${plan.id}`)} data-testid="line-edit">Edit</button>}
-      <div className="relative">
+      <div ref={menuRef} className="relative">
         <button type="button" className={plainBtn} aria-label={`More for ${plan.title}`} aria-expanded={menu} onClick={() => setMenu((v) => !v)} data-testid="line-more"><MoreHorizontal size={17} /></button>
         {menu && (
           <div role="menu" className="elab-ui-menu absolute right-0 z-30 mt-1 w-64 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-1 shadow-lg">

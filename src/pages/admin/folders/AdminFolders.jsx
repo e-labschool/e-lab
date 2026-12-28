@@ -76,7 +76,7 @@ export default function AdminFolders({ accessConfig = DEFAULT_ACCESS_CONFIG }) {
           <div>
             <p className="font-medium">{reason === "error" ? "Folders couldn't be loaded." : "The folders table has not been created yet."}</p>
             <p className="mt-1 text-[var(--color-ink-soft)]">
-              {reason === "error" && loadError ? `${loadError} ` : ""}You are seeing the standard folders built from the current categories. Everything works as before, but creating, renaming, moving and deleting folders is switched off until the owner applies the folders SQL (see docs/RESOURCE_FOLDERS.md).
+              {reason === "error" && loadError ? `${loadError} ` : ""}{reason === "error" ? "Existing resources are unchanged. Check database permissions (migration 15), then retry. Folder edits are disabled while the real folders cannot be verified." : "The standard folder display is a fallback. Install the folder schema before editing (docs/RESOURCE_FOLDERS.md)."}
             </p>
           </div>
         </div>

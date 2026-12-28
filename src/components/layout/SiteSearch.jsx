@@ -45,7 +45,7 @@ export default function SiteSearch({ role }) {
     function onClickOutside(e) {
       const inDesktop = desktopRef.current && desktopRef.current.contains(e.target);
       const inMobile = mobileRef.current && mobileRef.current.contains(e.target);
-      if (!inDesktop && !inMobile) setOpen(false);
+      if (!inDesktop && !inMobile) { setOpen(false); setMobileOpen(false); }
     }
     document.addEventListener("pointerdown", onClickOutside);
     return () => document.removeEventListener("pointerdown", onClickOutside);
@@ -124,7 +124,7 @@ export default function SiteSearch({ role }) {
   return (
     <>
       {/* Desktop: compact inline search field in the top bar */}
-      <div ref={desktopRef} className="relative hidden w-52 shrink-0 sm:block lg:w-44 2xl:w-64">
+      <div ref={desktopRef} className="portal-search-desktop relative hidden shrink-0 sm:block">
         <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-ink-faint)]" />
         <input
           type="search"
@@ -140,13 +140,13 @@ export default function SiteSearch({ role }) {
       </div>
 
       {/* Mobile: icon that opens a full-width overlay field right below the bar */}
-      <div className="relative sm:hidden">
+      <div ref={mobileRef} className="relative sm:hidden">
         <button type="button" onClick={() => setMobileOpen((v) => !v)} aria-label="Search e-Lab" className="flex h-9 w-9 items-center justify-center rounded-md text-[var(--color-ink-soft)] hover:bg-[var(--color-indigo-soft)] hover:text-[var(--color-ink)]">
           <Search size={17} />
         </button>
         {mobileOpen && (
-          <div className="fixed inset-x-0 top-16 z-50 border-b p-2 shadow-lg" style={{ borderColor: "var(--color-line)", background: "var(--color-paper-raised)" }}>
-            <div ref={mobileRef} className="relative">
+          <div className="portal-mobile-search fixed inset-x-0 z-50 border-b p-2 shadow-lg" style={{ borderColor: "var(--color-line)", background: "var(--color-paper-raised)" }}>
+            <div className="relative">
               <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2" style={{ color: "var(--color-ink-faint)" }} />
               <input
                 ref={mobileInputRef}

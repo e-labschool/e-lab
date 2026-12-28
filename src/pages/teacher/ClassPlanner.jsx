@@ -24,6 +24,14 @@ export default function ClassPlanner() {
   const [classes, setClasses] = useState([]); const [classesOpen, setClassesOpen] = useState(false); const [calOpen, setCalOpen] = useState(false); const [flash, setFlash] = useState("");
   const [plans, setPlans] = useState([]); const [folders, setFolders] = useState([]); const [loading, setLoading] = useState(true); const [menu, setMenu] = useState(false); const [newOn, setNewOn] = useState(null);
   const listRef = useRef(null);
+  const newMenuRef = useRef(null);
+  useEffect(() => {
+    if (!menu) return;
+    const outside=e=>{if(!newMenuRef.current?.contains(e.target))setMenu(false);};
+    const escape=e=>{if(e.key==="Escape"){setMenu(false);newMenuRef.current?.querySelector("button")?.focus();}};
+    document.addEventListener("pointerdown",outside);document.addEventListener("keydown",escape);
+    return()=>{document.removeEventListener("pointerdown",outside);document.removeEventListener("keydown",escape);};
+  },[menu]);
   const [loadError,setLoadError]=useState(""); const [query,setQuery]=useState(""); const [retry,setRetry]=useState(0);
   const reload = async () => { const [p, f, c] = await Promise.all([listClassPlans(), listLessonFolders().catch(() => []), listTeacherClasses().catch(() => [])]); setPlans(p); setFolders(f); setClasses(c); };
   useEffect(() => { setLoading(true); setLoadError(""); reload().catch(()=>setLoadError("Could not load your planner. Please try again.")).finally(() => setLoading(false)); }, [retry]);
@@ -53,7 +61,7 @@ export default function ClassPlanner() {
       </div>
 
       {!(view === "classes" && params.get("class")) && <div className="mt-6 grid gap-4 md:grid-cols-2">
-        <div className="relative">
+        <div ref={newMenuRef} className="relative">
           <button type="button" onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu} data-testid="new-lesson" className="flex min-h-[96px] w-full items-center gap-4 rounded-2xl bg-[#2647C4] p-5 text-left text-white shadow-sm hover:bg-[#1f3ba5]">
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/20"><PencilLine size={26} /></span>
             <span><span className="block text-[22px] font-extrabold">Plan a lesson</span><span className="mt-0.5 block text-sm opacity-85">Pick topics, add slides, worksheets and labs. Save it to a day, class and folder.</span></span>

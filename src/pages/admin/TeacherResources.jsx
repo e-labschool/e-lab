@@ -22,7 +22,7 @@ const btnP = "inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(-
 const inp = "min-h-[44px] w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-2 text-sm";
 
 export default function TeacherResources() {
-  const { folders, tree, source, loading: foldersLoading, refetch } = useResourceFolders("admin", { strict: true });
+  const { folders, tree, source, reason: folderReason, error: folderError, loading: foldersLoading, refetch } = useResourceFolders("admin", { strict: true });
   const [rows, setRows] = useState([]); const [files, setFiles] = useState([]); const [tab, setTab] = useState("files"); const [sel, setSel] = useState("all"); const [needsTopic, setNeedsTopic] = useState(false);
   const [over, setOver] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [picker, setPicker] = useState(null); const [link, setLink] = useState(null);
   const fileRef = useRef(null); const prefill = useRef(null); const [bundles, setBundles] = useState({}); // bundleId -> { title, skipped }
@@ -68,6 +68,7 @@ export default function TeacherResources() {
   const ready = files.filter((r) => r.status !== "done" && !rowProblem(r));
 
   async function publish(asDraft) {
+    if (source !== "database") { setErr("Resource folders could not be verified. Retry after permissions are repaired."); return; }
     setBusy(true); setErr(""); setMsg(""); let done = 0;
     for (const r of files.filter((x) => x.status !== "done" && (asDraft || !rowProblem(x)))) {
       const folder = bySlug[r.folderSlug]; if (!folder) { patch(r.id, { status: "error", error: "That folder does not exist yet." }); continue; }
@@ -106,8 +107,10 @@ export default function TeacherResources() {
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Keep subject guides, data booklets, reports and other standalone reference documents here. Existing teacher files remain available.</p>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3"><p className="text-sm"><strong>Teaching materials are linked automatically.</strong> Upload presentations, worksheets, exit tickets and other session files in Teaching Decks. Published files also appear in the teacher’s Resources → Teaching materials, with the same permissions. No second upload is needed.</p><Link to="/admin/decks" className={btnP}>Open Teaching Decks</Link></div>
 
-      {!foldersLoading && missing.length > 0 && (
-        <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" data-testid="folders-missing"><AlertTriangle size={16} className="mt-0.5 shrink-0" /> <span>The folders {missing.map((m) => m.name).join(", ")} are not set up yet. Run <code>teacher_library_incremental.sql</code> in Supabase, then reload this page.</span></p>)}
+      {!foldersLoading && source !== "database" && (
+        <div role="alert" className="admin-inline-notice mt-3" data-testid="folders-unavailable"><AlertTriangle size={16} className="shrink-0"/> <div className="min-w-0 flex-1"><strong>Could not verify resource folders.</strong><p>{folderReason === "not-migrated" ? "Install the resource-folders schema first." : "Check the database connection and folder permissions (migration 15). Existing resources are unchanged."}</p>{folderError && <details className="mt-1"><summary>Technical details</summary><p className="break-words">{folderError}</p></details>}</div><button type="button" className={btn} onClick={refetch}>Retry</button></div>)}
+      {!foldersLoading && source === "database" && missing.length > 0 && (
+        <div className="admin-inline-notice mt-3" data-testid="folders-missing"><AlertTriangle size={16} className="shrink-0"/> <div><strong>{missing.length} reference categories are not configured.</strong><details className="mt-1"><summary>View missing categories</summary><p>{missing.map(m=>m.name).join(", ")}. Migration 15 adds genuinely missing standard folders without moving existing files.</p></details></div></div>)}
       {err && <p className="mt-3 text-sm text-[var(--color-coral)]" role="alert" data-testid="tr-error">{err}</p>}
       {msg && <p className="mt-3 text-sm font-semibold text-[#085041]" role="status" data-testid="tr-msg">{msg}</p>}
 
@@ -163,8 +166,8 @@ export default function TeacherResources() {
                     </tr>); })}</tbody>
                 </table>
                 <div className="flex flex-wrap items-center gap-2 border-t border-[var(--color-line)] p-3">
-                  <button type="button" className={btnP} disabled={busy || ready.length === 0 || missing.length > 0} onClick={() => publish(false)} data-testid="tr-publish">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : `Publish the ${ready.length} ready file${ready.length === 1 ? "" : "s"}`}</button>
-                  <button type="button" className={btn} disabled={busy || files.every((f) => f.status === "done") || missing.length > 0} onClick={() => publish(true)} data-testid="tr-draft">Save all as drafts</button>
+                  <button type="button" className={btnP} disabled={busy || source !== "database" || ready.length === 0 || missing.length > 0} onClick={() => publish(false)} data-testid="tr-publish">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : `Publish the ${ready.length} ready file${ready.length === 1 ? "" : "s"}`}</button>
+                  <button type="button" className={btn} disabled={busy || source !== "database" || files.every((f) => f.status === "done") || missing.length > 0} onClick={() => publish(true)} data-testid="tr-draft">Save all as drafts</button>
                   <span className="text-xs text-[var(--color-ink-faint)]">{files.filter((r) => rowProblem(r) && r.status !== "done").length} need attention (highlighted)</span>
                 </div>
               </div>)}

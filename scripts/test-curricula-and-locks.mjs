@@ -194,7 +194,7 @@ await test("the Access-level dropdowns are gone; one lock toggle per live simula
   assert.equal(locks.length, live.length);
   assert.ok(locks.every((b) => b.getAttribute("aria-pressed") === "false" && !b.disabled));
   assert.match(norm($('[data-testid="lock-help"]').textContent), /Locks only take effect when Premium is switched on .* registered users can open free catalogue simulations/);
-  assert.match(norm($("[data-banner='all-free']").textContent), /Everything is currently free for everyone/);
+  assert.match(norm($("[data-banner='all-free']").textContent), /Platform Premium is off/);
   assert.ok(/Premium lock/.test($("[data-sim-table]").getAttribute("aria-label")), "CHANGED: compact list (was a table with a thead)");
 });
 await test("locking writes the unchanged payload {sim_id, tier:'premium', featured}; unlocking writes tier 'free'", async () => {
@@ -202,7 +202,7 @@ await test("locking writes the unchanged payload {sim_id, tier:'premium', featur
   await click($("#lock-vsepr-explorer-3d")); await wait(60);
   assert.deepEqual(fake.log[0], { sim_id: "vsepr-explorer-3d", tier: "premium", featured: true });
   assert.equal($("#lock-vsepr-explorer-3d").getAttribute("aria-pressed"), "true"); assert.equal($("#lock-vsepr-explorer-3d").getAttribute("title"), "Unlock (free)");
-  assert.match(norm($("[data-sim-row='vsepr-explorer-3d']").textContent), /Locked.*Saved; open to everyone while Premium is off/);
+  assert.match(norm($("[data-sim-row='vsepr-explorer-3d']").textContent), /Locked.*Saved; per-simulation lock inactive while Premium is off/);
   assert.equal($("#lock-wave-explorer").getAttribute("aria-pressed"), "false", "other rows untouched");
   await click($("#lock-vsepr-explorer-3d")); await wait(60);
   assert.deepEqual(fake.log[1], { sim_id: "vsepr-explorer-3d", tier: "free", featured: true });
@@ -231,6 +231,19 @@ await test("a failed save rolls the toggle back and shows the error", async () =
   await click($("#lock-build-an-atom")); await wait(60);
   assert.equal($("#lock-build-an-atom").getAttribute("aria-pressed"), "false");
   assert.match(norm($("[data-sim-row='build-an-atom'] [role=alert]").textContent), /permission denied/);
+});
+
+await test("embedded access views separate simulation controls and download policy without changing settings", async () => {
+  globalThis.__rfSupabase=fakeSupabase();globalThis.__rfAuth=adminAuth;
+  await mount(h(AdminSimulations,{embedded:true,view:"downloads"}));await wait(60);
+  assert.ok($("[data-switch='download-requires-premium']"));
+  assert.equal($("[data-switch='premium-enabled']"),null);
+  assert.equal($("[data-sim-table]"),null);
+  await mount(h(AdminSimulations,{embedded:true,view:"simulations"}));await wait(60);
+  assert.ok($("[data-switch='premium-enabled']"));
+  assert.equal($("[data-switch='download-requires-premium']"),null);
+  assert.equal($$("[data-sim-row]").length,live.length);
+  assert.ok($("[data-switch='premium-enabled'] .admin-switch-thumb"));
 });
 
 root?.unmount();

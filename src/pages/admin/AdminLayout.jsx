@@ -44,7 +44,7 @@ function SidebarNav({ onNavigate }) {
           className={({ isActive }) =>
             `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors ${
               (isActive || (legacyLibrary && item.to === "/admin/decks"))
-                ? "bg-[var(--color-ink)] font-medium text-[var(--color-paper)]"
+                ? "bg-[var(--color-indigo-soft)] font-semibold text-[var(--color-indigo)]"
                 : "text-[var(--color-ink-soft)] hover:bg-[var(--color-line)]/30 hover:text-[var(--color-ink)]"
             }`
           }
@@ -81,10 +81,10 @@ function AdminChrome() {
   useScrollRestoration({ key: sessionKey("scroll", "admin", location.pathname), ready: true, target: mainRef, allow: isReload, once: true });
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="admin-chrome flex h-screen overflow-hidden">
       {/* Desktop sidebar */}
       <aside
-        className={`hidden h-screen shrink-0 flex-col border-r border-[var(--color-line)] bg-[var(--color-paper-raised)] transition-[width] duration-200 md:flex ${collapsed ? "w-16" : "w-60"}`}
+        className={`hidden h-screen shrink-0 flex-col border-r border-[var(--color-line)] bg-[var(--color-paper-raised)] transition-[width] duration-200 md:flex ${collapsed ? "w-16" : "w-56"}`}
       >
         <div className="flex h-16 items-center justify-between border-b border-[var(--color-line)] px-4">
           {!collapsed && (
@@ -112,7 +112,7 @@ function AdminChrome() {
                   end={item.end}
                   title={item.label}
                   className={({ isActive }) =>
-                    `flex h-9 w-9 items-center justify-center rounded-md ${isActive ? "bg-[var(--color-ink)] text-[var(--color-paper)]" : "text-[var(--color-ink-faint)] hover:bg-[var(--color-line)]/30 hover:text-[var(--color-ink)]"}`
+                    `flex h-9 w-9 items-center justify-center rounded-md ${isActive ? "bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]" : "text-[var(--color-ink-faint)] hover:bg-[var(--color-line)]/30 hover:text-[var(--color-ink)]"}`
                   }
                 >
                   <item.icon size={16} />
@@ -126,7 +126,7 @@ function AdminChrome() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-[var(--color-line)] bg-[var(--color-paper)] px-4">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-[var(--color-line)] bg-[var(--color-paper-raised)] px-4">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
