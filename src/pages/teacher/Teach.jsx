@@ -1,5 +1,3 @@
-import { useAuth } from "../../context/AuthContext.jsx";
-import { sessionKey, useSessionState } from "../../lib/sessionState.js";
 import "../../styles/teacher-workspace.css";
 import { useState, useEffect } from "react";
 import { useOutletContext, Link, useNavigate } from "react-router-dom";
@@ -218,14 +216,11 @@ function AddToClassButton({ subtopic }) {
 }
 
 export default function Teach() {
-  const {user}=useAuth();
-  const [mode,setMode]=useSessionState(user?.id?sessionKey("teacher",user.id,"teach-mode"):null,"library",{validate:v=>v==="library"||v==="legacy"});
+  const [mode,setMode]=useState("library");
   return <>
     <Container className={mode==="library"?"pt-7 pb-8 tw-teach":"pt-7 tw-teach"}>
       <div className="flex flex-wrap items-start justify-between gap-4 mb-5"><div><h1 className="elab-ui-page-title font-display text-[32px] font-bold tracking-tight">Teaching Decks</h1><p className="mt-1 text-sm text-[var(--color-ink-soft)]">Choose a session and start teaching instantly.</p></div><Link to="/teacher/class-planner" className="tw-secondary">Class Planner <ArrowRight size={15}/></Link></div>
-      <div className="tw-switch mb-4 flex flex-wrap gap-1" role="tablist" aria-label="Teaching library view">
-        {[["library","Teaching library"],["legacy","Existing decks"]].map(([k,label])=><button key={k} type="button" role="tab" aria-selected={mode===k} onClick={()=>setMode(k)} className={`min-h-[44px] rounded-lg border px-4 text-sm font-semibold ${mode===k?"border-[var(--color-indigo)] bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]":"border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{label}</button>)}
-      </div>
+      <div className="flex justify-end"><button type="button" className="min-h-10 text-xs font-semibold text-[var(--color-indigo)] underline-offset-4 hover:underline" onClick={()=>setMode(mode==="library"?"legacy":"library")}>{mode==="library"?"My editable decks":"Back to Teaching Decks"}</button></div>
       {mode==="library"&&<LibraryBrowser />}
     </Container>
     {mode==="legacy"&&<LegacyTeach />}

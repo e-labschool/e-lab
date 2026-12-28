@@ -23,8 +23,9 @@ export default function ScheduleLibrarySession(){
   useEffect(()=>{
     if(directPath===null||!directCurriculum||!directSubject||loading)return;
     let live=true;
-    listLibraryFiles({curriculum:directCurriculum,subject:directSubject,sessionPath:directPath}).then(rows=>{
-      const session=buildSessions(rows).find(s=>s.key===directPath);
+    listLibraryFiles({curriculum:directCurriculum,subject:directSubject,sessionPath:directPath}).then(async rows=>{
+      let session=buildSessions(rows).find(s=>s.key===directPath);
+      if(!session)session=buildSessions(await listLibraryFiles({curriculum:directCurriculum,subject:directSubject})).find(s=>s.key===directPath);
       if(live){if(session)setChoice({curriculum:directCurriculum,subject:directSubject,session});else setError("This session is no longer available.");}
     }).catch(e=>{if(live)setError(e.message);});
     return()=>{live=false;};

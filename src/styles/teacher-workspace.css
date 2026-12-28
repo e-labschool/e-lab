@@ -35,3 +35,6 @@
 .tw-plan-workspace input,.tw-plan-workspace select{min-width:0}
 .tw-schedule-dialog input,.tw-schedule-dialog select{min-width:0}
 @media(max-width:480px){.tw-schedule-dialog [data-testid="schedule-submit"]{min-width:0}.tw-session button,.tw-session a{max-width:100%}.tw-planner [data-testid="line-more"]+div{max-width:min(256px,75vw)}}
+
+/* Expand a topic in place without shifting the navigation itself. */
+@media (prefers-reduced-motion: no-preference){.tw-topic-content{animation:tw-topic-enter 160ms ease-out both}@keyframes tw-topic-enter{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}}

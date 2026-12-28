@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Trash2, Upload, Plus, Folder, Loader2, X, Link2, Check, AlertTriangle } from "lucide-react";
 import { useResourceFolders } from "../../lib/useResourceFolders.js";
 import { createFolder } from "../../lib/folderService.js";
@@ -103,6 +104,7 @@ export default function TeacherResources() {
         </div>
       </div>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Drop files into a folder by type and tag each with the syllabus topics it covers. Teachers find them in their Resources tab and in the lesson planner, matched by topic.</p>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-3"><p className="text-sm"><strong>Uploading complete teaching sessions?</strong> Open the syllabus folder browser to drop whole topic and session folders.</p><Link to="/admin/decks" className={btnP}>Open session folders</Link></div>
 
       {!foldersLoading && missing.length > 0 && (
         <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" data-testid="folders-missing"><AlertTriangle size={16} className="mt-0.5 shrink-0" /> <span>The folders {missing.map((m) => m.name).join(", ")} are not set up yet. Run <code>teacher_library_incremental.sql</code> in Supabase, then reload this page.</span></p>)}

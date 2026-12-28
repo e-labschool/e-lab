@@ -1,6 +1,7 @@
-import { canStudentAccessQuestionLevel } from "../../../lib/learnLevelAccess.js";
+import { canStudentAccessQuestionLevel, filterSyllabusCodesForStudent } from "../../../lib/learnLevelAccess.js";
+import { useAccessConfig } from "../../../lib/access/AccessConfigContext.jsx";
 import LessonMediaAdmin from "./editor/LessonMediaAdmin.jsx";
-import { LessonModeNav, LessonMediaContent, useLessonMedia } from "../../../components/learn/LessonMediaModes.jsx";
+import { LessonModeNav, LessonMediaContent, useLessonMedia, lessonModeIds, relatedSimulations } from "../../../components/learn/LessonMediaModes.jsx";
 import NumericMarkingSettings from "../../../components/answer/NumericMarkingSettings.jsx";
 import { numericRangeProblem } from "../../../lib/numericRange.js";
 import MultipartEditor,{multipartWarnings,numericPartProblems} from "../../../components/answer/MultipartEditor.jsx";
@@ -718,6 +719,7 @@ export default function LessonEditor() {
     );
   }
 
+  const { catalogue } = useAccessConfig();
   const previewMedia = useLessonMedia(currentPageId,previewLevel,user?.id,{enabled:!!currentPageId});
   if (loading) return <div role="status" className="flex min-h-[50vh] items-center justify-center gap-2 text-[var(--color-ink-soft)]"><Loader2 className="h-5 w-5 motion-safe:animate-spin" /> Loading lesson…</div>;
   if(loadError) return <div className="mx-auto max-w-xl px-5 py-10"><div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5"><h1 className="text-lg font-semibold">Could not load this lesson</h1><p role="alert" className="mt-2 text-sm text-[var(--color-coral)]">{loadError}</p><p className="mt-2 text-sm text-[var(--color-ink-soft)]">Nothing has been changed. Retry before editing.</p><div className="mt-4 flex flex-wrap gap-2"><Button onClick={()=>setLoadRetry(n=>n+1)}>Retry</Button><Button variant="secondary" onClick={returnToList}>Back to Learn Content</Button></div></div></div>;
@@ -727,8 +729,8 @@ export default function LessonEditor() {
   // workspace's Preview mode, so both go through exactly the code students get.
   function renderLessonPreview({ withChrome }) {
     const previewBlocks=filterBlocksForStudent(blocks.filter(b=>b.visible),previewLevel);
-    const previewOptions=["read",...(previewMedia.items.some(m=>m.kind==="audio")?["listen"]:[]),...(previewMedia.items.some(m=>m.kind==="video")||previewBlocks.some(b=>b.block_type==="video")?["watch"]:[]),...(previewBlocks.some(b=>["simulation","molecule_3d","data_graph"].includes(b.block_type))?["explore"]:[]),"practise"];
-    const actualMode=previewOptions.includes(previewMode)?previewMode:"read";
+    const previewSimulations=relatedSimulations(catalogue,filterSyllabusCodesForStudent(form.syllabusCodes?.length?form.syllabusCodes:[form.lessonCode],previewLevel),previewBlocks);
+    const actualMode=lessonModeIds.includes(previewMode)?previewMode:"read";
     const previewPages = splitLearnReadingPages(previewBlocks);
     const safePreviewPage = Math.min(previewPage, previewPages.length - 1);
     const activePreviewPage = previewPages[safePreviewPage];
@@ -737,9 +739,9 @@ export default function LessonEditor() {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-amber)]">Preview as Student</p><div className="inline-flex rounded-md border border-[var(--color-line)] p-1">{["SL","HL"].map((level)=><button key={level} type="button" onClick={()=>{setPreviewLevel(level);setPreviewPage(0);}} className={`rounded px-2.5 py-1 text-xs font-semibold ${previewLevel===level?"bg-[var(--color-action-indigo)] text-white":"text-[var(--color-ink-soft)]"}`}>{level}</button>)}</div></div>
         {withChrome && <><p className="font-mono text-xs text-[var(--color-indigo)]">{form.lessonCode}</p>
         <h1 className="mt-1 font-content text-[2rem] leading-tight font-bold text-[var(--color-lesson-title)]">{form.title}</h1></>}
-        <LessonModeNav mode={actualMode} onChange={setPreviewMode} available={previewOptions}/>
+        <LessonModeNav mode={actualMode} onChange={setPreviewMode}/>
         {actualMode==="practise" && (previewBlocks.some(b=>b.block_type==="check_understanding")?<CheckYourUnderstanding key={"preview-"+currentPageId} pageId={currentPageId} checkQuestions={checkQuestions.filter(q=>canStudentAccessQuestionLevel(previewLevel,q?.question?.level||q?.level||"SL/HL"))} preview/>:<p className="mt-4 text-sm">No lesson check in this chapter.</p>)}
-        {actualMode!=="practise"&&actualMode!=="read"&&<LessonMediaContent mode={actualMode} items={previewMedia.items} blocks={previewBlocks} preview/>}
+        {actualMode!=="practise"&&actualMode!=="read"&&<LessonMediaContent mode={actualMode} items={previewMedia.items} blocks={previewBlocks} simulations={previewSimulations} loading={previewMedia.loading} error={previewMedia.error} onRetry={previewMedia.retry} preview/>}
         {actualMode==="read"&&<>
         {previewPages.length > 1 && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-y border-[var(--color-line)] py-3">

@@ -52,4 +52,13 @@ await click("Watch");assert.ok(document.body.textContent.includes("Matter video"
 await click("Explore");assert.ok(document.body.textContent.includes("Open simulation"));
 assert.equal(fake.log.filter(x=>x.table==="learn_blocks"||x.table==="learn_manual_questions"||x.table==="learn_check_questions").length,0);
 root.unmount();
+// Every actual lesson retains the same navigation, including unpublished media.
+const root2=createRoot(document.getElementById("root"));
+root2.render(h(MemoryRouter,{initialEntries:["/student/learn/p2?mode=listen"]},h(ProgressProvider,null,h(DisplaySettingsProvider,null,h(Routes,null,h(Route,{path:"/student/learn/:conceptId",element:h(LearnLessonPage)}))))));
+await until(()=>btn("Listen")&&btn("Watch")&&btn("Explore")&&btn("Practise")&&btn("Read"));
+await click("Listen"); await until(()=>document.body.textContent.includes("Coming soon"));
+await click("Watch"); await until(()=>document.body.textContent.includes("Coming soon"));
+assert.ok(["Read","Listen","Watch","Explore","Practise"].every(x=>btn(x)));
+await click("Read"); assert.ok(btn("Watch"));
+root2.unmount();
 console.log("PASS: Read/Practise separation, retained in-progress check, related check count, level-filtered Listen, published Watch, mapped Explore, safe YouTube URLs, unchanged source questions.");

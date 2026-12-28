@@ -23,17 +23,18 @@ export default function LibraryPresent({admin=false}){
       const file=source.preview_owner_id?await getLibraryFile(source.preview_owner_id):source;
       if(!file?.preview_count)throw new Error("A preview is not available.");
       if(live){setState({key,source,file,groups:[]});if(lastPage.current){setPage(file.preview_count);lastPage.current=false;}}
-      if(!admin&&!planId&&!fileTeacherOnly(source)&&source.session_path){
-        const rows=await listLibraryFiles({curriculum:source.curriculum,subject:source.subject,sessionPath:source.session_path});
-        const groups=groupSessionFiles(rows.filter(r=>r.session_path===source.session_path)).filter(g=>!g.teacherOnly&&g.preview?.preview_count>0);
+      if(!admin&&!planId&&!fileTeacherOnly(source)&&allDeck){
+        const sessionPath=source.session_path||source.folder_path||"";
+        const rows=await listLibraryFiles({curriculum:source.curriculum,subject:source.subject,sessionPath:source.session_path||undefined});
+        const groups=groupSessionFiles(rows.filter(r=>(r.session_path||r.folder_path||"")===sessionPath)).filter(g=>!g.teacherOnly&&g.preview?.preview_count>0);
         if(live){setState({key,source,file,groups});
-          const scope=[user?.id,source.curriculum,source.subject,source.session_path].join("|");
+          const scope=[user?.id,source.curriculum,source.subject,sessionPath].join("|");
           const ids=groups.map(g=>g.preview.id);
           setQueue(prev=>prev.scope===scope?{...prev,ids:[...prev.ids.filter(id=>ids.includes(id)),...ids.filter(id=>!prev.ids.includes(id))],excluded:prev.excluded.filter(id=>ids.includes(id))}:{scope,ids,excluded:[]});
         }
       }
     })().catch(e=>{if(live)setState(s=>s?.key===key&&s.file?s:{key,error:e.message});});
-    return()=>{live=false;};},[fileId,user?.id,admin,planId,key]);
+    return()=>{live=false;};},[fileId,user?.id,admin,planId,key,allDeck]);
   const activeIds=allDeck?queue.ids.filter(id=>!queue.excluded.includes(id)&&current?.groups?.some(g=>g.preview.id===id)):[];
   const queueIndex=activeIds.indexOf(file?.id);
   const goFile=(id,back=false)=>{lastPage.current=back;navigate("/teacher/lesson-library/"+encodeURIComponent(id)+"/present"+(params.size?"?"+params:""));};

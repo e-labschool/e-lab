@@ -24,6 +24,7 @@ export async function load(url, context, nextLoad) {
       export const useAuth = () => globalThis.__rfAuth;
       export function AuthProvider({ children }) { return children; }` };
   }
+  if (url.endsWith(".css")) return { format: "module", source: "", shortCircuit: true };
   if (url.endsWith(".jsx")) {
     const { transformWithOxc } = await import("vite");
     const source = await readFile(fileURLToPath(url), "utf8");

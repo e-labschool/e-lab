@@ -15,10 +15,11 @@ export const lessonModeDefs=[
   {id:"explore",label:"Explore",Icon:FlaskConical},
   {id:"practise",label:"Practise",Icon:ClipboardCheck},
 ];
-export function LessonModeNav({mode,onChange,available}) {
-  return <nav aria-label="Learning modes" className="mt-5 flex flex-wrap gap-1.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-1.5">
-    {lessonModeDefs.filter(m=>available.includes(m.id)).map(({id,label,Icon})=><button key={id} type="button" aria-pressed={mode===id} onClick={()=>onChange(id)}
-      className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${mode===id?"bg-[var(--color-action-indigo)] text-white shadow-sm":"text-[var(--color-ink-soft)] hover:bg-[var(--color-indigo-soft)] hover:text-[var(--color-ink)]"}`}><Icon size={17}/>{label}</button>)}
+export const lessonModeIds=lessonModeDefs.map(m=>m.id);
+export function LessonModeNav({mode,onChange}) {
+  return <nav aria-label="Learning modes" className="mt-5 grid grid-cols-5 gap-1 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-1.5 sm:gap-1.5">
+    {lessonModeDefs.map(({id,label,Icon})=><button key={id} type="button" aria-pressed={mode===id} onClick={()=>onChange(id)}
+      className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-indigo)] sm:min-h-11 sm:flex-row sm:gap-2 sm:px-2 sm:text-sm ${mode===id?"bg-[var(--color-action-indigo)] text-white shadow-sm":"text-[var(--color-ink-soft)] hover:bg-[var(--color-indigo-soft)] hover:text-[var(--color-ink)]"}`}><Icon size={17} className="shrink-0" aria-hidden="true"/><span>{label}</span></button>)}
   </nav>;
 }
 export function useLessonMedia(pageId,level,userId,{enabled=true}={}) {
@@ -68,7 +69,25 @@ export function relatedSimulations(catalogue,codes,blocks) {
  const embedded=new Set(blocks.filter(b=>b.block_type==="simulation").flatMap(b=>[b.content?.simulationId,b.content?.simulation_id,b.content?.id]));
  return (catalogue||[]).filter(e=>isLive(e)&&!embedded.has(e.id)&&(e.syllabus||[]).some(c=>subtopics.some(k=>k===c||k.startsWith(c+".")||c.startsWith(k+"."))));
 }
-export function LessonMediaContent({mode,items,blocks,preview=false,simulations=[]}) {
+const noMediaCopy={
+  listen:"Audio narration has not been published for this lesson yet.",
+  watch:"Videos have not been published for this lesson yet.",
+  explore:"No simulations or interactive visuals are available for this lesson yet.",
+};
+function MediaEmptyState({mode,loading,error,onRetry}) {
+  const Icon=lessonModeDefs.find(m=>m.id===mode)?.Icon||BookOpen;
+  return <section className={surface+" mt-5 flex flex-col items-center gap-2 py-10 text-center"} role="status">
+    <div className="mb-1 rounded-xl bg-[var(--color-indigo-soft)] p-3 text-[var(--color-indigo)]"><Icon size={26} aria-hidden="true"/></div>
+    <h2 className="text-base font-bold text-[var(--color-ink)]">{loading?"Loading resources…":error?"Resources unavailable":"Coming soon"}</h2>
+    <p className="max-w-sm text-sm leading-relaxed text-[var(--color-ink-soft)]">{loading?"Checking available lesson resources.":error?"The media catalogue could not be loaded. Please try again.":noMediaCopy[mode]}</p>
+    {error&&onRetry&&<button type="button" className="sw-control mt-2" onClick={onRetry}>Retry</button>}
+  </section>;
+}
+export function LessonMediaContent({mode,items=[],blocks=[],preview=false,simulations=[],loading=false,error="",onRetry}) {
+  const hasContent=mode==="listen"?items.some(m=>m.kind==="audio"):mode==="watch"?items.some(m=>m.kind==="video")||blocks.some(b=>b.block_type==="video"):mode==="explore"?simulations.length>0||blocks.some(b=>["simulation","molecule_3d","data_graph"].includes(b.block_type)):false;
+  if(["listen","watch","explore"].includes(mode)&&!hasContent)
+    return <MediaEmptyState mode={mode} loading={mode!=="explore"&&loading} error={mode!=="explore"&&error} onRetry={onRetry}/>;
+
   if(mode==="listen")return <div className="mt-5 space-y-4">{items.filter(m=>m.kind==="audio").map(m=><AudioEpisode key={m.id} item={m} preview={preview}/>)}</div>;
   if(mode==="watch")return <div className="mt-5 space-y-4">{items.filter(m=>m.kind==="video").map(m=><article key={m.id} className={surface+" flex flex-col gap-3 sm:flex-row"}><img className="aspect-video w-full rounded-lg object-cover sm:w-52" loading="lazy" src={"https://i.ytimg.com/vi/"+m.youtube_id+"/hqdefault.jpg"} alt={m.title+" video thumbnail"} referrerPolicy="no-referrer"/><div className="min-w-0 flex-1"><h2 className="font-bold text-[var(--color-ink)]">{m.title}</h2><p className="mt-1 whitespace-pre-wrap text-sm text-[var(--color-ink-soft)]">{m.description}</p><a className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-indigo)]" href={"https://www.youtube.com/watch?v="+m.youtube_id} target="_blank" rel="noopener noreferrer">Watch on YouTube <ExternalLink size={14}/></a></div></article>)}{blocks.filter(b=>b.block_type==="video").map(b=><LearnBlockRenderer key={b.id} block={b}/>)}</div>;
   if(mode==="explore")return <div className="mt-5 space-y-5">{blocks.filter(b=>["simulation","molecule_3d","data_graph"].includes(b.block_type)).map(b=><LearnBlockRenderer key={b.id} block={b}/>)}{simulations.length>0&&<div className="grid gap-3 sm:grid-cols-2">{simulations.map(s=><Link key={s.id} className={surface+" flex flex-col gap-2"} to={"/student/simulations/"+s.id}><FlaskConical className="text-[var(--color-indigo)]" size={23}/><h3 className="font-semibold">{s.label}</h3><p className="flex-1 text-sm text-[var(--color-ink-soft)]">{s.description}</p><span className="flex items-center gap-1 text-sm font-semibold text-[var(--color-indigo)]">Open simulation <ChevronRight size={14}/></span></Link>)}</div>}</div>;

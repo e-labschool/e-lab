@@ -21,8 +21,8 @@ export async function verifyFile(file, extension) {
   } else if (["txt","csv"].includes(extension)) ok = !at.includes(0);
   if (!ok) throw new Error("File content does not match its supported type: " + file.name);
 }
-export async function readFolder(files, existing = []) {
-  return validateEntries(Array.from(files).map((f) => ({ path: f.webkitRelativePath || f.name, size: f.size, load: async () => f })), existing);
+export async function readFolder(files, existing = [], mapPath = path => path) {
+  return validateEntries(Array.from(files).map((f) => { const original=f.webkitRelativePath || f.name; checkPath(original); return { path: mapPath(original), size: f.size, load: async () => f }; }), existing);
 }
 // Stop decompression if the declared size is false, rather than allocating an unbounded output.
 export function boundedZipEntry(entry, size) {
@@ -41,7 +41,7 @@ export function boundedZipEntry(entry, size) {
     }).resume();
   });
 }
-export async function readZip(zipFile, existing = []) {
+export async function readZip(zipFile, existing = [], mapPath = path => path) {
   if (zipFile.size > MAX_ARCHIVE_BYTES) throw new Error("ZIP exceeds 150 MB. Split it into smaller uploads.");
   const { default: JSZip } = await import("jszip");
   const zip = await JSZip.loadAsync(await zipFile.arrayBuffer());
@@ -60,7 +60,7 @@ export async function readZip(zipFile, existing = []) {
     if (!Number.isSafeInteger(size) || size < 0 || size > MAX_FILE_BYTES) throw new Error("Unsafe or oversized expanded ZIP entry: " + original);
     expanded += size;
     if (expanded > MAX_IMPORT_BYTES) throw new Error("ZIP expands beyond 350 MB.");
-    entries.push({ path: original, size, load: async () => {
+    entries.push({ path: mapPath(original), size, load: async () => {
       const blob = await boundedZipEntry(entry,size);
       return new File([blob], original.split("/").at(-1));
     } });

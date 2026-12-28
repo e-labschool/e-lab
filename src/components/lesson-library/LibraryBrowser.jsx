@@ -40,6 +40,7 @@ function SessionCard({session,onDownload,downloadsEnabled,initialOpen,onSchedule
   const [open,setOpen]=useSessionState(browseKey,initialOpen,{validate:v=>typeof v==="boolean"});
   const groups=groupSessionFiles(session.files), slides=groups.filter(g=>g.role==="slides"), resources=groups.filter(g=>g.role!=="slides");
   const first=groups.find(g=>!g.teacherOnly&&g.preview?.preview_count>0);
+  const ppt=slides.find(g=>!g.teacherOnly&&g.preview?.preview_count>0);
   return <article className="tw-session elab-ui-panel rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-4 md:p-5">
     <div className="flex flex-wrap items-start gap-3">
       <button onClick={()=>setOpen(v=>!v)} className="flex min-w-[175px] flex-1 items-start gap-3 text-left" aria-expanded={open}>
@@ -48,6 +49,7 @@ function SessionCard({session,onDownload,downloadsEnabled,initialOpen,onSchedule
       </button>
       {onSchedule&&<button type="button" className={primary} data-testid="schedule-session" onClick={()=>onSchedule(session)}><CalendarPlus size={16}/> Schedule session</button>}
       {!onSchedule&&first&&<Link className={primary} to={viewPath(first.preview)+"?deck=all"}><Play size={16}/> Teach now</Link>}
+      {!onSchedule&&ppt&&<Link className={btn} to={viewPath(ppt.preview)+"?deck=single"}><BookOpen size={16}/> PPT only</Link>}
       {!onSchedule&&<Link className={btn} to={"/teacher/class-planner/library?"+new URLSearchParams({session:session.key,curriculum:session.files[0].curriculum,subject:session.files[0].subject})}><CalendarPlus size={16}/> Schedule</Link>}
       <button title={open?"Hide session files":"Show session files"} aria-label={open?"Collapse session":"Expand session"} aria-expanded={open} onClick={()=>setOpen(v=>!v)} className={btn+" !px-2"}>{open?<ChevronDown size={17}/>:<ChevronRight size={17}/>}</button>
     </div>
@@ -60,6 +62,17 @@ function SessionCard({session,onDownload,downloadsEnabled,initialOpen,onSchedule
       {resources.length>0&&<><h3 className="mb-2 text-sm font-semibold">Session resources</h3><div className="grid gap-2 md:grid-cols-2">{resources.map(g=><ResourceRow key={g.id} g={g} onDownload={onDownload} downloadsEnabled={downloadsEnabled} scheduleMode={!!onSchedule}/>)}</div></>}
       {!onSchedule&&<p className={"mt-3 flex items-center gap-2 text-xs "+subtle}><Lock size={14}/> Online view. Download options appear only for authorised files.</p>}
     </div>}
+  </article>;
+}
+function TopicFolder({path,items,browseKey,initialOpen,children}){
+  const [open,setOpen]=useSessionState(browseKey,initialOpen,{validate:v=>typeof v==="boolean"});
+  return <article className="overflow-hidden rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)]">
+    <button type="button" className="flex min-h-[64px] w-full items-center gap-3 px-4 py-3 text-left hover:bg-[var(--color-paper)]" aria-expanded={open} data-testid="topic-folder" onClick={()=>setOpen(v=>!v)}>
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]"><Folder size={21}/></span>
+      <span className="min-w-0 flex-1"><span className="block break-words text-sm font-bold">{path.split("/").at(-1)||"General resources"}</span><span className={"mt-1 block text-xs "+subtle}>{items.length} session{items.length===1?"":"s"}</span></span>
+      {open?<ChevronDown size={18}/>:<ChevronRight size={18}/>}
+    </button>
+    {open&&<div className="tw-topic-content grid gap-3 border-t border-[var(--color-line)] bg-[var(--color-paper)] p-3 md:p-4">{children}</div>}
   </article>;
 }
 export default function LibraryBrowser({onSchedule,initialCurriculum="ib-dp"}){
@@ -115,7 +128,7 @@ export default function LibraryBrowser({onSchedule,initialCurriculum="ib-dp"}){
         <p className={"mb-2 text-xs break-words "+subtle}>{CURRICULA.find(c=>c.id===curriculum)?.label} › {subject}</p>
         <h2 className="text-xl font-bold">{q?"Search results":selectedLabel}</h2>
         <p className={"mb-4 mt-1 text-sm "+subtle}>{shown.length} session{shown.length===1?"":"s"}</p>
-        {shown.length===0?<p className="rounded-xl border border-dashed border-[var(--color-line)] p-6 text-sm text-[var(--color-ink-soft)]">{q?"No matching lesson sessions.":"No published lessons in this selection yet."}</p>:<div className="flex flex-col gap-5">{grouped.map(([path,items])=><div key={path} className="space-y-3"><h3 className="flex items-center gap-2 text-base font-semibold"><Folder size={18} className="text-[var(--color-amber)]"/>{path.split("/").at(-1)||"General resources"}</h3>{items.map(s=><SessionCard key={curriculum+":"+subject+":"+s.key} session={s} initialOpen={false} browseKey={browseKey("session",curriculum,subject,s.key)} onDownload={download} downloadsEnabled={settings?.allow_resource_downloads!==false} onSchedule={onSchedule?s=>onSchedule({curriculum,subject,session:s}):undefined}/>)}</div>)}</div>}
+        {shown.length===0?<p className="rounded-xl border border-dashed border-[var(--color-line)] p-6 text-sm text-[var(--color-ink-soft)]">{q?"No matching lesson sessions.":"No published lessons in this selection yet."}</p>:<div className="flex flex-col gap-3">{grouped.map(([path,items])=><TopicFolder key={curriculum+":"+subject+":"+path+":"+mode+":"+selected+":"+!!q} path={path} items={items} initialOpen={!!q||!!selected&&grouped.length===1} browseKey={q?null:browseKey("topic-folder",curriculum,subject,mode,selected||unit,path)}>{items.map(s=><SessionCard key={curriculum+":"+subject+":"+s.key} session={s} initialOpen={false} browseKey={browseKey("session",curriculum,subject,s.key)} onDownload={download} downloadsEnabled={settings?.allow_resource_downloads!==false} onSchedule={onSchedule?s=>onSchedule({curriculum,subject,session:s}):undefined}/>)}</TopicFolder>)}</div>}
       </>}
     </section>
   </section>;

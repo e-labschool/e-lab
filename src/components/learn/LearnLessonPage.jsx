@@ -18,7 +18,7 @@ import { useDisplaySettings } from "../../context/DisplaySettingsContext.jsx";
 import { useLearningProgress } from "../../context/ProgressContext.jsx";
 import { getConceptIdsForLessonCodes } from "../../lib/learn-tree.js";
 import { filterBlocksForStudent, filterSyllabusCodesForStudent, lessonOrderValue, canStudentAccessQuestionLevel } from "../../lib/learnLevelAccess.js";
-import { LessonModeNav, LessonMediaContent, useLessonMedia, RelatedPractise, relatedSimulations } from "./LessonMediaModes.jsx";
+import { LessonModeNav, LessonMediaContent, useLessonMedia, RelatedPractise, relatedSimulations, lessonModeIds } from "./LessonMediaModes.jsx";
 import { practiceTopicPath } from "../../lib/workspacePresentation.js";
 import { useAccessConfig } from "../../lib/access/AccessConfigContext.jsx";
 import CopyrightNotice from "../layout/CopyrightNotice.jsx";
@@ -198,11 +198,8 @@ export default function LearnLessonPage() {
   const visibleBlocks = filterBlocksForStudent(lesson.blocks, studentLevel);
   const visibleCheckQuestions = (lesson.checkQuestions || []).filter((item) => canStudentAccessQuestionLevel(studentLevel, item?.question?.level || item?.level || "SL/HL"));
   const simulations=relatedSimulations(catalogue,permittedSyllabusCodes,visibleBlocks);
-  const availableModes = ["read", ...(media.items.some(m=>m.kind==="audio")?["listen"]:[]),
-    ...(media.items.some(m=>m.kind==="video")||visibleBlocks.some(b=>b.block_type==="video")?["watch"]:[]),
-    ...((simulations.length||visibleBlocks.some(b=>["simulation","molecule_3d","data_graph"].includes(b.block_type)))?["explore"]:[]), "practise"];
   const wantedMode = new URLSearchParams(location.search).get("mode");
-  const mode = !isWelcome && availableModes.includes(wantedMode) ? wantedMode : "read";
+  const mode = !isWelcome && lessonModeIds.includes(wantedMode) ? wantedMode : "read";
   function changeMode(next) {
     const params = new URLSearchParams(location.search);
     if(next==="read")params.delete("mode");else params.set("mode",next);
@@ -232,9 +229,9 @@ export default function LearnLessonPage() {
       <p className="mt-1 font-mono text-xs font-semibold text-[var(--color-indigo)]">{lesson.page.lesson_code}</p>
       <h1 className="mt-1 font-content text-[2rem] leading-tight font-bold tracking-tight text-[var(--color-lesson-title)]">{lesson.page.title}</h1>
 
-      {!isWelcome && <LessonModeNav mode={mode} onChange={changeMode} available={availableModes}/>}
-      {!isWelcome && media.error && <p className="mt-2 text-xs text-[var(--color-ink-soft)]">Audio/video catalogue unavailable. <button type="button" className="underline" onClick={media.retry}>Retry</button></p>}
-      {mode==="listen"||mode==="watch"||mode==="explore"?<LessonMediaContent key={pageId+":"+mode} mode={mode} items={media.items} blocks={visibleBlocks} simulations={simulations}/>:null}
+      {!isWelcome && <LessonModeNav mode={mode} onChange={changeMode}/>}
+      {!isWelcome && media.error && mode!=="listen" && mode!=="watch" && <p className="mt-2 text-xs text-[var(--color-ink-soft)]">Audio/video catalogue unavailable. <button type="button" className="underline" onClick={media.retry}>Retry</button></p>}
+      {mode==="listen"||mode==="watch"||mode==="explore"?<LessonMediaContent key={pageId+":"+mode} mode={mode} items={media.items} blocks={visibleBlocks} simulations={simulations} loading={media.loading} error={media.error} onRetry={media.retry}/>:null}
       {!isWelcome && <div hidden={mode!=="practise"} key={"practise:"+pageId}>
         {hasCheck ? <CheckYourUnderstanding pageId={pageId} checkQuestions={visibleCheckQuestions} progressConceptIds={progressConceptIds}/> :
           <p className="mt-5 rounded-xl border border-[var(--color-line)] p-5 text-sm text-[var(--color-ink-soft)]">No lesson check has been published for this chapter yet.</p>}

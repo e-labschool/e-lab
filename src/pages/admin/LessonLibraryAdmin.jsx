@@ -1,8 +1,12 @@
 import { SessionTopicMapping, FileTeachingMetadata } from "../../components/lesson-library/TeachingMetadata.jsx";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { FolderUp, FileArchive, Upload, Eye, Lock, Loader2, AlertTriangle, ChevronRight } from "lucide-react";
+import { Eye, Lock, Loader2, AlertTriangle, ChevronRight, ChevronDown } from "lucide-react";
 import { CURRICULA, SUBJECTS, ROLE_NAMES } from "../../lib/lesson-library/model.js";
+import { teachingUnits, unitLabel } from "../../lib/lesson-library/uploadScope.js";
+import { adminFolderIndex, adminFolderLocation, mapAdminUploadPath } from "../../lib/lesson-library/adminFolders.js";
+import { collectDroppedFiles, reviewDroppedFiles } from "../../lib/lesson-library/drop.js";
+import AdminFolderBrowser from "../../components/lesson-library/AdminFolderBrowser.jsx";
 import { readFolder, readZip } from "../../lib/lesson-library/import.js";
 import { listImports, listLibraryFiles, importLibrary, publishImport, setDownload, setTier, saveLibraryTeachingMetadata, attachPdfPreview, discardDraft } from "../../lib/lesson-library/service.js";
 import { useAuth } from "../../context/AuthContext.jsx";
@@ -19,51 +23,90 @@ export default function LessonLibraryAdmin({embedded=false}){
   const [review,setReview]=useState(null),[batches,setBatches]=useState([]),[selected,setSelected]=useSessionState(key("selected"),null),[files,setFiles]=useState([]);
   const [busy,setBusy]=useState(false),[progress,setProgress]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState(""),[issues,setIssues]=useState([]);
   const [loading,setLoading]=useState(true);
-  const folder=useRef(null),zip=useRef(null),single=useRef(null),pdf=useRef(null),pdfRow=useRef(null),restore=useRef(null);
+  const [uploadUnit,setUploadUnit]=useSessionState(key("unit"),"S1",{validate:v=>v===""||teachingUnits.some(u=>u.code===v)}),[uploadCode,setUploadCode]=useSessionState(key("subtopic"),"S1.1",{validate:v=>typeof v==="string"}),[chosenFolder,setChosenFolder]=useSessionState(key("folder"),null,{validate:v=>v===null||typeof v==="string"});
+  const [manageOpen,setManageOpen]=useState(false);
+  const manageRef=useRef(null);
+  useEffect(()=>{if(manageOpen)manageRef.current?.scrollIntoView?.({block:"start",behavior:window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches?"instant":"smooth"});},[manageOpen]);
+  const [revision,setRevision]=useState(0),[scopeData,setScopeData]=useState({key:"",rows:[],loading:true,error:""});
+  const ib=curriculum==="ib-dp"&&subject==="Chemistry";
+  const scopeUnit=teachingUnits.find(u=>u.code===uploadUnit);
+  const subtopic=scopeUnit?.subtopics.find(t=>t.code===uploadCode);
+  const scopeKey=[user?.id,curriculum,subject,revision].join("|");
+  useEffect(()=>{
+    let live=true;
+    setScopeData({key:scopeKey,rows:[],loading:true,error:""});
+    listLibraryFiles({curriculum,subject}).then(rows=>{if(live)setScopeData({key:scopeKey,rows,loading:false,error:""});})
+      .catch(e=>{if(live)setScopeData({key:scopeKey,rows:[],loading:false,error:e.message||"Could not load folders."});});
+    return()=>{live=false;};
+  },[scopeKey,curriculum,subject]);
+  const scopeLoading=scopeData.key!==scopeKey||scopeData.loading;
+  const scopeError=scopeData.key===scopeKey?scopeData.error:"";
+  const index=useMemo(()=>adminFolderIndex(scopeData.key===scopeKey?scopeData.rows:[]),[scopeData,scopeKey]);
+  const code=ib&&subtopic?subtopic.code:"";
+  const needsSubtopic=ib&&!!scopeUnit&&!subtopic;
+  const folderLocation=adminFolderLocation(index,code,chosenFolder);
+  const folder=useRef(null),zip=useRef(null),single=useRef(null),pdf=useRef(null),pdfRow=useRef(null),restore=useRef(null),runLock=useRef(false);
   const batch=batches.find(x=>x.id===selected);
-  async function refresh(id=selected){const all=await listImports();setBatches(all);const wanted=id&&all.some(x=>x.id===id)?id:all[0]?.id??null;setSelected(wanted);setFiles(wanted?await listLibraryFiles({importId:wanted}):[]);}
+  async function refresh(id=selected){const all=await listImports();setBatches(all);const wanted=id&&all.some(x=>x.id===id)?id:all[0]?.id??null;setSelected(wanted);setFiles(wanted?await listLibraryFiles({importId:wanted}):[]);setRevision(v=>v+1);}
   useEffect(()=>{refresh().catch(e=>setError(e.message)).finally(()=>setLoading(false));},[]);
-  async function run(fn){setBusy(true);setError("");setNotice("");try{await fn();}catch(e){setError(e.message);}finally{setBusy(false);setProgress("");}}
-  function changeScope(fn,value){fn(value);setReview(null);}
-  async function inspect(list,kind){
-    if(!list?.length)return;
-    await run(async()=>{setProgress("Checking folder names and file sizes…");const existing=(await listLibraryFiles({curriculum,subject})).map(f=>f.relative_path);
-      const result=kind==="zip"?await readZip(list[0],existing):await readFolder(list,existing);
-      setReview(result);setIssues([]);setLabel(kind==="zip"?list[0].name.replace(/\.zip$/i,""):(result.accepted[0]?.relative_path.split("/")[0]||"New teaching sessions"));});
+  async function run(fn){if(runLock.current)return;runLock.current=true;setBusy(true);setError("");setNotice("");try{await fn();}catch(e){setError(e.message||"Could not complete this action.");}finally{runLock.current=false;setBusy(false);setProgress("");}}
+  function clearReview(){setReview(null);setError("");}
+  function changeScope(fn,value){fn(value);clearReview();setUploadUnit("S1");setUploadCode("S1.1");setChosenFolder(null);}
+  function chooseUnit(value){setUploadUnit(value);setUploadCode("");setChosenFolder(null);clearReview();}
+  function chooseSubtopic(value){setUploadCode(value);setChosenFolder(null);clearReview();}
+  function openFolder(path){setChosenFolder(path);clearReview();}
+  async function inspect(list,kind,destination=folderLocation.path){
+    if(runLock.current||scopeLoading||scopeError||needsSubtopic||destination===null||(!list?.length&&kind!=="drop"))return;
+    setReview(null);
+    await run(async()=>{
+      setProgress(kind==="drop"?"Reading dropped folders…":"Checking folder names and file sizes…");
+      // DataTransfer entries must be collected during the actual drop event.
+      const dropped=kind==="drop"?await collectDroppedFiles(list):null;
+      setProgress("Checking destination paths and file sizes…");
+      const existing=(await listLibraryFiles({curriculum,subject})).map(f=>f.relative_path);
+      const mapPath=path=>mapAdminUploadPath(path,destination,code);
+      const result=kind==="drop"?await reviewDroppedFiles(dropped,existing,mapPath):kind==="zip"?await readZip(list[0],existing,mapPath):await readFolder(list,existing,mapPath);
+      setReview({...result,destination});setIssues([]);
+      const inputName=kind==="drop"?dropped[0]?.path:kind==="zip"?list[0].name:list[0]?.webkitRelativePath||list[0]?.name;
+      setLabel((inputName?.includes("/")?inputName.split("/")[0]:/\.zip$/i.test(inputName||"")?inputName.replace(/\.zip$/i,""):destination.split("/").at(-1)||"New teaching sessions").slice(0,200));
+    });
   }
   async function upload(){
     if(!review||!label.trim())return;
     await run(async()=>{const result=await importLibrary({label:label.trim(),curriculum,subject,entries:review.accepted,onProgress:setProgress});
-      setIssues(result.issues);setReview(null);await refresh(result.id);setNotice("Draft imported. Check all previews before publishing.");});
+      setIssues(result.issues);setReview(null);await refresh(result.id);setManageOpen(true);setNotice("Draft imported. Check all previews before publishing.");});
   }
-  async function loadBatch(id){await run(async()=>{setSelected(id);setFiles(await listLibraryFiles({importId:id}));setIssues([]);});}
+  async function loadBatch(id){setManageOpen(true);await run(async()=>{setSelected(id);setFiles(await listLibraryFiles({importId:id}));setIssues([]);});}
   const byId=new Map(files.map(f=>[f.id,f]));
   const ready=(f)=>f.source_ready&&(f.role==="index"||f.preview_count>0||byId.get(f.preview_owner_id)?.preview_count>0);
   const complete=!!batch&&files.length===batch.expected_files&&files.every(ready);
   function choosePdf(f){pdfRow.current=f;pdf.current?.click();}
   return <div className={embedded?"w-full":"mx-auto max-w-7xl p-5 md:p-8"} data-testid="admin-lesson-library">
     {!embedded&&<div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="font-display text-[28px] font-bold">Lesson Library</h1><p className="mt-1 text-sm text-[var(--color-ink-soft)]">Upload original folders and review protected previews before publishing to Teach.</p></div><Link to="/admin/teacher-resources" className={btn}>Existing teacher resources <ChevronRight size={15}/></Link></div>}
-    <section className={panel+" mt-5"}>
-      <h2 className="font-semibold">Import teaching sessions</h2><p className="mt-1 text-sm text-[var(--color-ink-soft)]">Upload your complete topic and session folders. Original file and folder names are retained.</p>
+    <section className={panel+" mt-5"} onDragOver={e=>{if(Array.from(e.dataTransfer?.types||[]).includes("Files"))e.preventDefault();}} onDrop={e=>{if(Array.from(e.dataTransfer?.types||[]).includes("Files"))e.preventDefault();}}>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Session folders</h2><p className="mt-1 text-sm text-[var(--color-ink-soft)]">Open a topic or session folder, then drag your teaching materials into it.</p></div></div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-medium">Curriculum<select disabled={busy} className={select+" mt-1"} value={curriculum} onChange={e=>changeScope(setCurriculum,e.target.value)}>{CURRICULA.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
         <label className="text-sm font-medium">Subject<select disabled={busy} className={select+" mt-1"} value={subject} onChange={e=>changeScope(setSubject,e.target.value)}>{SUBJECTS.map(s=><option key={s}>{s}</option>)}</select></label>
       </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <button className={primary} disabled={busy||loading} onClick={()=>folder.current?.click()}><FolderUp size={17}/> Upload folder</button>
-        <button className={btn} disabled={busy||loading} onClick={()=>zip.current?.click()}><FileArchive size={17}/> Upload ZIP</button>
-        <button className={btn} disabled={busy||loading} onClick={()=>single.current?.click()}><Upload size={17}/> Upload files</button>
-        <button className={btn} disabled={busy||loading} onClick={()=>restore.current?.click()}>Restore private library backup</button>
+      {ib&&<div className="mt-4 rounded-xl border border-[var(--color-line)] bg-[var(--color-paper)] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Syllabus</h3><button type="button" disabled={busy} aria-pressed={!uploadUnit} className={btn+(!uploadUnit?" !border-[var(--color-indigo)] text-[var(--color-indigo)]":"")} onClick={()=>chooseUnit("")}>Keep original hierarchy</button></div>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">{teachingUnits.map(u=><button type="button" key={u.code} disabled={busy} aria-pressed={uploadUnit===u.code} className={btn+" !px-2 "+(uploadUnit===u.code?"!bg-[var(--color-action-indigo)] !border-[var(--color-action-indigo)] !text-white":"")} onClick={()=>chooseUnit(u.code)}>{unitLabel(u.code)}</button>)}</div>
+        {scopeUnit&&<div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{scopeUnit.subtopics.map(t=><button type="button" key={t.code} disabled={busy} aria-pressed={uploadCode===t.code} className={btn+" !justify-start !px-3 text-left "+(uploadCode===t.code?"!bg-[var(--color-indigo-soft)] !border-[var(--color-indigo)] text-[var(--color-indigo)]":"")} onClick={()=>chooseSubtopic(t.code)}><span className="flex-1">{t.code} · {t.title}</span><ChevronDown size={15} className="shrink-0"/></button>)}</div>}
+      </div>}
+      <div className="mt-4">
+        {needsSubtopic?<p className="rounded-xl border border-dashed border-[var(--color-line)] p-5 text-sm text-[var(--color-ink-soft)]">Select a syllabus subtopic to open its folders.</p>:<AdminFolderBrowser location={folderLocation} scopeName={ib&&subtopic?subtopic.code:"All folders"} busy={busy} loading={scopeLoading||loading} error={scopeError} onRetry={()=>setRevision(v=>v+1)} onOpen={openFolder} onDrop={(transfer,path)=>inspect(transfer,"drop",path)} onPickFolder={()=>folder.current?.click()} onPickZip={()=>zip.current?.click()} onPickFiles={()=>single.current?.click()} onManage={loadBatch} imports={batches}/>}
       </div>
-      <input type="file" hidden accept=".zip" ref={restore} onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)run(async()=>{const {restoreLibraryBackup}=await import("../../lib/lesson-library/backup.js");const id=await restoreLibraryBackup(f,setProgress);await refresh(id);setNotice("Backup restored as a draft. Review before publishing.");});}}/>
+      <input type="file" hidden accept=".zip" ref={restore} onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)run(async()=>{const {restoreLibraryBackup}=await import("../../lib/lesson-library/backup.js");const id=await restoreLibraryBackup(f,setProgress);await refresh(id);setManageOpen(true);setNotice("Backup restored as a draft. Review before publishing.");});}}/>
       <input type="file" hidden multiple webkitdirectory="" ref={folder} onChange={e=>{const list=Array.from(e.target.files);e.target.value="";inspect(list,"folder");}}/>
       <input type="file" hidden accept=".zip,application/zip" ref={zip} onChange={e=>{const list=Array.from(e.target.files);e.target.value="";inspect(list,"zip");}}/>
       <input type="file" hidden multiple accept=".pdf,.pptx,.docx,.xlsx,.png,.jpg,.jpeg,.webp,.txt,.csv" ref={single} onChange={e=>{const list=Array.from(e.target.files);e.target.value="";inspect(list,"folder");}}/>
       <input type="file" hidden accept=".pdf,application/pdf" ref={pdf} onChange={e=>{const f=e.target.files?.[0],row=pdfRow.current;e.target.value="";if(f&&row)run(async()=>{await attachPdfPreview(row,f,setProgress);await refresh(selected);setNotice("Protected preview prepared. Review it before publishing.");});}}/>
-      <p className="mt-3 text-xs text-[var(--color-ink-faint)]">Maximum 25 MB per source file, 150 MB per ZIP, 350 MB expanded. PDF and image previews are generated on import. Keep same-name PDF companions for Office files, or attach a PDF preview afterward.</p>
-      {review&&<div className="mt-4 border-t border-[var(--color-line)] pt-4">
+      <p className="mt-3 text-xs text-[var(--color-ink-faint)]">25 MB per source file · 150 MB per ZIP · 350 MB expanded. PDF companions or attached PDF previews are required for Office files.</p>
+      {review&&<div data-testid="admin-upload-review" className="mt-4 border-t border-[var(--color-line)] pt-4">
+        <h3 className="mb-2 font-bold">Review upload</h3><p className="mb-3 break-all text-sm text-[var(--color-ink-soft)]">Destination: {review.destination||"Original hierarchy"}</p>
         <label className="block text-sm font-semibold">Import name<input value={label} disabled={busy} className={select+" mt-1"} onChange={e=>setLabel(e.target.value)} maxLength={200}/></label>
-        <p className="mt-3 text-sm font-semibold">{review.accepted.length} files · {(review.bytes/1048576).toFixed(1)} MB · exact paths retained</p>
+        <p className="mt-3 text-sm font-semibold">{review.accepted.length} files · {(review.bytes/1048576).toFixed(1)} MB · review destination paths</p>
         <div className="mt-2 max-h-64 overflow-auto rounded-lg border border-[var(--color-line)]">{review.accepted.map(f=><div key={f.path_key} className="flex items-start justify-between gap-3 border-b border-[var(--color-line)] p-2.5 text-xs last:border-0"><span className="break-all">{f.relative_path}</span><span className="shrink-0 text-[var(--color-ink-faint)]">{ROLE_NAMES[f.role]}</span></div>)}</div>
         {review.skipped.length>0&&<details className="mt-2 text-sm text-amber-700"><summary>{review.skipped.length} unsupported/system files excluded — review</summary><ul>{review.skipped.map(s=><li key={s.path} className="break-all text-xs">{s.path} — {s.reason}</li>)}</ul></details>}
         <div className="mt-3 flex gap-2"><button className={primary} disabled={busy||!label.trim()||!review.accepted.length} onClick={upload}>Upload as draft</button><button className={btn} disabled={busy} onClick={()=>setReview(null)}>Cancel</button></div>
@@ -73,7 +116,11 @@ export default function LessonLibraryAdmin({embedded=false}){
     {error&&<p role="alert" className="mt-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {notice&&<p role="status" className="mt-3 text-sm text-[var(--color-teal)]">{notice}</p>}
     {issues.length>0&&<div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"><p className="font-semibold flex items-center gap-2"><AlertTriangle size={16}/> Import needs attention</p>{issues.map((i,n)=><p key={n} className="mt-1 break-all text-xs">{i.path}: {i.error}</p>)}<p className="mt-2 text-xs">Missing originals: discard the incomplete draft and re-import. Missing previews: attach a PDF below.</p></div>}
-    <div className="mt-5 grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+    <div ref={manageRef} className="mt-5 scroll-mt-24 flex flex-wrap items-center justify-between gap-2">
+      <button type="button" aria-expanded={manageOpen} className={btn} onClick={()=>setManageOpen(v=>!v)}>{manageOpen?<ChevronDown size={16}/>:<ChevronRight size={16}/>} Manage imports ({batches.length})</button>
+      <button type="button" className={btn} disabled={busy||loading} onClick={()=>restore.current?.click()}>Restore private library backup</button>
+    </div>
+    <div hidden={!manageOpen} className={"mt-3 items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)] "+(manageOpen?"grid":"hidden")}>
       <aside className={panel}><h2 className="mb-3 font-semibold">Imports</h2>{batches.length===0&&!loading&&<p className="text-sm text-[var(--color-ink-faint)]">No imports yet.</p>}{batches.map(b=><button key={b.id} className={"mb-1 block w-full rounded-lg p-2.5 text-left text-sm "+(b.id===selected?"bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]":"hover:bg-[var(--color-paper)]")} disabled={busy} onClick={()=>loadBatch(b.id)}><span className="block break-words font-semibold">{b.label}</span><span className="text-xs">{b.subject} · {b.status}</span></button>)}</aside>
       {batch&&<section className={panel}>
         <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-bold break-words">{batch.label}</h2><p className="mt-1 text-sm text-[var(--color-ink-soft)]">{files.filter(ready).length}/{batch.expected_files} ready · {batch.status}</p></div><div className="flex flex-wrap gap-2">
