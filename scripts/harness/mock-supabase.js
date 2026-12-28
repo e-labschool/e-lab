@@ -81,7 +81,8 @@ class Query {
     const match = (r) => this.filters.every((f) => f(r));
     let out;
     if (this.op === "insert" || this.op === "upsert") {
-      const items = (Array.isArray(this.payload) ? this.payload : [this.payload]).map((p) => ({ id: p.id || `m${++uid}-${Date.now()}`, ...p }));
+      const defaults = this.table === "lesson_library_imports" ? {status:"draft",access_tier:"free"} : this.table === "lesson_library_files" ? {source_ready:false,preview_count:0,preview_owner_id:null,download_allowed:false} : {};
+      const items = (Array.isArray(this.payload) ? this.payload : [this.payload]).map((p) => ({ ...defaults, id: p.id || `m${++uid}-${Date.now()}`, ...p }));
       if (this.op === "upsert") for (const item of items) { const idx=rows.findIndex(r=>r.id===item.id); if(idx===-1)rows.push(item); else rows[idx]={...rows[idx],...item}; }
       else rows.push(...items); persist(); out = items;
     } else if (this.op === "update") {

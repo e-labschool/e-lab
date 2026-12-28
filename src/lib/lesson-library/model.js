@@ -21,6 +21,7 @@ export const TYPES = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", txt: "text/plain", csv: "text/csv",
 };
+export const isOfficeExtension = extension => ["pptx", "docx", "xlsx"].includes(extension);
 export const ROLE_NAMES = { slides: "Teaching presentation", worksheet: "Student worksheet", "exit-ticket": "Exit ticket", notes: "Notes", "teacher-guide": "Teacher guide", answers: "Answer key", tok: "TOK activity", lab: "Lab practical", prep: "Technician preparation", quiz: "Quiz", test: "Test", index: "Administrative index", other: "Resource" };
 const PREFIXES = { PPT: "slides", SLD: "slides", WS: "worksheet", ET: "exit-ticket", NOTES: "notes", TG: "teacher-guide", ANS: "answers", TOK: "tok", LAB: "lab", PREP: "prep", QZ: "quiz", TST: "test", INDEX: "index" };
 export const teacherOnly = (role, override = null) => ["teacher-guide", "answers", "prep", "index"].includes(role) || override === true || (role === "notes" && override !== false);
@@ -69,7 +70,7 @@ export function validateEntries(entries, existing = []) {
   if (entries.length > MAX_FILES) throw new Error("Too many entries. Upload a smaller folder or ZIP (maximum " + MAX_FILES + ").");
   for (const e of entries) {
     const meta = describePath(e.path); if (ignorePath(e.path)) { skipped.push({ path: e.path, reason: "System file" }); continue; }
-    if (!TYPES[meta.extension]) { skipped.push({ path: e.path, reason: "Unsupported file type" }); continue; }
+    if (!Object.hasOwn(TYPES,meta.extension)) { skipped.push({ path: e.path, reason: "Unsupported file type" }); continue; }
     if (!Number.isSafeInteger(e.size) || e.size < 1 || e.size > MAX_FILE_BYTES) throw new Error("File exceeds the 25 MB limit or is empty: " + e.path);
     if (seen.has(meta.path_key)) throw new Error("Duplicate path: " + e.path + " (existing: " + seen.get(meta.path_key) + "). No files overwritten.");
     inspectFolders(e.path); seen.set(meta.path_key, e.path); bytes += e.size;

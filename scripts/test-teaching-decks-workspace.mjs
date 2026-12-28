@@ -2,6 +2,7 @@
 // Real admin workspace and folder browser DOM, using the local test-only
 // Supabase harness. This does not contact production or measure CSS geometry.
 import assert from "node:assert/strict";
+import JSZip from "jszip";
 import { JSDOM } from "jsdom";
 import { register } from "node:module";
 const env = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {url:"http://localhost/",pretendToBeVisual:true});
@@ -112,6 +113,32 @@ await until(()=>$$('[data-testid="admin-folder-child"]').some(b=>b.textContent.i
 await click($$('[data-testid="admin-folder-child"]').find(b=>b.textContent.includes("Matter and classification")));
 assert.ok($$('[data-testid="admin-folder-child"]').some(b=>b.textContent.includes("Session 2")));
 assert.ok($$('[data-testid="admin-folder-child"]').some(b=>b.textContent.includes("Session 3")));
+// Actual ZIP with an Office original and index but no PDF companion. The
+// original must be saved as a draft, not an import error, and must be completable.
+const officeZip=new JSZip();
+officeZip.file("[Content_Types].xml","<Types/>");
+officeZip.file("word/document.xml","<document/>");
+const mixedZip=new JSZip();
+mixedZip.file("Session 4 - Office/WS - Pending.docx",await officeZip.generateAsync({type:"uint8array"}));
+mixedZip.file("Session 4 - Office/INDEX.txt","Session index");
+const mixedFile=new File([await mixedZip.generateAsync({type:"uint8array"})],"Office draft.zip",{type:"application/zip"});
+const mixedDrop=new Event("drop",{bubbles:true,cancelable:true});
+Object.defineProperty(mixedDrop,"dataTransfer",{value:{types:["Files"],files:[mixedFile],items:[]}});
+$('[data-testid="admin-folder-drop"]').dispatchEvent(mixedDrop);
+await until(()=> $('[data-testid="admin-upload-review"]'),"ZIP Office draft review");
+assert.ok($('[data-testid="admin-upload-review"]').textContent.includes("Preview pending after upload"));
+await click(findButton("Upload as draft"));
+await until(()=>$("#root").textContent.includes("1 Office file saved with preview pending."),"ZIP original saved");
+const officeRow=db.lesson_library_files.find(f=>f.filename==="WS - Pending.docx");
+assert.ok(officeRow.source_ready&&!officeRow.preview_count&&!officeRow.preview_owner_id);
+assert.equal($('[data-testid="library-import-status"]').textContent,"2/2 originals saved · 1 preview pending");
+assert.ok(findButton("Attach PDF preview"));
+assert.ok(findButton("Publish import").disabled);
+assert.ok(!$("#root").textContent.includes("Import needs attention"));
+assert.ok(!findButton("Backup import").disabled,"pending original can be backed up");
+await until(()=>$$('[data-testid="admin-folder-child"]').some(b=>b.textContent.includes("Session 4 - Office")),"pending folder refreshed");
+await click($$('[data-testid="admin-folder-child"]').find(b=>b.textContent.includes("Session 4 - Office")));
+assert.ok($('[data-testid="admin-folder-files"]').textContent.includes("Preview pending"));
 await click(findButton("Editable decks"));
 await until(()=> $('[data-testid="admin-deck-import"]')&&!$('[data-testid="admin-deck-import"]').closest("[hidden]"),"editable legacy deck import");
 assert.ok($('[data-testid="admin-deck-new"]'));

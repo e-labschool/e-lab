@@ -1,5 +1,13 @@
-import { checkPath, validateEntries, ignorePath, MAX_ARCHIVE_BYTES, MAX_FILE_BYTES, MAX_IMPORT_BYTES, MAX_FILES } from "./model.js";
+import { checkPath, validateEntries, ignorePath, extOf, TYPES, MAX_ARCHIVE_BYTES, MAX_FILE_BYTES, MAX_IMPORT_BYTES, MAX_FILES } from "./model.js";
 
+// Supabase uses Blob/File.type for multipart uploads, regardless of contentType
+// in the options. Normalise supported types after signature verification at the
+// upload boundary, including files chosen directly and untyped backup blobs.
+export function withLibraryMime(blob, extension) {
+  const type = TYPES[extension];
+  if (!Object.hasOwn(TYPES,extension) || typeof blob?.slice !== "function") throw new Error("Unsupported teaching file type: " + extension);
+  return blob.type === type ? blob : blob.slice(0, blob.size, type);
+}
 // Verify common file signatures before accepting. Office files must be OOXML zip files, not macros or executables.
 export async function verifyFile(file, extension) {
   const at = new Uint8Array(await file.slice(0, 16).arrayBuffer());
@@ -62,7 +70,10 @@ export async function readZip(zipFile, existing = [], mapPath = path => path) {
     if (expanded > MAX_IMPORT_BYTES) throw new Error("ZIP expands beyond 350 MB.");
     entries.push({ path: mapPath(original), size, load: async () => {
       const blob = await boundedZipEntry(entry,size);
-      return new File([blob], original.split("/").at(-1));
+      const name = original.split("/").at(-1);
+      const type = TYPES[extOf(name)];
+      if (!Object.hasOwn(TYPES,extOf(name))) throw new Error("Unsupported teaching file: " + name);
+      return new File([blob], name, { type });
     } });
   }
   return validateEntries(entries, existing);

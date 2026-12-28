@@ -4,7 +4,7 @@ import JSZip from "jszip";
 import {supabase} from "../supabaseClient.js";
 import {listLibraryFiles,listImports} from "./service.js";
 import {describePath,originalPath,pagePath,TYPES,MAX_FILE_BYTES,MAX_FILES,MAX_PAGES} from "./model.js";
-import {sha256,verifyFile,boundedZipEntry} from "./import.js";
+import {sha256,verifyFile,boundedZipEntry,withLibraryMime} from "./import.js";
 const ORIGINALS="lesson-library-originals",PREVIEWS="lesson-library-previews",LIMIT=500*1024*1024;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const check=r=>{if(r.error)throw new Error(r.error.message);return r.data;};
@@ -52,7 +52,7 @@ export async function validateLibraryBackup(file){
   };
   for(const f of m.files){
     const d=describePath(f.relative_path);
-    if(!uuid.test(f.id)||ids.has(f.id)||paths.has(d.path_key)||f.import_id!==m.batch.id||f.curriculum!==m.batch.curriculum||f.subject!==m.batch.subject||f.filename!==d.filename||f.extension!==d.extension||f.folder_path!==d.folder_path||f.session_path!==d.session_path||f.role!==d.role||!TYPES[f.extension]||f.source_ready!==true||typeof f.download_allowed!=="boolean"||!Number.isInteger(f.preview_count)||f.preview_count<0||f.preview_count>MAX_PAGES)throw new Error("Invalid file record: "+f.relative_path);
+    if(!uuid.test(f.id)||ids.has(f.id)||paths.has(d.path_key)||f.import_id!==m.batch.id||f.curriculum!==m.batch.curriculum||f.subject!==m.batch.subject||f.filename!==d.filename||f.extension!==d.extension||f.folder_path!==d.folder_path||f.session_path!==d.session_path||f.role!==d.role||!Object.hasOwn(TYPES,f.extension)||f.source_ready!==true||typeof f.download_allowed!=="boolean"||!Number.isInteger(f.preview_count)||f.preview_count<0||f.preview_count>MAX_PAGES)throw new Error("Invalid file record: "+f.relative_path);
     if(f.teaching_topics!=null&&(!Array.isArray(f.teaching_topics)||f.teaching_topics.some(t=>typeof t!=="string")))throw new Error("Invalid topic mapping.");
     if(f.presentation_order!=null&&(!Number.isInteger(f.presentation_order)||f.presentation_order<0))throw new Error("Invalid presentation order.");
     if(f.teacher_only!=null&&typeof f.teacher_only!=="boolean")throw new Error("Invalid teacher-only setting.");
@@ -84,12 +84,12 @@ export async function restoreLibraryBackup(archive,progress=()=>{}){
     for(const column of ["teaching_topics","presentation_order","teacher_only"])if(f[column]!==undefined)row[column]=f[column];
     check(await db().from("lesson_library_files").insert(row));
     const blob=await boundedZipEntry(zip.file(srcPath(f)),f.file_size);
-    check(await db().storage.from(ORIGINALS).upload(originalPath(f),blob,{upsert:false,contentType:TYPES[extension],cacheControl:"0"}));
+    check(await db().storage.from(ORIGINALS).upload(originalPath(f),withLibraryMime(blob,extension),{upsert:false,contentType:TYPES[extension],cacheControl:"0"}));
     check(await db().from("lesson_library_files").update({source_ready:true}).eq("id",id).select("id").single());
   }
   for(const p of m.pages){
     const blob=await boundedZipEntry(zip.file(imgPath(p)),p.size);
-    check(await db().storage.from(PREVIEWS).upload(pagePath(p.file_id,p.page_no),blob,{upsert:false,contentType:"image/png",cacheControl:"0"}));
+    check(await db().storage.from(PREVIEWS).upload(pagePath(p.file_id,p.page_no),withLibraryMime(blob,"png"),{upsert:false,contentType:"image/png",cacheControl:"0"}));
     check(await db().from("lesson_library_pages").insert({file_id:p.file_id,page_no:p.page_no,width:p.width,height:p.height}));
   }
   for(const f of m.files)check(await db().from("lesson_library_files").update({preview_count:f.preview_count,preview_owner_id:f.preview_owner_id||null}).eq("id",f.id).select("id").single());

@@ -1,6 +1,6 @@
 import { supabase } from "../supabaseClient.js";
-import { originalPath, pagePath, TYPES, stemOf, MAX_FILE_BYTES } from "./model.js";
-import { verifyFile, sha256 } from "./import.js";
+import { originalPath, pagePath, TYPES, stemOf, isOfficeExtension, MAX_FILE_BYTES } from "./model.js";
+import { verifyFile, sha256, withLibraryMime } from "./import.js";
 
 const ORIGINALS = "lesson-library-originals", PREVIEWS = "lesson-library-previews";
 function db() { if (!supabase) throw new Error("Lesson Library requires a connected Supabase project."); return supabase; }
@@ -52,7 +52,7 @@ export async function downloadLibraryOriginal(file) {
   const url=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=url; a.download=file.filename; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 async function uploadOriginal(row,file) {
-  check(await db().storage.from(ORIGINALS).upload(originalPath(row),file,{upsert:false,contentType:TYPES[row.extension],cacheControl:"0"}));
+  check(await db().storage.from(ORIGINALS).upload(originalPath(row),withLibraryMime(file,row.extension),{upsert:false,contentType:TYPES[row.extension],cacheControl:"0"}));
   check(await db().from("lesson_library_files").update({source_ready:true}).eq("id",row.id).select("id").single());
 }
 async function renderToRow(row,file,ext,onProgress=()=>{}) {
@@ -64,7 +64,7 @@ async function renderToRow(row,file,ext,onProgress=()=>{}) {
   const count = await render(file,async(page,total,blob,w,h)=>{
     if(blob.size>12*1024*1024) throw new Error("Rendered page is too large. Supply a smaller PDF preview.");
     onProgress("Rendering "+row.filename+" • "+page+"/"+total);
-    check(await db().storage.from(PREVIEWS).upload(pagePath(row.id,page),blob,{contentType:"image/png",upsert:true,cacheControl:"0"}));
+    check(await db().storage.from(PREVIEWS).upload(pagePath(row.id,page),withLibraryMime(blob,"png"),{contentType:"image/png",upsert:true,cacheControl:"0"}));
     check(await db().from("lesson_library_pages").upsert({file_id:row.id,page_no:page,width:w,height:h}));
   });
   check(await db().from("lesson_library_files").update({preview_count:count}).eq("id",row.id).select("id").single()); return count;
@@ -85,19 +85,22 @@ export async function importLibrary({label,curriculum,subject,entries,onProgress
       row={id:crypto.randomUUID(),import_id:id,curriculum,subject,relative_path:e.relative_path,filename:e.filename,extension:e.extension,folder_path:e.folder_path,session_path:e.session_path,role:e.role,level:e.level,syllabus_code:e.syllabus_code,file_size:file.size,sha256:await sha256(file)};
       check(await db().from("lesson_library_files").insert(row));
       await uploadOriginal(row,file);
-      row.source_ready=true; rows.push(row);
+      row.source_ready=true; row.preview_count=0; row.preview_owner_id=null; rows.push(row);
       if (row.role!=="index" && ["pdf","png","jpg","jpeg","webp","txt","csv"].includes(row.extension)) row.preview_count=await renderToRow(row,file,row.extension,onProgress);
     } catch(error) { issues.push({path:e.relative_path,error:error.message}); }
   }
   // Share the PDF preview with its same-stem PPTX/DOCX/XLSX companion.
-  for(const row of rows.filter(r=>["pptx","docx","xlsx"].includes(r.extension))) {
+  for(const row of rows.filter(r=>isOfficeExtension(r.extension))) {
     const pdf=rows.find(r=>r.extension==="pdf"&&r.preview_count>0&&stemOf(r.relative_path)===stemOf(row.relative_path));
     if(pdf) {
-      try { check(await db().from("lesson_library_files").update({preview_owner_id:pdf.id}).eq("id",row.id).select("id").single()); }
+      try { check(await db().from("lesson_library_files").update({preview_owner_id:pdf.id}).eq("id",row.id).select("id").single()); row.preview_owner_id=pdf.id; }
       catch(e) { issues.push({path:row.relative_path,error:e.message}); }
     }
   }
-  return {id,issues};
+  // Office files are valid originals even without a PDF companion. They stay in
+  // the draft with zero preview pages; only real upload/render errors are issues.
+  const pendingPreviews=rows.filter(r=>r.role!=="index"&&isOfficeExtension(r.extension)&&!r.preview_count&&!r.preview_owner_id).map(r=>({id:r.id,path:r.relative_path}));
+  return {id,issues,pendingPreviews,uploaded:rows.length};
 }
 export async function discardDraft(importId) {
   const imports=await listImports(); const batch=imports.find(i=>i.id===importId);
