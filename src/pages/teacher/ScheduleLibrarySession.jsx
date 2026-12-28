@@ -1,3 +1,4 @@
+import { listLibraryFiles } from "../../lib/lesson-library/service.js";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { CalendarCheck, CalendarPlus, CheckCircle2, ChevronLeft, Loader2, Plus, X } from "lucide-react";
@@ -5,7 +6,7 @@ import LibraryBrowser from "../../components/lesson-library/LibraryBrowser.jsx";
 import Container from "../../components/ui/Container.jsx";
 import { listTeacherClasses, saveTeacherClass } from "../../lib/teacherClassService.js";
 import { classLabel } from "../../lib/classRules.js";
-import { groupSessionFiles, CURRICULA } from "../../lib/lesson-library/model.js";
+import { groupSessionFiles, buildSessions, CURRICULA } from "../../lib/lesson-library/model.js";
 import { libraryCurriculum, classCurriculum, eligibleClasses, initialDate, initialClass, scheduleLibrarySession, validDate } from "../../lib/lesson-library/schedule.js";
 import { prettyDate } from "../../lib/planner/lessonModel.js";
 import { plainBtn, blueBtn } from "../../components/planner/LessonLine.jsx";
@@ -18,6 +19,16 @@ export default function ScheduleLibrarySession(){
   async function reload(){setError("");try{const data=await listTeacherClasses();setClasses(data);return data;}catch(e){setError(e.message||"Could not load your classes.");return null;}finally{setLoading(false);}}
   useEffect(()=>{reload();},[]);
   const fromClass=params.get("class")||"";
+  const directPath=params.get("session"),directCurriculum=params.get("curriculum"),directSubject=params.get("subject");
+  useEffect(()=>{
+    if(directPath===null||!directCurriculum||!directSubject||loading)return;
+    let live=true;
+    listLibraryFiles({curriculum:directCurriculum,subject:directSubject,sessionPath:directPath}).then(rows=>{
+      const session=buildSessions(rows).find(s=>s.key===directPath);
+      if(live){if(session)setChoice({curriculum:directCurriculum,subject:directSubject,session});else setError("This session is no longer available.");}
+    }).catch(e=>{if(live)setError(e.message);});
+    return()=>{live=false;};
+  },[directPath,directCurriculum,directSubject,loading]);
   const initial=libraryCurriculum((classes.find(c=>classLabel(c)===fromClass)||classes.find(c=>c.name===fromClass))?.curriculum_id||"ib-dp");
   return <Container className="py-6 md:py-8">
     <Link to="/teacher/class-planner" className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--color-ink-soft)]"><ChevronLeft size={16}/> Class Planner</Link>
@@ -26,7 +37,7 @@ export default function ScheduleLibrarySession(){
       <Link to="/teacher/class-planner/new?by=topic" className={plainBtn}>Build a custom lesson</Link>
     </div>
     {error&&<div className="mt-3 flex flex-wrap items-center gap-2 text-sm" role="alert">{error}<button type="button" className={plainBtn} onClick={()=>{setLoading(true);reload();}}>Retry</button></div>}
-    {loading?<p className="mt-6 flex items-center gap-2 text-sm"><Loader2 size={18} className="animate-spin"/> Loading your classes…</p>:<LibraryBrowser initialCurriculum={initial} onSchedule={setChoice}/>}
+    {loading?<p className="mt-6 flex items-center gap-2 text-sm"><Loader2 size={18} className="animate-spin"/> Loading your classes…</p>:<LibraryBrowser initialCurriculum={directCurriculum||initial} onSchedule={setChoice}/>}
     {choice&&<ScheduleDialog choice={choice} classes={classes} reloadClasses={reload} defaultClass={last?.classId||""} defaultLabel={fromClass} defaultDate={last?.date||params.get("date")} onClose={()=>setChoice(null)} onSuccess={s=>setLast(s)} onOpenPlan={id=>navigate("/teacher/class-planner/"+id)} onPlanner={()=>navigate("/teacher/class-planner")}/>}
   </Container>;
 }

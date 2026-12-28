@@ -1,7 +1,7 @@
 import { supabase } from "../supabaseClient.js";
 import { classLabel } from "../classRules.js";
 import { todayIso } from "../planner/lessonModel.js";
-import { teacherOnly } from "./model.js";
+import { fileTeacherOnly } from "./model.js";
 
 export const libraryCurriculum = id => id === "cambridge-as-a-level" ? "cambridge-9701" : id === "cambridge-igcse" ? "cambridge-0620" : id;
 export const classCurriculum = id => id === "cambridge-9701" ? "cambridge-as-a-level" : id === "cambridge-0620" ? "cambridge-igcse" : id;
@@ -45,7 +45,7 @@ export async function resolveLibraryBlocks(blocks,getFiles) {
       if(!source?.source_ready||source.role==="index")continue;
       const pageFile=source.preview_owner_id?byId.get(source.preview_owner_id):source;
       if(!availableLibraryFile(pageFile)||pageFile.preview_owner_id)continue;
-      map.set(id,{id:pageFile.id,previewCount:pageFile.preview_count,private:teacherOnly(source.role)||teacherOnly(pageFile.role),role:source.role,filename:source.filename});
+      map.set(id,{id:pageFile.id,previewCount:pageFile.preview_count,private:fileTeacherOnly(source)||fileTeacherOnly(pageFile),role:source.role,filename:source.filename});
     }
   }catch{/* fail closed, no preview on retrieval failure */}
   return map;

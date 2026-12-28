@@ -14,3 +14,14 @@ export function splitLearnBlocksIntoPages(blocks = []) {
   // Preview and Student Learn, so an empty final page is intentional.
   return pages.length ? pages : [{ label: "", blocks: [] }];
 }
+
+// The check remains in CMS at its original position. Read pagination excludes
+// checks, including a page that existed solely for an end-of-lesson check.
+// Explicit blank page breaks are otherwise preserved.
+export function splitLearnReadingPages(blocks=[],keepCheck=false) {
+  const all=splitLearnBlocksIntoPages(blocks);
+  if(keepCheck)return all;
+  const pages=all.filter(p=>!p.blocks.length||p.blocks.some(b=>b.block_type!=="check_understanding"))
+    .map(p=>({...p,blocks:p.blocks.filter(b=>b.block_type!=="check_understanding")}));
+  return pages.length?pages:[{label:"",blocks:[]}];
+}

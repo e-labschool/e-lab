@@ -107,3 +107,7 @@ export async function discardDraft(importId) {
   }
   check(await db().from("lesson_library_imports").delete().eq("id",importId).select("id").single());
 }
+export async function saveLibraryTeachingMetadata(ids,patch) {
+  const unique=[...new Set(ids)];
+  for(let i=0;i<unique.length;i+=75)check(await db().from("lesson_library_files").update(patch).in("id",unique.slice(i,i+75)).select("id"));
+}

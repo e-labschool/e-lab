@@ -23,7 +23,8 @@ export const TYPES = {
 };
 export const ROLE_NAMES = { slides: "Teaching presentation", worksheet: "Student worksheet", "exit-ticket": "Exit ticket", notes: "Notes", "teacher-guide": "Teacher guide", answers: "Answer key", tok: "TOK activity", lab: "Lab practical", prep: "Technician preparation", quiz: "Quiz", test: "Test", index: "Administrative index", other: "Resource" };
 const PREFIXES = { PPT: "slides", SLD: "slides", WS: "worksheet", ET: "exit-ticket", NOTES: "notes", TG: "teacher-guide", ANS: "answers", TOK: "tok", LAB: "lab", PREP: "prep", QZ: "quiz", TST: "test", INDEX: "index" };
-export const teacherOnly = (role) => ["teacher-guide", "answers", "prep", "index"].includes(role);
+export const teacherOnly = (role, override = null) => ["teacher-guide", "answers", "prep", "index"].includes(role) || override === true || (role === "notes" && override !== false);
+export const fileTeacherOnly = f => teacherOnly(f?.role,f?.teacher_only);
 export const fold = (s) => String(s).normalize("NFC").toLowerCase();
 export const extOf = (name) => String(name).split(".").pop().toLowerCase();
 export const stemOf = (path) => fold(path.replace(/\.[^.\/]+$/, ""));
@@ -48,7 +49,11 @@ export function levelOf(name) {
   if (/\bSL\b/i.test(name)) return "SL";
   return "";
 }
-export function codeOf(path) { return (path.match(/(?:^|[\/\s])([SR]\d\.\d{1,2}(?:\.\d{1,2})?)(?=[\s_.\-–—\/]|$)/i)?.[1] || "").toUpperCase(); }
+export function codeOf(path) {
+  const compact=path.match(/(?:^|[\/\s])([SR]\d\.\d{1,2}(?:\.\d{1,2})?)(?=[\s_.\-–—\/]|$)/i)?.[1];
+  const spelled=path.match(/(?:^|[\/\s])(structure|reactivity)\s*(\d\.\d{1,2}(?:\.\d{1,2})?)(?=[\s_.\-–—\/]|$)/i);
+  return (compact||(spelled?spelled[1][0]+spelled[2]:"")).toUpperCase();
+}
 export function describePath(raw) {
   const parts = checkPath(raw); const name = parts.at(-1); const ext = extOf(name); const folders = parts.slice(0, -1);
   const sessionAt = folders.findLastIndex((x) => /^session\s*\d+/i.test(x));
@@ -87,8 +92,8 @@ export function groupSessionFiles(files) {
     const office = sources.find((f) => ["pptx", "docx", "xlsx"].includes(f.extension));
     const first = office || pdf || sources[0];
     const preview = sources.find((f) => f.id === first.preview_owner_id) || (first.preview_count>0?first:null) || pdf || first;
-    return { id: first.id, role: first.role, name: first.filename, sources, preview, level: first.level, teacherOnly: teacherOnly(first.role) };
-  }).sort((a, b) => (a.role === "slides" ? -1 : 0) - (b.role === "slides" ? -1 : 0) || compareNatural(a.name, b.name));
+    return { id: first.id, role: first.role, name: first.filename, sources, preview, level: first.level, teacherOnly: sources.some(fileTeacherOnly), order: first.presentation_order ?? Math.min(...sources.map(s=>s.presentation_order??Number.MAX_SAFE_INTEGER)) };
+  }).sort((a,b) => a.order-b.order || (a.role === "slides" ? -1 : 0) - (b.role === "slides" ? -1 : 0) || compareNatural(a.name, b.name));
 }
 export function buildSessions(files) {
   const sessions = new Map();

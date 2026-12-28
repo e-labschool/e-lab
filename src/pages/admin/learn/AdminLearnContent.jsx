@@ -127,6 +127,7 @@ export default function AdminLearnContent() {
       <h1 className="font-display text-2xl font-semibold text-[var(--color-ink)]">Learn Content</h1>
       <p className="mt-1 text-sm text-[var(--color-ink-soft)]">Create and publish Student Learn lessons — changes go live immediately, no deployment needed.</p>
       <button type="button" onClick={() => openPage("/admin/learn-content/overview")} className="mt-3 inline-flex min-h-9 items-center rounded-md border border-[var(--color-line)] px-3 text-xs font-semibold text-[var(--color-indigo)] hover:bg-[var(--color-indigo-soft)]">Content overview, search and review</button>
+      <button type="button" onClick={()=>openPage("/admin/learn-content/media")} className="ml-2 mt-3 inline-flex min-h-9 items-center rounded-md border border-[var(--color-line)] px-3 text-xs font-semibold text-[var(--color-indigo)] hover:bg-[var(--color-indigo-soft)]">Audio Studio & Video Library</button>
 
       <div className="mt-6 grid gap-5 md:grid-cols-[minmax(210px,260px)_minmax(0,1fr)]">
         <nav aria-label="Learn curriculum" className="space-y-3">

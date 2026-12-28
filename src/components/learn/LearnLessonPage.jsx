@@ -1,7 +1,7 @@
 import "../../styles/student-workspace.css";
 import { clampLessonPage } from "../../lib/premiumWorkspace.js";
 import { useState, useEffect, useRef } from "react";
-import { useParams, useNavigate, useLocation, useNavigationType } from "react-router-dom";
+import { useParams, useNavigate, useLocation, useNavigationType, Link } from "react-router-dom";
 import { sessionKey } from "../../lib/sessionState.js";
 import { useScrollRestoration } from "../../lib/scrollRestore.js";
 import { ChevronLeft, ChevronRight, CheckCircle2, RotateCcw } from "lucide-react";
@@ -13,11 +13,14 @@ import LearnBlockRenderer from "./LearnBlockRenderer.jsx";
 import LearnBlocksLayout from "./LearnBlocksLayout.jsx";
 import CheckYourUnderstanding from "./CheckYourUnderstanding.jsx";
 import ELabLoader from "../ui/ELabLoader.jsx";
-import { splitLearnBlocksIntoPages } from "../../lib/learnPagination.js";
+import { splitLearnReadingPages } from "../../lib/learnPagination.js";
 import { useDisplaySettings } from "../../context/DisplaySettingsContext.jsx";
 import { useLearningProgress } from "../../context/ProgressContext.jsx";
 import { getConceptIdsForLessonCodes } from "../../lib/learn-tree.js";
 import { filterBlocksForStudent, filterSyllabusCodesForStudent, lessonOrderValue, canStudentAccessQuestionLevel } from "../../lib/learnLevelAccess.js";
+import { LessonModeNav, LessonMediaContent, useLessonMedia, RelatedPractise, relatedSimulations } from "./LessonMediaModes.jsx";
+import { practiceTopicPath } from "../../lib/workspacePresentation.js";
+import { useAccessConfig } from "../../lib/access/AccessConfigContext.jsx";
 import CopyrightNotice from "../layout/CopyrightNotice.jsx";
 
 /** Determines prev/next PUBLISHED lesson purely from parent topic +
@@ -71,6 +74,8 @@ export default function LearnLessonPage() {
   const [loadedLesson, setLesson] = useState(null);
   const lesson=loadedLesson?.scope===JSON.stringify([pageId,studentLevel,user?.id])?loadedLesson.data:null;
   const [retry,setRetry]=useState(0);
+  const {catalogue} = useAccessConfig();
+  const media = useLessonMedia(pageId,studentLevel,user?.id,{enabled:!!lesson && lesson.page.parent_topic!=="__welcome__"});
   const [allPublishedLessons, setAllPublishedLessons] = useState([]);
   const [adjacent, setAdjacent] = useState({ prev: null, next: null, nextIsNewTopic: false });
   const [loading, setLoading] = useState(true);
@@ -162,7 +167,7 @@ export default function LearnLessonPage() {
   useEffect(() => {
     if (!user?.id || !lesson || loading) return;
     const blocks = filterBlocksForStudent(lesson.blocks, studentLevel);
-    const pageCount = splitLearnBlocksIntoPages(blocks).length;
+    const pageCount = splitLearnReadingPages(blocks,lesson.page.parent_topic==="__welcome__").length;
     const safe = clampLessonPage(contentPage,pageCount);
     saveUserScopedValue(user.id, `learn:last-page:${pageId}`, safe);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -192,7 +197,20 @@ export default function LearnLessonPage() {
   const topicMeta = findTopicMeta(lesson.page.parent_topic);
   const visibleBlocks = filterBlocksForStudent(lesson.blocks, studentLevel);
   const visibleCheckQuestions = (lesson.checkQuestions || []).filter((item) => canStudentAccessQuestionLevel(studentLevel, item?.question?.level || item?.level || "SL/HL"));
-  const pages = splitLearnBlocksIntoPages(visibleBlocks);
+  const simulations=relatedSimulations(catalogue,permittedSyllabusCodes,visibleBlocks);
+  const availableModes = ["read", ...(media.items.some(m=>m.kind==="audio")?["listen"]:[]),
+    ...(media.items.some(m=>m.kind==="video")||visibleBlocks.some(b=>b.block_type==="video")?["watch"]:[]),
+    ...((simulations.length||visibleBlocks.some(b=>["simulation","molecule_3d","data_graph"].includes(b.block_type)))?["explore"]:[]), "practise"];
+  const wantedMode = new URLSearchParams(location.search).get("mode");
+  const mode = !isWelcome && availableModes.includes(wantedMode) ? wantedMode : "read";
+  function changeMode(next) {
+    const params = new URLSearchParams(location.search);
+    if(next==="read")params.delete("mode");else params.set("mode",next);
+    navigate({pathname:location.pathname,search:params.toString()?("?"+params.toString()):""},{replace:true,state:location.state});
+    window.scrollTo({top:0,behavior:"auto"});
+  }
+  const hasCheck = visibleBlocks.some(b=>b.block_type==="check_understanding") && visibleCheckQuestions.length>0;
+  const pages = splitLearnReadingPages(visibleBlocks,isWelcome);
   const safePage = clampLessonPage(contentPage,pages.length);
   const activePage = pages[safePage];
   const isFirstContentPage = safePage === 0;
@@ -214,6 +232,16 @@ export default function LearnLessonPage() {
       <p className="mt-1 font-mono text-xs font-semibold text-[var(--color-indigo)]">{lesson.page.lesson_code}</p>
       <h1 className="mt-1 font-content text-[2rem] leading-tight font-bold tracking-tight text-[var(--color-lesson-title)]">{lesson.page.title}</h1>
 
+      {!isWelcome && <LessonModeNav mode={mode} onChange={changeMode} available={availableModes}/>}
+      {!isWelcome && media.error && <p className="mt-2 text-xs text-[var(--color-ink-soft)]">Audio/video catalogue unavailable. <button type="button" className="underline" onClick={media.retry}>Retry</button></p>}
+      {mode==="listen"||mode==="watch"||mode==="explore"?<LessonMediaContent key={pageId+":"+mode} mode={mode} items={media.items} blocks={visibleBlocks} simulations={simulations}/>:null}
+      {!isWelcome && <div hidden={mode!=="practise"} key={"practise:"+pageId}>
+        {hasCheck ? <CheckYourUnderstanding pageId={pageId} checkQuestions={visibleCheckQuestions} progressConceptIds={progressConceptIds}/> :
+          <p className="mt-5 rounded-xl border border-[var(--color-line)] p-5 text-sm text-[var(--color-ink-soft)]">No lesson check has been published for this chapter yet.</p>}
+        <RelatedPractise lesson={lesson.page} allLessons={allPublishedLessons} active={mode==="practise"}/>
+        <Link className="mt-5 inline-flex rounded-lg border border-[var(--color-line)] px-4 py-3 text-sm font-semibold text-[var(--color-indigo)]" to={practiceTopicPath((permittedSyllabusCodes[0]||lesson.page.lesson_code||"").match(/^[SR]\s*\d+\.\d+/i)?.[0]||"")}>More practice in the question bank <ChevronRight size={15}/></Link>
+      </div>}
+      {mode==="read" && <>
       {pages.length > 1 && (
         <div className="sw-page-nav mt-5 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -277,6 +305,7 @@ export default function LearnLessonPage() {
               <p className="text-sm font-semibold text-[var(--color-ink)]">End of this chapter</p>
               <p className="mt-1 text-xs text-[var(--color-ink-soft)]">Finish to record this lesson in Progress, restart from Page 1, or continue to the next published lesson.</p>
               <div className="mt-4 flex flex-wrap gap-2.5">
+                {hasCheck && <button type="button" onClick={()=>changeMode("practise")} className="flex items-center gap-1.5 rounded-md border border-[var(--color-line)] bg-[var(--color-paper-raised)] px-4 py-2 text-sm font-semibold text-[var(--color-indigo)]">Practise this chapter <ChevronRight size={15}/></button>}
                 <button
                   type="button"
                   disabled={finishing || !progressConceptIds.length || progressConceptIds.every((id) => statusFor(id) === "completed")}
@@ -328,6 +357,7 @@ export default function LearnLessonPage() {
         </div>
       )}
 
+      </>}
       <CopyrightNotice variant="lesson" />
     </div>
   );

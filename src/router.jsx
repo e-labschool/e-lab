@@ -73,6 +73,7 @@ const AdminResources = lazyWithChunkRefresh(() => import("./pages/admin/resource
 const AdminFolders = lazyWithChunkRefresh(() => import("./pages/admin/folders/AdminFolders.jsx"), "AdminFolders");
 const AdminLearnContent = lazyWithChunkRefresh(() => import("./pages/admin/learn/AdminLearnContent.jsx"), "AdminLearnContent");
 const LessonEditor = lazyWithChunkRefresh(() => import("./pages/admin/learn/LessonEditor.jsx"), "LessonEditor");
+const MediaCatalogue = lazyWithChunkRefresh(() => import("./pages/admin/learn/MediaCatalogue.jsx"), "MediaCatalogue");
 const ContentOverview = lazyWithChunkRefresh(() => import("./pages/admin/learn/ContentOverview.jsx"), "ContentOverview");
 const AdminQuestionBank = lazyWithChunkRefresh(() => import("./pages/admin/questions/AdminQuestionBank.jsx"), "AdminQuestionBank");
 const QuestionEditor = lazyWithChunkRefresh(() => import("./pages/admin/questions/QuestionEditor.jsx"), "QuestionEditor");
@@ -249,6 +250,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <RoleIndexResume role="admin" fallbackElement={<Suspense fallback={pageFallback}><AdminDashboard  /></Suspense>} /> },
       { path: "learn-content", element: <Suspense fallback={pageFallback}><AdminLearnContent  /></Suspense> },
+      { path: "learn-content/media", element: <Suspense fallback={pageFallback}><MediaCatalogue /></Suspense> },
       { path: "learn-content/overview", element: <Suspense fallback={pageFallback}><ContentOverview  /></Suspense> },
       { path: "learn-content/new", element: <Suspense fallback={pageFallback}><LessonEditor  /></Suspense> },
       { path: "learn-content/:pageId", element: <Suspense fallback={pageFallback}><LessonEditor  /></Suspense> },

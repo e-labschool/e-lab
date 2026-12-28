@@ -3,3 +3,7 @@
 # and authorizes the exact requested object with elab_media_request before storage.
 [functions.protected-media]
 verify_jwt = false
+
+# Audio preflight is unauthenticated; every POST verifies a JWT and permission RPC.
+[functions.lesson-audio]
+verify_jwt = false

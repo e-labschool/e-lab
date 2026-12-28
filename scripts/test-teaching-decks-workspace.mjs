@@ -36,7 +36,7 @@ const mount=async(role,path,routes)=>{
   await wait(100);
 };
 const unmount=()=>{root.unmount();};
-const make=(id,folder,name,role)=>({id,import_id:"batch",curriculum:"ib-dp",subject:"Chemistry",relative_path:folder+"/"+name,filename:name,extension:"pdf",folder_path:folder,session_path:folder,role,level:"SL & HL",syllabus_code:"S1.1",preview_count:2,source_ready:true,download_allowed:false});
+const make=(id,folder,name,role)=>({id,import_id:"batch",curriculum:"ib-dp",subject:"Chemistry",relative_path:folder+"/"+name,filename:name,extension:"pdf",folder_path:folder,session_path:folder,role,level:"SL & HL",syllabus_code:folder.includes("S1.2")?"S1.2":"S1.1",preview_count:2,source_ready:true,download_allowed:false});
 const folder1="Structure 1/S1.1 - Matter/Session 1 - Introduction";
 const folder2="Structure 1/S1.2 - Atoms/Session 2 - Nucleus";
 const db=window.__mockDb.get();
@@ -74,18 +74,25 @@ const teacherRoutes=[
   h(Route,{key:"plan",path:"/teacher/class-planner/library",element:h(ScheduleLibrarySession)})
 ];
 await mount("teacher","/teacher/teach",teacherRoutes);
-await until(()=>findButton("S1.2 - Atoms"),"folder tree loaded");
-await click(findButton("S1.2 - Atoms"));
+await until(()=>findButton("Topic-wise"),"syllabus navigator loaded");
+await click(findButton("Topic-wise"));
+await click(findButton("Atomic structure"));
+await until(()=>$("#root").textContent.includes("Session 2 - Nucleus")&&!$("#root").textContent.includes("Session 1 - Introduction"),"topic alias resolves exact session");
+await click(findButton("Folders"));
+await until(()=>findButton("S1.2 - Atoms"),"original folder tree is still available");
+await click(findButton("Syllabus-wise"));
+await click([...document.querySelectorAll("button")].find(b=>b.textContent.includes("S1.2")&&b.textContent.includes("The nuclear atom")));
 await until(()=>$("#root").textContent.includes("Session 2 - Nucleus"),"session shows");
 assert.ok(!$("#root").textContent.includes("Session 1 - Introduction"));
 assert.equal($$('[data-testid="schedule-session"]').length,0);
-const start=$$('a').find(a=>a.textContent.includes("Start teaching"));
-assert.equal(start?.getAttribute("href"),"/teacher/lesson-library/slide2/present");
+const start=$$('a').find(a=>a.textContent.includes("Teach now"));
+assert.equal(start?.getAttribute("href"),"/teacher/lesson-library/slide2/present?deck=all");
 assert.ok(!$("#root").textContent.includes("Select class"));
+assert.ok($$("a").some(a=>a.textContent.trim()==="Schedule"&&a.href.includes("session=")));
 await click(start);
 await until(()=>$$("a").some(a=>a.textContent==="Exit test presenter"),"presentation route");
 await click($$("a").find(a=>a.textContent==="Exit test presenter"));
-await until(()=>findButton("S1.2 - Atoms")&&$("#root").textContent.includes("Session 2 - Nucleus"),"saved browse state");
+await until(()=>[...document.querySelectorAll("button")].find(b=>b.textContent.includes("S1.2")&&b.textContent.includes("The nuclear atom"))&&$("#root").textContent.includes("Session 2 - Nucleus"),"saved browse state");
 assert.ok(!$("#root").textContent.includes("Session 1 - Introduction"));
 assert.equal((db.class_plans||[]).length,0);
 unmount();
@@ -93,8 +100,8 @@ console.log("PASS: instant presentation uses the same protected file, no class o
 
 await mount("teacher","/teacher/class-planner/library?date=2027-01-05",teacherRoutes);
 await until(()=>$$('[data-testid="schedule-session"]').length===2,"planner shows both sessions independently");
-assert.ok(!$$("a").some(a=>a.textContent.includes("Start teaching")));
-await click(findButton("S1.2 - Atoms"));
+assert.ok(!$$("a").some(a=>a.textContent.includes("Teach now")));
+await click([...document.querySelectorAll("button")].find(b=>b.textContent.includes("S1.2")&&b.textContent.includes("The nuclear atom")));
 await click($('[data-testid="schedule-session"]'));
 await until(()=> $('[data-testid="schedule-dialog"]'),"class/date schedule dialog");
 assert.ok($("#schedule-class"));

@@ -224,7 +224,7 @@ export default function Teach() {
     <Container className={mode==="library"?"pt-7 pb-8 tw-teach":"pt-7 tw-teach"}>
       <div className="flex flex-wrap items-start justify-between gap-4 mb-5"><div><h1 className="elab-ui-page-title font-display text-[32px] font-bold tracking-tight">Teaching Decks</h1><p className="mt-1 text-sm text-[var(--color-ink-soft)]">Choose a session and start teaching instantly.</p></div><Link to="/teacher/class-planner" className="tw-secondary">Class Planner <ArrowRight size={15}/></Link></div>
       <div className="tw-switch mb-4 flex flex-wrap gap-1" role="tablist" aria-label="Teaching library view">
-        {[["library","Lesson Library"],["legacy","Editable decks"]].map(([k,label])=><button key={k} type="button" role="tab" aria-selected={mode===k} onClick={()=>setMode(k)} className={`min-h-[44px] rounded-lg border px-4 text-sm font-semibold ${mode===k?"border-[var(--color-indigo)] bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]":"border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{label}</button>)}
+        {[["library","Teaching library"],["legacy","Existing decks"]].map(([k,label])=><button key={k} type="button" role="tab" aria-selected={mode===k} onClick={()=>setMode(k)} className={`min-h-[44px] rounded-lg border px-4 text-sm font-semibold ${mode===k?"border-[var(--color-indigo)] bg-[var(--color-indigo-soft)] text-[var(--color-indigo)]":"border-[var(--color-line)] text-[var(--color-ink-soft)]"}`}>{label}</button>)}
       </div>
       {mode==="library"&&<LibraryBrowser />}
     </Container>

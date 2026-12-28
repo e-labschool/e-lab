@@ -1,3 +1,6 @@
+import { canStudentAccessQuestionLevel } from "../../../lib/learnLevelAccess.js";
+import LessonMediaAdmin from "./editor/LessonMediaAdmin.jsx";
+import { LessonModeNav, LessonMediaContent, useLessonMedia } from "../../../components/learn/LessonMediaModes.jsx";
 import NumericMarkingSettings from "../../../components/answer/NumericMarkingSettings.jsx";
 import { numericRangeProblem } from "../../../lib/numericRange.js";
 import MultipartEditor,{multipartWarnings,numericPartProblems} from "../../../components/answer/MultipartEditor.jsx";
@@ -25,7 +28,7 @@ import DeleteLearnLessonDialog from "../../../components/admin/DeleteLearnLesson
 import Button from "../../../components/ui/Button.jsx";
 import LearnMediaInput from "../../../components/admin/LearnMediaInput.jsx";
 import EquationFriendlyField, { pasteEquationFriendly } from "../../../components/admin/EquationFriendlyField.jsx";
-import { splitLearnBlocksIntoPages } from "../../../lib/learnPagination.js";
+import { splitLearnBlocksIntoPages, splitLearnReadingPages } from "../../../lib/learnPagination.js";
 import { useAuth } from "../../../context/AuthContext.jsx";
 import { saveLearnDraft, loadLearnDraft, clearLearnDraft } from "../../../lib/learnAdminDraft.js";
 import { useSessionState, sessionKey } from "../../../lib/sessionState.js";
@@ -81,6 +84,7 @@ export default function LessonEditor() {
   // switches never reset any of this in the first place (nothing remounts).
   const uiKey = (name) => user?.id ? sessionKey("admin-learn", user.id, pageId || "new", name) : null;
   const [previewing, setPreviewing] = useSessionState(uiKey("previewing"), false,{validate:v=>typeof v==="boolean"});
+  const [previewMode,setPreviewMode]=useState("read");
   const [previewPage, setPreviewPage] = useSessionState(uiKey("previewPage"), 0,{validate:v=>Number.isInteger(v)&&v>=0});
   const [previewLevel, setPreviewLevel] = useSessionState(uiKey("previewLevel"), "SL",{validate:v=>["SL","HL"].includes(v)});
   // compact list: which rows show their inline preview (eye), the snapshot "Expand all" came from (a second click restores it), details strip
@@ -695,7 +699,7 @@ export default function LessonEditor() {
           <div className="rounded-md border border-[var(--color-indigo)]/25 bg-[var(--color-indigo-soft)] p-4">
             <div className="mb-3">
               <p className="text-sm font-bold text-[var(--color-ink)]">💡 Check Your Understanding</p>
-              <p className="mt-0.5 text-xs text-[var(--color-ink-faint)]">Optional block — drag it anywhere in the lesson. Add questions from the bank or create manual questions with an optional uploaded image.</p>
+              <p className="mt-0.5 text-xs text-[var(--color-ink-faint)]">Questions in this block appear under the student’s Practise tab. Add questions from the bank or create manual questions with an optional uploaded image. Existing positions and attempts are retained.</p>
             </div>
             <CheckQuestionPicker
               selected={checkQuestions}
@@ -714,6 +718,7 @@ export default function LessonEditor() {
     );
   }
 
+  const previewMedia = useLessonMedia(currentPageId,previewLevel,user?.id,{enabled:!!currentPageId});
   if (loading) return <div role="status" className="flex min-h-[50vh] items-center justify-center gap-2 text-[var(--color-ink-soft)]"><Loader2 className="h-5 w-5 motion-safe:animate-spin" /> Loading lesson…</div>;
   if(loadError) return <div className="mx-auto max-w-xl px-5 py-10"><div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-raised)] p-5"><h1 className="text-lg font-semibold">Could not load this lesson</h1><p role="alert" className="mt-2 text-sm text-[var(--color-coral)]">{loadError}</p><p className="mt-2 text-sm text-[var(--color-ink-soft)]">Nothing has been changed. Retry before editing.</p><div className="mt-4 flex flex-wrap gap-2"><Button onClick={()=>setLoadRetry(n=>n+1)}>Retry</Button><Button variant="secondary" onClick={returnToList}>Back to Learn Content</Button></div></div></div>;
   if(!isNew&&currentPageId!==pageId)return <div role="status" className="p-8 text-center text-sm text-[var(--color-ink-soft)]">Loading lesson…</div>;
@@ -721,7 +726,10 @@ export default function LessonEditor() {
   // The student-facing rendering of the lesson (levels, pages, layout) -- used by the full-page preview and the
   // workspace's Preview mode, so both go through exactly the code students get.
   function renderLessonPreview({ withChrome }) {
-    const previewPages = splitLearnBlocksIntoPages(filterBlocksForStudent(blocks.filter((b) => b.visible), previewLevel));
+    const previewBlocks=filterBlocksForStudent(blocks.filter(b=>b.visible),previewLevel);
+    const previewOptions=["read",...(previewMedia.items.some(m=>m.kind==="audio")?["listen"]:[]),...(previewMedia.items.some(m=>m.kind==="video")||previewBlocks.some(b=>b.block_type==="video")?["watch"]:[]),...(previewBlocks.some(b=>["simulation","molecule_3d","data_graph"].includes(b.block_type))?["explore"]:[]),"practise"];
+    const actualMode=previewOptions.includes(previewMode)?previewMode:"read";
+    const previewPages = splitLearnReadingPages(previewBlocks);
     const safePreviewPage = Math.min(previewPage, previewPages.length - 1);
     const activePreviewPage = previewPages[safePreviewPage];
     return (
@@ -729,6 +737,10 @@ export default function LessonEditor() {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-amber)]">Preview as Student</p><div className="inline-flex rounded-md border border-[var(--color-line)] p-1">{["SL","HL"].map((level)=><button key={level} type="button" onClick={()=>{setPreviewLevel(level);setPreviewPage(0);}} className={`rounded px-2.5 py-1 text-xs font-semibold ${previewLevel===level?"bg-[var(--color-action-indigo)] text-white":"text-[var(--color-ink-soft)]"}`}>{level}</button>)}</div></div>
         {withChrome && <><p className="font-mono text-xs text-[var(--color-indigo)]">{form.lessonCode}</p>
         <h1 className="mt-1 font-content text-[2rem] leading-tight font-bold text-[var(--color-lesson-title)]">{form.title}</h1></>}
+        <LessonModeNav mode={actualMode} onChange={setPreviewMode} available={previewOptions}/>
+        {actualMode==="practise" && (previewBlocks.some(b=>b.block_type==="check_understanding")?<CheckYourUnderstanding key={"preview-"+currentPageId} pageId={currentPageId} checkQuestions={checkQuestions.filter(q=>canStudentAccessQuestionLevel(previewLevel,q?.question?.level||q?.level||"SL/HL"))} preview/>:<p className="mt-4 text-sm">No lesson check in this chapter.</p>)}
+        {actualMode!=="practise"&&actualMode!=="read"&&<LessonMediaContent mode={actualMode} items={previewMedia.items} blocks={previewBlocks} preview/>}
+        {actualMode==="read"&&<>
         {previewPages.length > 1 && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-y border-[var(--color-line)] py-3">
             <div>
@@ -759,6 +771,7 @@ export default function LessonEditor() {
             <Button size="sm" disabled={safePreviewPage === previewPages.length - 1} onClick={() => setPreviewPage((p) => Math.min(previewPages.length - 1, p + 1))}>Next Page</Button>
           </div>
         )}
+        </>}
       </div>
     );
   }
@@ -794,6 +807,7 @@ export default function LessonEditor() {
         leading={<button type="button" onClick={leaveEditor} title="Back to Learn Content" aria-label="Back to Learn Content" className="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-md pr-1.5 text-xs text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]"><ChevronLeft size={15} /> <span className="hidden sm:inline">Learn Content</span></button>}
       />
 
+      {currentPageId&&<LessonMediaAdmin key={currentPageId} pageId={currentPageId} status={status} initialOpen={searchParams.get("media")==="1"} initialKind={searchParams.get("kind")}/>}
       {/* Block list */}
       {currentPageId && (
         <div className="mt-3">

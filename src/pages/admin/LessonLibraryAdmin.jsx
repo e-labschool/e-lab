@@ -1,9 +1,10 @@
+import { SessionTopicMapping, FileTeachingMetadata } from "../../components/lesson-library/TeachingMetadata.jsx";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { FolderUp, FileArchive, Upload, Eye, Lock, Loader2, AlertTriangle, ChevronRight } from "lucide-react";
 import { CURRICULA, SUBJECTS, ROLE_NAMES } from "../../lib/lesson-library/model.js";
 import { readFolder, readZip } from "../../lib/lesson-library/import.js";
-import { listImports, listLibraryFiles, importLibrary, publishImport, setDownload, setTier, attachPdfPreview, discardDraft } from "../../lib/lesson-library/service.js";
+import { listImports, listLibraryFiles, importLibrary, publishImport, setDownload, setTier, saveLibraryTeachingMetadata, attachPdfPreview, discardDraft } from "../../lib/lesson-library/service.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useSessionState, sessionKey } from "../../lib/sessionState.js";
 import { adminReturnState } from "../../lib/adminNavigation.jsx";
@@ -82,9 +83,10 @@ export default function LessonLibraryAdmin({embedded=false}){
           {["draft","discarding"].includes(batch.status)&&<button className={btn+" text-[var(--color-coral)]"} disabled={busy} onClick={()=>{if(window.confirm("Discard this draft and its uploaded originals and previews? This does not affect other imports."))run(async()=>{try{await discardDraft(batch.id);setNotice("Draft discarded.");}finally{await refresh(null);}});}}>Discard draft</button>}
         </div></div>
         {!complete&&<p className="mt-3 text-sm text-[var(--color-ink-soft)]">All originals and teaching previews must be ready before this import can be published. Administrative index files do not require previews.</p>}
+        {batch.curriculum==="ib-dp"&&batch.subject==="Chemistry"&&<SessionTopicMapping files={files} busy={busy} onSave={(ids,patch)=>run(async()=>{await saveLibraryTeachingMetadata(ids,patch);await refresh(batch.id);setNotice("Session topic mapping saved.");})}/>}
         <div className="mt-3 divide-y divide-[var(--color-line)]">
           {files.map(f=><div key={f.id} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-[180px] flex-1"><p className="break-all text-sm font-semibold">{f.relative_path}</p><p className="mt-1 text-xs text-[var(--color-ink-faint)]">{ROLE_NAMES[f.role]} · {ready(f)?"Ready":f.source_ready?"Preview needed":"Original missing"}</p></div>
-            {f.role!=="index"&&<><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={f.download_allowed} disabled={busy} onChange={e=>run(async()=>{await setDownload(f.id,e.target.checked);await refresh(batch.id);})}/><Lock size={13}/> Allow download</label>
+            {f.role!=="index"&&<><FileTeachingMetadata key={f.id+":"+f.presentation_order+":"+f.teacher_only} file={f} busy={busy} onSave={(ids,patch)=>run(async()=>{await saveLibraryTeachingMetadata(ids,patch);await refresh(batch.id);setNotice("Presentation settings saved.");})}/><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={f.download_allowed} disabled={busy} onChange={e=>run(async()=>{await setDownload(f.id,e.target.checked);await refresh(batch.id);})}/><Lock size={13}/> Allow download</label>
             {ready(f)&&<Link className={btn} to={"/admin/lesson-library/"+f.id+"/present"} state={adminReturnState(location)}><Eye size={15}/> Review</Link>}
             {batch.status==="draft"&&f.source_ready&&<button className={btn} disabled={busy} onClick={()=>choosePdf(f)}>{ready(f)?"Replace preview":"Attach PDF preview"}</button>}</>}
           </div>)}

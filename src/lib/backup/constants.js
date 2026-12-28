@@ -261,6 +261,7 @@ export const DISASTER_VERSION = 1;
 // distinction, per the explicit spec requirement not to download external
 // websites into the package.
 export const STORAGE_BUCKETS = [
+  { bucket: "lesson-audio", description: "Protected lesson narration. Back up objects separately with Supabase Storage and learn_lesson_media metadata with the database.", required: false, filesPackaged: false },
   { bucket: "lesson-library-originals", description: "Private lesson originals. Backed up separately through Admin → Lesson Library → Backup import.", required: false, filesPackaged: false },
   { bucket: "lesson-library-previews", description: "Protected rendered lesson pages. Backed up separately through Admin → Lesson Library → Backup import.", required: false, filesPackaged: false },
   { bucket: "learn-media", description: "Student Learn lesson media (images/GIFs/video) referenced from learn_blocks/learn_manual_questions content.", required: true, filesPackaged: true },
@@ -607,6 +608,8 @@ export const QUESTION_PAPER_TABLES = byGroup("question_papers");
 // the audited reason — surfaced verbatim in the manifest's
 // `tablesExcluded` so nothing "silently" disappears (spec §41.4).
 export const EXCLUDED_TABLES = [
+  {table:"learn_lesson_media",reason:"New lesson audio/video catalogue; back up this table with the Supabase database and separately back up private lesson-audio objects. Legacy content ZIP does not yet restore these objects.",deploymentTier:DEPLOYMENT_TIER.EXCLUDED},
+  {table:"elab_lesson_audio_rate",reason:"Ephemeral per-account audio delivery throttle, no lesson data.",deploymentTier:DEPLOYMENT_TIER.EXCLUDED},
   ...["lesson_library_imports","lesson_library_files","lesson_library_pages"].map(table=>({table,reason:"Dedicated per-import Lesson Library backup and restore (Admin → Lesson Library). Includes original bytes, preview pages, stable IDs and permissions. Restore as draft; not combined with the legacy disaster archive.",deploymentTier:DEPLOYMENT_TIER.EXCLUDED})),
   {table:"lesson_library_page_rate",reason:"Ephemeral per-account minute counters, no lesson data; not restored.",deploymentTier:DEPLOYMENT_TIER.EXCLUDED},
   { table: "auth.users", reason: "Supabase-managed authentication identities. Requires the service-role Admin API (server-side only, never in this React frontend). See docs/DISASTER_RECOVERY.md — NOT PORTABLE by this package; a documented relinking procedure is provided instead.", deploymentTier: DEPLOYMENT_TIER.EXCLUDED },

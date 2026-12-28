@@ -53,6 +53,9 @@ export async function validateLibraryBackup(file){
   for(const f of m.files){
     const d=describePath(f.relative_path);
     if(!uuid.test(f.id)||ids.has(f.id)||paths.has(d.path_key)||f.import_id!==m.batch.id||f.curriculum!==m.batch.curriculum||f.subject!==m.batch.subject||f.filename!==d.filename||f.extension!==d.extension||f.folder_path!==d.folder_path||f.session_path!==d.session_path||f.role!==d.role||!TYPES[f.extension]||f.source_ready!==true||typeof f.download_allowed!=="boolean"||!Number.isInteger(f.preview_count)||f.preview_count<0||f.preview_count>MAX_PAGES)throw new Error("Invalid file record: "+f.relative_path);
+    if(f.teaching_topics!=null&&(!Array.isArray(f.teaching_topics)||f.teaching_topics.some(t=>typeof t!=="string")))throw new Error("Invalid topic mapping.");
+    if(f.presentation_order!=null&&(!Number.isInteger(f.presentation_order)||f.presentation_order<0))throw new Error("Invalid presentation order.");
+    if(f.teacher_only!=null&&typeof f.teacher_only!=="boolean")throw new Error("Invalid teacher-only setting.");
     ids.add(f.id);paths.add(d.path_key);
     const blob=await read(srcPath(f),MAX_FILE_BYTES,f.sha256,f.file_size);
     await verifyFile(new File([blob],f.filename),f.extension);
@@ -78,6 +81,7 @@ export async function restoreLibraryBackup(archive,progress=()=>{}){
     progress("Restoring "+f.filename);
     const {id,import_id,curriculum,subject,relative_path,filename,extension,folder_path,session_path,role,level,syllabus_code,file_size,sha256:hash,download_allowed}=f;
     const row={id,import_id,curriculum,subject,relative_path,filename,extension,folder_path,session_path,role,level,syllabus_code,file_size,sha256:hash,download_allowed};
+    for(const column of ["teaching_topics","presentation_order","teacher_only"])if(f[column]!==undefined)row[column]=f[column];
     check(await db().from("lesson_library_files").insert(row));
     const blob=await boundedZipEntry(zip.file(srcPath(f)),f.file_size);
     check(await db().storage.from(ORIGINALS).upload(originalPath(f),blob,{upsert:false,contentType:TYPES[extension],cacheControl:"0"}));

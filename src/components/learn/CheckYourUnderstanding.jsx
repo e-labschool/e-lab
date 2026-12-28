@@ -10,7 +10,7 @@ import Button from "../ui/Button.jsx";
 import { useLearningProgress } from "../../context/ProgressContext.jsx";
 
 // Optional Learn block. Check attempts feed the existing Learn progress model.
-export default function CheckYourUnderstanding({ pageId, checkQuestions = [], progressConceptIds = [] }) {
+export default function CheckYourUnderstanding({ pageId, checkQuestions = [], progressConceptIds = [], preview = false }) {
   const { recordCheckAttempt } = useLearningProgress();
   const [started, setStarted] = useState(false);
   const [answers, setAnswers] = useState({});
@@ -98,8 +98,9 @@ export default function CheckYourUnderstanding({ pageId, checkQuestions = [], pr
               />
             );
           })}
+          {preview && <p className="text-xs text-[var(--color-ink-soft)]">Preview only — answers are not submitted or recorded.</p>}
           {submitError && <p className="text-sm text-[var(--color-coral)]">{submitError}</p>}
-          {!results && (
+          {!results && !preview && (
             <Button onClick={handleSubmit} disabled={submitting || !pageId}>
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Submit Answers"}
             </Button>
